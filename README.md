@@ -108,6 +108,8 @@ held notes across its voices, and lists what each voice carries.
   works out to -4..+5.
 - `midi/` holds the event type, the note-number-to-name conversion (scientific pitch
   notation, MIDI 60 being C4) and the logging that stands in for a transport.
+- `temperament/` holds the seven tuning tables and the one function that turns a note
+  number into hertz — the absolute anchor `mf-tools/music` deliberately does not hold.
 
 A held key keeps the note it was pressed with, so shifting octave mid-press cannot leave
 a `note-on` without its `note-off`; losing window focus, or deleting the module, releases
@@ -304,6 +306,9 @@ blocks deliberately skipped.
   | `overflow` | `steal` / `ignore` | what a note arriving on a full keyboard does |
   | `octave` | −4 … +5 | a reading, still driven by `W` and `X` |
   | `retrigger` | boolean | read by whatever receives a gate, so by nothing yet |
+  | `temperament` | seven tables | how a note number becomes hertz |
+  | `root` | `C` … `B` | the note the temperament is built from; inert under `equal` |
+  | `reference` | 380-500 Hz | where A4 sits |
 
   **`voices/` holds the allocation**, as one pure function over the held notes rather
   than as keyboard internals — the arpeggiator, the sequencer and `mf-cli`'s transport
@@ -313,10 +318,47 @@ blocks deliberately skipped.
   keeps the best `voices` of them; `ignore` leaves a sounding note alone and fills only
   what is free, so the newcomer comes in when a voice is released.
 
+  **`temperament/` holds the tuning.** A temperament is exactly a note-number-to-hertz
+  map, which is what the keyboard does, so it belongs here rather than anywhere
+  downstream. Seven tables, each twelve deviations from equal in cents, indexed by
+  semitones above the root:
+
+  | | |
+  | --- | --- |
+  | `equal` | 12-TET. The only one that sounds the same in every key, and so the only one with no root |
+  | `just` | 5-limit just intonation — a pure 5/4 third and 3/2 fifth from the root, unusable far from it |
+  | `pythagorean` | a chain of pure fifths, wide thirds |
+  | `meantone` | quarter-comma, the Renaissance standard |
+  | `werckmeister` | Werckmeister III, the first properly circulating one |
+  | `kirnberger` | Kirnberger III |
+  | `vallotti` | Vallotti/Young, the mild well temperament |
+
+  **The root is not decoration.** Only `equal` is symmetric across the twelve notes;
+  every other table is built from its root, and the further a key travels from it the
+  more it detunes — quarter-comma meantone in C is lovely and the same meantone in F♯
+  is the wolf. The `root` select goes `disabled` under `equal`, which is the honest way
+  to say it decides nothing there.
+
+  **The reference pins A4 exactly**, whatever the temperament, and the other eleven
+  notes fall where the table puts them relative to it. 440 is standard, 442-443 most
+  European orchestras, 432 the alternative one, 415 baroque, 392 French baroque, 466
+  Venetian chorton — a continuum, so a field rather than a select of presets.
+
+  **The tuning travels with the note.** `MidiNoteEvent` carries a `frequency` beside its
+  `noteNumber`, which is not a MIDI message and is the point: the `pitch` out is already
+  in hertz, but `notes` is a stream of note numbers, and a receiver allocating its own
+  voices would otherwise assume equal temperament at 440 no matter what the keyboard
+  says.
+
+  **A temperament table is descriptive, not playback** — it says what a note *is*, not
+  how it sounds — so by the split this repository rests on it is `mf-tools/music`
+  material. Written here because here is where it is needed; owed upstream once settled,
+  the way the pitch anchor is.
+
   **The voice jacks carry no reading** — three to a band leaves no room — so what each
   voice holds is listed in the controls area, in the bands' own order, which shows the
-  whole allocation at once. `midi/`'s `midiNoteNumberToFrequency` is the absolute anchor
-  `mf-tools/music` deliberately does not hold: A4 at 440 Hz, twelve equal divisions.
+  whole allocation at once — and under a temperament it doubles as a tuning readout,
+  C3 at 130.81 in equal against 130.65 in meantone being visible.
 - **`OscillatorModule`** — `frequency` (Hz, 1-20000), `detune` (cents, ±1200) and
   `volume` (dB, -60..+6) as drivable ins, each a slider that clicking its name turns into
   a number field, and that goes disabled under a cable. **Frequency's slider is
