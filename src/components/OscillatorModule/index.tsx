@@ -2,6 +2,11 @@ import { type JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
+  type ParameterDisplay,
+  ParameterField,
+  toggledParameterDisplay
+} from '../ParameterField/index.js'
+import {
   type ModuleFrameProps,
   SynthModule
 } from '../SynthModule/index.js'
@@ -21,10 +26,22 @@ const DEFAULT_PARTIAL_COUNT = 0
 const DEFAULT_PARTIALS = '1, 0.5, 0.25'
 const DEFAULT_PHASE_DEGREES = 0
 
-/** A drivable parameter starts unset: nothing has chosen a base value and no cable
- * drives it yet, so an empty field says more than a number nobody picked. */
-function readOptionalNumber (value: string): number | null {
-  return value === '' ? null : Number(value)
+const MIN_FREQUENCY_HERTZ = 1
+const MAX_FREQUENCY_HERTZ = 20000
+const UNSET_SLIDER_FREQUENCY_HERTZ = 440
+
+const MIN_DETUNE_CENTS = -1200
+const MAX_DETUNE_CENTS = 1200
+
+const MIN_VOLUME_DECIBELS = -60
+const MAX_VOLUME_DECIBELS = 6
+
+type PortId = 'frequency' | 'detune' | 'volume'
+
+const DEFAULT_PORT_DISPLAYS: Record<PortId, ParameterDisplay> = {
+  frequency: 'range',
+  detune: 'range',
+  volume: 'range'
 }
 
 // [WIP] Tone holds one `type` string where this holds two fields: the waveform and the
@@ -39,6 +56,14 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   const [frequencyHertz, setFrequencyHertz] = useState<number | null>(null)
   const [detuneCents, setDetuneCents] = useState<number | null>(null)
   const [volumeDecibels, setVolumeDecibels] = useState<number | null>(null)
+  const [portDisplays, setPortDisplays] = useState(DEFAULT_PORT_DISPLAYS)
+
+  function togglePortDisplay (portId: PortId): void {
+    setPortDisplays(current => ({
+      ...current,
+      [portId]: toggledParameterDisplay(current[portId])
+    }))
+  }
 
   return <SynthModule
     {...frameProps}
@@ -48,53 +73,53 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
       {
         id: 'frequency',
         name: 'frequency',
-        control: <>
-          <input
-            className={c('port-field')}
-            type='number'
-            min={0}
-            max={20000}
-            step={1}
-            value={frequencyHertz ?? ''}
-            disabled={frameProps.isPortDriven('frequency')}
-            onInput={e => setFrequencyHertz(readOptionalNumber(e.currentTarget.value))}
-          />
-          <span className={c('port-unit')}>Hz</span>
-        </>
+        onNameClicked: () => togglePortDisplay('frequency'),
+        control: <ParameterField
+          value={frequencyHertz}
+          min={MIN_FREQUENCY_HERTZ}
+          max={MAX_FREQUENCY_HERTZ}
+          step={1}
+          unit='Hz'
+          scale='logarithmic'
+          display={portDisplays.frequency}
+          isDisabled={frameProps.isPortDriven('frequency')}
+          unsetSliderValue={UNSET_SLIDER_FREQUENCY_HERTZ}
+          onChanged={setFrequencyHertz}
+        />
       },
       {
         id: 'detune',
         name: 'detune',
-        control: <>
-          <input
-            className={c('port-field')}
-            type='number'
-            min={-1200}
-            max={1200}
-            step={1}
-            value={detuneCents ?? ''}
-            disabled={frameProps.isPortDriven('detune')}
-            onInput={e => setDetuneCents(readOptionalNumber(e.currentTarget.value))}
-          />
-          <span className={c('port-unit')}>cents</span>
-        </>
+        onNameClicked: () => togglePortDisplay('detune'),
+        control: <ParameterField
+          value={detuneCents}
+          min={MIN_DETUNE_CENTS}
+          max={MAX_DETUNE_CENTS}
+          step={1}
+          unit='cents'
+          showsPositiveSign
+          display={portDisplays.detune}
+          isDisabled={frameProps.isPortDriven('detune')}
+          unsetSliderValue={0}
+          onChanged={setDetuneCents}
+        />
       },
       {
         id: 'volume',
         name: 'volume',
-        control: <>
-          <input
-            className={c('port-field')}
-            type='number'
-            min={-60}
-            max={6}
-            step={1}
-            value={volumeDecibels ?? ''}
-            disabled={frameProps.isPortDriven('volume')}
-            onInput={e => setVolumeDecibels(readOptionalNumber(e.currentTarget.value))}
-          />
-          <span className={c('port-unit')}>dB</span>
-        </>
+        onNameClicked: () => togglePortDisplay('volume'),
+        control: <ParameterField
+          value={volumeDecibels}
+          min={MIN_VOLUME_DECIBELS}
+          max={MAX_VOLUME_DECIBELS}
+          step={1}
+          unit='dB'
+          showsPositiveSign
+          display={portDisplays.volume}
+          isDisabled={frameProps.isPortDriven('volume')}
+          unsetSliderValue={0}
+          onChanged={setVolumeDecibels}
+        />
       }
     ]}>
     <div className={c()}>
@@ -137,16 +162,16 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
       </label>}
       <label className={c('control')}>
         <span className={c('control-name')}>phase</span>
-        <input
-          className={c('control-field')}
-          type='number'
+        <ParameterField
+          value={phaseDegrees}
           min={0}
           max={360}
           step={1}
-          value={phaseDegrees}
-          onInput={e => setPhaseDegrees(Number(e.currentTarget.value))}
+          unit='deg'
+          display='range'
+          unsetSliderValue={DEFAULT_PHASE_DEGREES}
+          onChanged={value => setPhaseDegrees(value ?? DEFAULT_PHASE_DEGREES)}
         />
-        <span className={c('control-hint')}>deg</span>
       </label>
       <label className={c('control')}>
         <span className={c('control-name')}>mute</span>

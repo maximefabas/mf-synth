@@ -7,13 +7,16 @@
 .oscillator-module__control {
   display: flex;
   align-items: center;
-  column-gap: 8px;
+  column-gap: 4px;
 }
 
+/* Wide enough for the longest name, `partials`, so every field starts on the same
+   column. A `min-width` rather than a `width` so a longer name pushes the field right
+   instead of running underneath it. */
 .oscillator-module__control-name {
   flex-grow: 0;
   flex-shrink: 0;
-  width: 7ch;
+  min-width: 8ch;
 }
 
 .oscillator-module__control-field {
@@ -29,17 +32,6 @@
 }
 
 .oscillator-module__control-hint {
-  flex-grow: 0;
-  flex-shrink: 0;
-}
-
-.oscillator-module__port-field {
-  flex-grow: 1;
-  flex-shrink: 1;
-  min-width: 0;
-}
-
-.oscillator-module__port-unit {
   flex-grow: 0;
   flex-shrink: 0;
 }
