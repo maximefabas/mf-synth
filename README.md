@@ -75,9 +75,8 @@ would break the moment the link does.
 | --- | --- | --- |
 | 1 | modules | **`Gain` and `AmplitudeEnvelope`, in that order** — the two that turn a drone into notes. The transport they need exists: `events/` carries gates, the keyboard fires them per voice, and the envelope has only to listen. Until they exist a patched oscillator sounds continuously and the keyboard only changes its pitch |
 | 2 | modules | **Go up the chain** — filter, LFO, noise — built from Tone's *components* tier rather than `Tone.Synth`, so the modular metaphor is literal. Each designed when it is wanted, not ahead of it |
-| 3 | mult | **A `Mult` block, and one cable per out jack.** An in port takes a single cable, as a jack does; an out still feeds as many destinations as it likes, which a rack cannot do without a passive splitter. Closing that asymmetry means a `Mult` first, or the board gets unusable |
-| 4 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
-| 5 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of oscillator + envelope + gain, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
+| 3 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
+| 4 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of oscillator + envelope + gain, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
 
 ## No Tone.js shorthands
 
@@ -428,9 +427,10 @@ must not, or the signal would be cut and remade for no reason. A longer cycle, A
 and Web Audio drops a feedback loop holding no delay, so that one needs deciding.
 Deleting a module takes its cables with it.
 
-**An out still feeds as many destinations as it likes**, which is the one place this
-patchboard is looser than a rack. A `Splitter` is there for the discipline — one input,
-outputs that grow with use — but nothing forces you through it.
+**An out feeds as many destinations as it likes**, and that is settled rather than
+pending: a rack's one-plug-per-hole is a physical fact with nothing behind it here, and
+restricting outs would need a splitter for every cable kind to buy nothing. A `Mult`
+exists for the thing a split cannot do on its own — a level per branch.
 
 Cable endpoints are computed, not measured, from the geometry `SynthModule` declares
 once — border, band height, band padding, jack size — and hands to its own stylesheet as
@@ -602,10 +602,17 @@ is the symmetric piece, a `Mult` — roadmap row 3.
   The scope draws straight to its canvas rather than through state — sixty renders a
   second to move a line is work nobody needs done — and is sized in device pixels so a
   two-pixel line is not drawn blurred on a dense screen.
-- **`SplitterModule`** — the merger read backwards: one input, and **one free output
-  past the last one in use**, a gap in the middle staying a gap. Every output is the same
-  gain node, since Web Audio lets one output feed many destinations — the separate jacks
-  keep the discipline rather than the signal.
+- **`MultModule`** — one signal to several destinations, each **at its own depth**. A
+  plain split would be ceremony, since an out port already feeds as many places as it
+  likes; what earns the block is the level on every branch — one modulation source
+  reaching three parameters by three different amounts, set here rather than through
+  three blocks of arithmetic in the way. The level runs to −1 as well as +1, so a branch
+  can be inverted: a rack calls that an attenuverter, and it is how one source makes a
+  filter fall as a pitch rises. Outputs grow one past the last in use, as a merger's
+  inputs do.
+
+  **Its out bands carry a control**, which out bands otherwise never do — an out has
+  nothing to set, except here, where what it puts out is exactly the thing being set.
 - **`PolyOscillatorModule`** — one set of controls, several oscillators. Every voice is
   the same waveform, the same partials, the same phase and the same detune; only its
   frequency differs, which is the point — a chord is one instrument played several times
