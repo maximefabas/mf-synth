@@ -273,8 +273,17 @@ with what each carries — rather than the artboard declaring them. A cable whos
 disappears is cut with it.
 
 **A parameter band carries the control that sets its base value, and a cable takes it
-away.** The moment something reaches the port, its control is `disabled` and dimmed —
-not hidden, since the value it held is still worth reading. That mirrors Web Audio,
+away.** The moment something reaches the port, **the control stops being a control**: a
+number field becomes plain text and a slider becomes a track and a gauge, two divs with
+nothing to drag, and what they show is what is actually arriving.
+
+**What arrives is sampled, not read back.** A driven `AudioParam` cannot be queried, so
+the cable's own source is tapped with an analyser instead — which is exact, because an in
+port holds one cable at a time and there is nothing else to sum. The source is
+re-resolved each frame, so a cable swapped in the hole is followed without a dependency
+saying so. **A reading that has not moved does not re-render**: the value is only taken
+up when it has changed by more than a hair, so a control signal holding still costs
+nothing and only a moving one costs frames. That mirrors Web Audio,
 where an incoming signal *sums with* the param's own value rather than replacing it, so
 the control never stops meaning something.
 
@@ -572,6 +581,14 @@ is the symmetric piece, a `Mult` — roadmap row 3.
   past the last one in use**, a gap in the middle staying a gap. Every output is the same
   gain node, since Web Audio lets one output feed many destinations — the separate jacks
   keep the discipline rather than the signal.
+- **`PolyOscillatorModule`** — one set of controls, several oscillators. Every voice is
+  the same waveform, the same partials, the same phase and the same detune; only its
+  frequency differs, which is the point — a chord is one instrument played several times
+  over, not several instruments that happen to agree. **Both kinds of out earn their
+  place**: `output` is the voices summed, for the common case where a chord goes to one
+  channel, and the per-voice outs are what a voice needs the day it has its own envelope
+  and gain. Nothing stops a patch using some of each. Its frequency ins grow the way a
+  merger's inputs do, one free past the last in use.
 - **`MergerModule`** — one jack, one cable, so summing is a module rather than a
   property of a port. It carries **one free input past the last one in use**: a cable
   landing on the last free input grows another, cutting one takes back the free inputs
