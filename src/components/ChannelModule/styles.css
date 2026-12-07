@@ -1,17 +1,17 @@
-.channel-controls {
+.channel-module {
   display: flex;
   flex-direction: column;
   row-gap: 8px;
 }
 
-.channel-controls__volume,
-.channel-controls__mute {
+.channel-module__volume,
+.channel-module__mute {
   display: flex;
   align-items: center;
   column-gap: 8px;
 }
 
-.channel-controls__volume-slider {
+.channel-module__volume-slider {
   flex-grow: 1;
   flex-shrink: 1;
   flex-basis: 0;
@@ -21,13 +21,13 @@
 /* Fixed at the longest reading it can hold, `-60 dB`, so the slider beside it never
    resizes as the value changes — a moving slider is one that cannot be dragged. The
    base family is monospace, so `ch` counts characters exactly. */
-.channel-controls__volume-value {
+.channel-module__volume-value {
   flex-grow: 0;
   flex-shrink: 0;
   width: 6ch;
 }
 
-.channel-controls__meter {
+.channel-module__meter {
   box-sizing: border-box;
   height: 8px;
   border-width: 1px;
@@ -35,7 +35,7 @@
   border-color: #000000;
 }
 
-.channel-controls__meter-level {
+.channel-module__meter-level {
   width: calc(var(--PRV-meter-ratio) * 100%);
   height: 100%;
   background-color: #000000;

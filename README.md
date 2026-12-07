@@ -132,99 +132,99 @@ gate into a gain. It buys fidelity and costs polyphony.
 
 ## The rack
 
-The canvas below the keyboard is a **patchboard**: modules carry real coordinates, are
-created where you click and deleted from their own header.
+The canvas is a **patchboard**: modules carry real coordinates, are created where you
+click and deleted from their own header.
 
 - **Hovering the background gives `cursor: cell`.** Clicking it opens a plain `<select>`
   at that exact point, listing the module kinds; choosing one drops a new module there.
   Only a press on the canvas itself opens it — a press that landed on a module bubbles
   up here too and is ignored.
-- **A module is 200x200, fixed.** The responsive column grid is gone: a block that can
-  be dragged anywhere has no use for a slot, and the two readings were fighting.
-- **Each module's header carries an `x` button** right of its name, unstyled — no
-  border, no background, inheriting the family and size — that removes it.
+- **A module is 320px wide, and as tall as its contents.** Height is measured with a
+  `ResizeObserver` rather than assumed, because the canvas needs it to place the in
+  bands — and a module with nothing in it really does collapse.
+- **Each module's header carries an `x` button** right of its name, unstyled, that
+  removes it.
 
-`components/SynthModule/` is the block every module is drawn in: 1px black border, three
-bands divided by rules that run edge to edge.
+`components/SynthModule/` is the block every module is drawn in: 1px black border, a
+header band, a controls band, then **one band per drivable input**, all divided by rules
+that run edge to edge.
 
 ```
-+------------------------------+
-| O out          Block name  x |
-+------------------------------+
-|                              |
-|           controls           |
-|                              |
-+------------------------------+
-| O in                         |
-+------------------------------+
++------------------------------------+
+| O main out            Oscillator  x |
++------------------------------------+
+|                                    |
+|       non-drivable controls        |
+|                                    |
++------------------------------------+
+| O frequency : 440 Hz               |
++------------------------------------+
+| O detune : 0 cents                 |
++------------------------------------+
+| O volume : 0 dB                    |
++------------------------------------+
 ```
 
-**Both bands are drag handles.** Hovering either gives `cursor: grab`, `grabbing` while
-held, and dragging moves the block anywhere on the canvas. The controls band between
-them is not a handle, so a slider is still a slider. A dragged block paints above its
-neighbours.
+**The split is Tone's own.** A parameter that is a `Signal` or a `Param` can be reached
+by a cable, so it gets a band with its live value beside it. A parameter that is a plain
+JS value cannot, so it stays a control in the middle. `synth/`'s
+`SYNTH_MODULE_IN_PORT_IDS` declares the drivable set per kind, in band order — the canvas
+needs that order to know where a cable lands, the module needs it to label the bands.
 
-**The ports are not handles.** `out` and `in` — circle and name together — swallow the
-press that would otherwise start a drag, and carry `cursor: pointer`, because clicking a
-port is what will make a connection. That behavior is not built; what is built is the
-band not stealing the click. The `x` button swallows its press the same way.
+**Both bands and header are drag handles.** Hovering gives `cursor: grab`, `grabbing`
+while held. The controls band is not a handle, so a slider is still a slider. A dragged
+block paints above its neighbours.
 
-Both ports are drawn on every block, as the layout asks. A source has no input and the
-master has no output, so which ports a block owns becomes a prop the day that matters;
-parked as a `[WIP]` on the component.
+**The ports are not handles.** A port — circle and name together — swallows the press
+that would otherwise start a drag, and carries `cursor: pointer`. The `x` button does
+the same.
 
 ### Patching
 
-**Clicking a module's `out` port pulls a cable.** It is drawn blue with a slight glow,
-from that port to the pointer, and follows it until the gesture ends. While it is out,
-every `in` port on the canvas says whether it will accept the cable: an available one
-fills its jack blue, a refusing one shows `cursor: not-allowed`. Clicking an available
-one fixes the connection; clicking the background, or pressing Escape, drops it.
+**Clicking a module's `main out` pulls a cable**, drawn blue with a slight glow, from
+that port to the pointer. While it is out, every in port on the canvas says whether it
+will accept it: an available one fills its jack blue, a refusing one shows
+`cursor: not-allowed`. Clicking an available one fixes the connection; clicking the
+background, or pressing Escape, drops it.
 
-**Two refusals today** — a module cannot feed itself, and the same pair cannot be
-patched twice. A longer cycle, A into B into A, is still allowed, and Web Audio drops a
-feedback loop holding no delay, so that one needs deciding; parked as a `[WIP]` on
-`canConnect`. Deleting a module takes its cables with it.
+A settled cable drops to `opacity: 0.2`; hovering it brings it back to full with
+`cursor: pointer`, and clicking cuts it. Cables are an SVG overlay above the blocks,
+inert by default — a settled one opts back in with `pointer-events: stroke`, and carries
+a transparent 14px line for the hit area, since two pixels of stroke is not a target.
 
-A settled cable drops to `opacity: 0.2`; the one being pulled stays at full strength,
-since that is the one being looked at. **Hovering a settled cable brings it back to
-full, with `cursor: pointer`, and clicking it cuts the connection.**
+**Two refusals today** — a module cannot feed itself, and the same port cannot be fed
+twice by the same source. Several *different* sources into one port is allowed, because
+Web Audio sums them. A longer cycle, A into B into A, is still allowed, and Web Audio
+drops a feedback loop holding no delay, so that one needs deciding. Deleting a module
+takes its cables with it.
 
-Cables are an SVG overlay above the blocks, inert by default so they never intercept a
-press — a settled one opts back in with `pointer-events: stroke`. Two pixels of stroke
-is not a target anyone can hit, so each settled cable is two lines: a transparent 14px
-one carrying the hit area, and the visible one over it. Their endpoints are computed, not measured: `SynthModule` declares
-its geometry once — size, border, band height, band padding, jack size — hands it to its
-own stylesheet as custom properties, and exports `moduleOutPortPosition` /
-`moduleInPortPosition` from the same constants. The drawing and the layout cannot
-disagree.
+Cable endpoints are computed, not measured, from the geometry `SynthModule` declares
+once — border, band height, band padding, jack size — and hands to its own stylesheet as
+custom properties. Only the module's total height is measured, since it is free.
 
 ### What the blocks hold
 
-`SynthModule` owns the chrome — position, size, drag, ports, title, deletion. Each kind
-contributes only its **controls**, which is why they are `OscillatorControls` and
-`ChannelControls` rather than whole modules, and why `synth/`'s `SYNTH_MODULE_KINDS` and
-`SYNTH_MODULE_TITLES` drive both the placer's options and what gets rendered.
-
 Sources feed a **`Channel`**, which would feed a `Mixer`, which would feed **`Master`**,
 which reaches the speakers. Only the first is drawn: roadmap rows 3 and 4 hold the two
-blocks deliberately skipped, since one channel has nothing to mix and the master is
-assumed open at +0 dB.
+blocks deliberately skipped.
 
-- `KeyboardListenerControls` lists the held notes, one per line, and is the only source
-  of note events on the canvas.
-- `OscillatorControls` is a native `<select>` over Tone's four basic oscillator types.
-  `synth/`'s `BasicOscillatorType` is `Extract`ed from Tone's own `ToneOscillatorType`,
-  so dropping a shape on its side breaks the build here rather than drifting quietly.
-- `ChannelControls` carries the three a channel owes: a volume slider in **decibels**
-  (-60 to +6, unity at 0, because Tone's units are musical and `Volume`/`Destination`
-  both take dB), a `mute` checkbox, and a meter. The reading carries a `+` only above
-  unity, and its label is fixed at `6ch` so the slider never resizes mid-drag.
+- **`KeyboardListenerModule`** lists the held notes, one per line, lowest first. **No in
+  ports** — it is a pure source, and the only source of note events on the canvas.
+- **`OscillatorModule`** — `type` and `phase` as controls, `frequency` (Hz), `detune`
+  (cents) and `volume` (dB) as drivable ins. It has no audio input either, being a
+  source. `partials`/`partialCount` are deliberately absent: setting either forces
+  `type` to `"custom"` and Tone also spells a partial count into the type itself
+  (`"sine4"`), so the three are one control rather than three. The three live values are
+  read-only for now, with no base-value control under them.
+- **`ChannelModule`** — a volume slider in **decibels** (-60 to +6, unity at 0), a `mute`
+  checkbox and a meter, with one `input` in port. The reading carries a `+` only above
+  unity, and its label is fixed at `6ch` so the slider never resizes mid-drag. Its own
+  volume is a `Param` and so ought to be drivable too; it is not yet.
 
 **The meter reads silence**, and will until something upstream produces a signal. What
 drives it then is a `Tone.Meter` fed by the channel's own gain and polled on
 `requestAnimationFrame` — Web Audio analysis is pull-based, so there is no event to
-subscribe to. Parked as a `[WIP]` on the component.
+subscribe to.
 
 The canvas opens with a keyboard listener, an oscillator and a channel already placed,
 which is a convenience rather than a decision — `INITIAL_MODULES` in `App` is one line

@@ -1,0 +1,19 @@
+.oscillator-module {
+  display: flex;
+  flex-direction: column;
+  row-gap: 8px;
+}
+
+.oscillator-module__control {
+  display: flex;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.oscillator-module__control-name {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: 7ch;
+}
+
+.oscillator-module__control-field { width: 7ch; }

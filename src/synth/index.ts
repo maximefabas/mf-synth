@@ -20,6 +20,17 @@ export const SYNTH_MODULE_TITLES: Record<SynthModuleKind, string> = {
   channel: 'Channel'
 }
 
+/** What each kind exposes as a drivable input, in the order its bands are stacked.
+ * Declared here rather than inside a module because the canvas needs the order to know
+ * where a cable lands, and the module needs it to label the bands. */
+export const SYNTH_MODULE_IN_PORT_IDS: Record<SynthModuleKind, string[]> = {
+  'keyboard-listener': [],
+  oscillator: ['frequency', 'detune', 'volume'],
+  channel: ['input']
+}
+
+export const MAIN_OUT_PORT_NAME = 'main out'
+
 export function isSynthModuleKind (value: string): value is SynthModuleKind {
   return SYNTH_MODULE_KINDS.includes(value as SynthModuleKind)
 }

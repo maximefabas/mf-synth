@@ -1,5 +1,5 @@
 /* Placed by the canvas that owns it, so a module carries real coordinates rather than a
-   slot in a flow — which is what lets it be dragged anywhere and created where clicked. */
+   slot in a flow. Width is fixed; height is whatever the contents come to. */
 .synth-module {
   box-sizing: border-box;
   position: absolute;
@@ -7,8 +7,7 @@
   top: var(--PRV-y);
   display: flex;
   flex-direction: column;
-  width: var(--PRV-size);
-  height: var(--PRV-size);
+  width: var(--PRV-width);
   border-width: var(--PRV-border-width);
   border-style: solid;
   border-color: #000000;
@@ -16,35 +15,36 @@
   cursor: auto;
 }
 
+/* A dragged module travels over its neighbours, so it needs to paint above them. */
+.synth-module.synth-module--dragging {
+  z-index: 1;
+}
+
 .synth-module__band {
+  box-sizing: border-box;
   flex-grow: 0;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  box-sizing: border-box;
   column-gap: 8px;
   height: var(--PRV-band-height);
   padding-right: var(--PRV-band-padding);
   padding-left: var(--PRV-band-padding);
-  border-bottom-width: var(--PRV-border-width);
-  border-bottom-style: solid;
-  border-bottom-color: #000000;
   cursor: grab;
   user-select: none;
 }
 
-.synth-module__band.synth-module__band--footer {
-  border-bottom-width: 0;
+.synth-module__band.synth-module__band--header {
+  border-bottom-width: var(--PRV-border-width);
+  border-bottom-style: solid;
+  border-bottom-color: #000000;
+}
+
+.synth-module__band.synth-module__band--input {
   border-top-width: var(--PRV-border-width);
   border-top-style: solid;
   border-top-color: #000000;
-}
-
-/* A dragged module travels over its neighbours, so it needs to paint above them —
-   and `:active` cannot carry the cursor, since the press is preventDefault'd. */
-.synth-module.synth-module--dragging {
-  z-index: 1;
 }
 
 .synth-module.synth-module--dragging .synth-module__band { cursor: grabbing; }
@@ -53,8 +53,6 @@
   flex-grow: 1;
   flex-shrink: 1;
   padding: 8px;
-  overflow-x: hidden;
-  overflow-y: auto;
 }
 
 .synth-module__name {
@@ -97,6 +95,8 @@
 
 .synth-module__port-jack {
   box-sizing: border-box;
+  flex-grow: 0;
+  flex-shrink: 0;
   width: var(--PRV-jack-size);
   height: var(--PRV-jack-size);
   border-width: var(--PRV-border-width);

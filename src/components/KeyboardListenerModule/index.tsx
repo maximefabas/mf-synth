@@ -9,10 +9,12 @@ import {
   OCTAVE_DOWN_KEYBOARD_CODE,
   OCTAVE_UP_KEYBOARD_CODE
 } from '../../computer-keyboard/index.js'
+import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { logMidiNoteEvent, midiNoteNumberToName } from '../../midi/index.js'
+import { MAIN_OUT_PORT_NAME } from '../../synth/index.js'
 import './styles.css'
 
-const c = clss('keyboard-listener-controls')
+const c = clss('keyboard-listener-module')
 
 const NOTE_ON_VELOCITY = 100
 const NOTE_OFF_VELOCITY = 0
@@ -20,7 +22,7 @@ const NOTE_OFF_VELOCITY = 0
 // [WIP] The events go to the console. Where they should go is whatever this module's
 // out port reaches — and that cable carries note events, not a signal, so it is not the
 // same kind of cable as the one between two audio modules.
-export function KeyboardListenerControls (): JSX.Element {
+export function KeyboardListenerModule (frameProps: ModuleFrameProps): JSX.Element {
   const [octaveShift, setOctaveShift] = useState(0)
   const [pressedNoteNumbers, setPressedNoteNumbers] = useState<number[]>([])
 
@@ -86,11 +88,17 @@ export function KeyboardListenerControls (): JSX.Element {
     }
   }, [octaveShift])
 
-  return <div className={c()}>
-    {pressedNoteNumbers.map(noteNumber => <div
-      key={noteNumber}
-      className={c('note')}>
-      {midiNoteNumberToName(noteNumber)}
-    </div>)}
-  </div>
+  return <SynthModule
+    {...frameProps}
+    title='Keyboard listener'
+    outPortName={MAIN_OUT_PORT_NAME}
+    inPorts={[]}>
+    <div className={c()}>
+      {pressedNoteNumbers.map(noteNumber => <div
+        key={noteNumber}
+        className={c('note')}>
+        {midiNoteNumberToName(noteNumber)}
+      </div>)}
+    </div>
+  </SynthModule>
 }

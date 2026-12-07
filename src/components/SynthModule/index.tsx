@@ -1,5 +1,5 @@
 import { type ComponentChildren, type JSX } from 'preact'
-import { useRef, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import './styles.css'
 
@@ -9,25 +9,52 @@ const MODULE_BORDER_WIDTH = 1
 const MODULE_BAND_PADDING = 8
 const PORT_JACK_SIZE = 12
 
-export const MODULE_SIZE = 200
+export const MODULE_WIDTH = 320
 export const MODULE_BAND_HEIGHT = 30
 
 const PORT_CENTER_OFFSET_X = MODULE_BORDER_WIDTH + MODULE_BAND_PADDING + (PORT_JACK_SIZE / 2)
 const PORT_CENTER_OFFSET_Y = MODULE_BORDER_WIDTH + (MODULE_BAND_HEIGHT / 2)
 
-/** Where a cable leaves a module, in the canvas' own coordinates. The geometry is
- * declared here and handed to the stylesheet as custom properties, so the drawing and
- * the layout can never disagree. */
+/** Where a cable leaves a module, in the canvas' own coordinates. The header is always
+ * the first band, so this needs no measurement. */
 export function moduleOutPortPosition (x: number, y: number): { x: number, y: number } {
   return { x: x + PORT_CENTER_OFFSET_X, y: y + PORT_CENTER_OFFSET_Y }
 }
 
-/** Where a cable reaches a module, in the canvas' own coordinates. */
-export function moduleInPortPosition (x: number, y: number): { x: number, y: number } {
-  return { x: x + PORT_CENTER_OFFSET_X, y: y + MODULE_SIZE - PORT_CENTER_OFFSET_Y }
+/** Where a cable reaches one of a module's inputs. The in bands are stacked against the
+ * bottom edge, so the module's measured height is what places them. */
+export function moduleInPortPosition (
+  x: number,
+  y: number,
+  height: number,
+  portIndex: number,
+  portCount: number
+): { x: number, y: number } {
+  const bandsBelow = portCount - portIndex
+  return {
+    x: x + PORT_CENTER_OFFSET_X,
+    y: y + height - MODULE_BORDER_WIDTH - (bandsBelow * MODULE_BAND_HEIGHT) + (MODULE_BAND_HEIGHT / 2)
+  }
 }
 
 export type PortAvailability = 'idle' | 'available' | 'forbidden'
+
+export type ModuleInPort = {
+  id: string
+  name: string
+  value: string
+}
+
+export type ModuleFrameProps = {
+  x: number
+  y: number
+  onMoved: (position: { x: number, y: number }) => void
+  onResized: (size: { height: number }) => void
+  onOutPortClicked: () => void
+  onInPortClicked: (portId: string) => void
+  onDeleted: () => void
+  inPortAvailabilityOf: (portId: string) => PortAvailability
+}
 
 type PortProps = {
   name: string
@@ -35,8 +62,8 @@ type PortProps = {
   onClicked: () => void
 }
 
-// Both bands are drag handles, so a port has to swallow the press that would otherwise
-// start a drag — clicking a port is how a connection gets made.
+// Both the header and every in band are drag handles, so a port has to swallow the press
+// that would otherwise start a drag — clicking a port is how a connection gets made.
 function Port ({ name, availability, onClicked }: PortProps): JSX.Element {
   return <div
     className={c('port', availability)}
@@ -47,33 +74,45 @@ function Port ({ name, availability, onClicked }: PortProps): JSX.Element {
   </div>
 }
 
-type Props = {
+type Props = ModuleFrameProps & {
   title: string
-  x: number
-  y: number
-  inPortAvailability: PortAvailability
-  onMoved: (position: { x: number, y: number }) => void
-  onOutPortClicked: () => void
-  onInPortClicked: () => void
-  onDeleted: () => void
+  outPortName: string
+  inPorts: ModuleInPort[]
   children: ComponentChildren
 }
 
-// [WIP] Every block shows both ports, as the layout asks. A source has no input and the
-// master has no output, so which ports a block owns becomes a prop once that matters.
 export function SynthModule ({
   title,
+  outPortName,
+  inPorts,
   x,
   y,
-  inPortAvailability,
   onMoved,
+  onResized,
   onOutPortClicked,
   onInPortClicked,
   onDeleted,
+  inPortAvailabilityOf,
   children
 }: Props): JSX.Element {
   const [isDragging, setIsDragging] = useState(false)
   const dragOrigin = useRef<{ pointerX: number, pointerY: number, x: number, y: number } | null>(null)
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  // Read through a ref so the observer below outlives the callback's identity, which
+  // the canvas rebuilds on every render.
+  const onResizedRef = useRef(onResized)
+  onResizedRef.current = onResized
+
+  // Height is whatever the contents come to, so the canvas can only learn it by
+  // measuring — and it needs it to know where the in bands sit.
+  useEffect(() => {
+    const root = rootRef.current
+    if (root === null) return
+    const observer = new ResizeObserver(() => onResizedRef.current({ height: root.offsetHeight }))
+    observer.observe(root)
+    return () => observer.disconnect()
+  }, [])
 
   function handleBandPointerDown (event: JSX.TargetedEvent<HTMLDivElement, PointerEvent>): void {
     event.preventDefault()
@@ -106,19 +145,20 @@ export function SynthModule ({
   }
 
   return <div
+    ref={rootRef}
     className={c(null, { dragging: isDragging })}
     style={{
       '--PRV-x': `${x}px`,
       '--PRV-y': `${y}px`,
-      '--PRV-size': `${MODULE_SIZE}px`,
+      '--PRV-width': `${MODULE_WIDTH}px`,
       '--PRV-border-width': `${MODULE_BORDER_WIDTH}px`,
       '--PRV-band-height': `${MODULE_BAND_HEIGHT}px`,
       '--PRV-band-padding': `${MODULE_BAND_PADDING}px`,
       '--PRV-jack-size': `${PORT_JACK_SIZE}px`
     }}>
-    <div className={c('band')} {...bandHandlers}>
+    <div className={c('band', 'header')} {...bandHandlers}>
       <Port
-        name='out'
+        name={outPortName}
         availability='idle'
         onClicked={onOutPortClicked}
       />
@@ -135,12 +175,15 @@ export function SynthModule ({
       </div>
     </div>
     <div className={c('controls')}>{children}</div>
-    <div className={c('band', 'footer')} {...bandHandlers}>
+    {inPorts.map(inPort => <div
+      key={inPort.id}
+      className={c('band', 'input')}
+      {...bandHandlers}>
       <Port
-        name='in'
-        availability={inPortAvailability}
-        onClicked={onInPortClicked}
+        name={`${inPort.name} : ${inPort.value}`}
+        availability={inPortAvailabilityOf(inPort.id)}
+        onClicked={() => onInPortClicked(inPort.id)}
       />
-    </div>
+    </div>)}
   </div>
 }
