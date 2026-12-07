@@ -45,6 +45,9 @@ export type ModuleInPort = {
   /** A parameter input carries the control that sets its base value. An audio input
    * carries none — there is nothing to set on it, only something to plug into. */
   control?: ComponentChildren
+  /** Given, the port's name answers for the control rather than for the connection:
+   * pressing it swaps the field for a slider and back. */
+  onNameClicked?: () => void
 }
 
 export type ModuleFrameProps = {
@@ -75,18 +78,28 @@ type PortProps = {
   direction: PortDirection
   availability: PortAvailability
   onClicked: () => void
+  onNameClicked?: () => void
 }
 
 // Both the header and every in band are drag handles, so a port has to swallow the press
 // that would otherwise start a drag — clicking a port is how a connection gets made.
-function Port ({ name, direction, availability, onClicked }: PortProps): JSX.Element {
+function Port ({ name, direction, availability, onClicked, onNameClicked }: PortProps): JSX.Element {
   return <div
     className={c('port', availability)}
     onPointerDown={e => e.stopPropagation()}
     onClick={onClicked}>
     <span className={c('port-jack')} />
     <span className={c('port-arrow')}>{PORT_ARROWS[direction]}</span>
-    <span className={c('port-name')}>{name}</span>
+    {onNameClicked === undefined && <span className={c('port-name')}>{name}</span>}
+    {onNameClicked !== undefined && <button
+      className={c('port-name', 'toggle')}
+      type='button'
+      onClick={e => {
+        e.stopPropagation()
+        onNameClicked()
+      }}>
+      {name}
+    </button>}
   </div>
 }
 
@@ -202,6 +215,7 @@ export function SynthModule ({
         direction='in'
         availability={inPortAvailabilityOf(inPort.id)}
         onClicked={() => onInPortClicked(inPort.id)}
+        onNameClicked={inPort.onNameClicked}
       />
       {inPort.control !== undefined && <>
         <span className={c('in-separator')}>:</span>

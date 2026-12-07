@@ -124,3 +124,19 @@
   border-color: #000000;
   border-radius: 50%;
 }
+
+/* The name of a port whose control reads two ways. The dotted underline is the only
+   thing that says so, since nothing else distinguishes it from a plain name. */
+.synth-module__port-name.synth-module__port-name--toggle {
+  padding: 0;
+  border-width: 0;
+  border-style: none;
+  background-color: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  cursor: pointer;
+}
