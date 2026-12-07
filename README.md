@@ -169,6 +169,23 @@ click and deleted from their own header.
 - **Each module's header carries an `x` button** right of its name, unstyled, that
   removes it.
 
+### Saving a board
+
+**`save` writes the whole board as JSON and `load` puts it back** — what is on it, where,
+how it is wired, and what each block holds. The two buttons sit pinned to the viewport
+rather than to the artboard, so scrolling a wide board never leaves them behind.
+
+- **A module's settings stay where the module keeps them.** `patch/` holds a map of
+  readers rather than the values: each block registers a closure over its own state, and
+  the patch calls them when it is written. Nothing is lifted into the artboard for the
+  sake of saving it, and the patch never reads what it carries — what a block holds is
+  the block's own business.
+- **Loading remounts every module.** A block is handed its settings once, at birth, and
+  owns them from then on, so the artboard bumps a generation into the keys rather than
+  pushing new values into live components. Nothing survives a load by accident.
+- **A file off a disk is not trusted.** Every field is checked before it reaches state,
+  and a malformed patch is refused whole rather than applied by halves.
+
 ### The audio graph
 
 **`audio/` is the only place this becomes sound.** Everywhere else is state: positions,
@@ -347,6 +364,14 @@ the port.
 
 ### Patching
 
+**A cable carries an arrowhead at the end it arrives by**, so which way a patch runs is
+read off the board rather than worked out from the jacks. A cable being pulled from an in
+port runs backwards, so its head sits at the other end.
+
+**A jack wears the colour of the cable it takes** — a 2px ring, blue for a signal and
+yellow-orange for an event — so what a port carries is legible before anything reaches it
+and without hovering for the answer. Hovering fills the ring it is already outlined in.
+
 **Clicking a port pulls a cable**, drawn in its own colour with a slight glow, from that
 port to the pointer — **either end first**, since a patch has no direction until both
 ends are in. While a cable is out, every port that will not take it shows
@@ -360,16 +385,18 @@ A settled cable drops to `opacity: 0.2`; hovering it brings it back to full with
 inert by default — a settled one opts back in with `pointer-events: stroke`, and carries
 a transparent 14px line for the hit area, since two pixels of stroke is not a target.
 
-**Three refusals today** — a module cannot feed itself, an in port refuses a kind it
-does not accept, and **an in port already cabled takes nothing more**. Web Audio would
-happily sum several cables into one input, but no jack anywhere takes two plugs, and
-summing is what a `Merger` is for. A longer cycle, A into B into A, is still allowed,
+**Two refusals today** — a module cannot feed itself, and an in port refuses a kind it
+does not accept. **An in port still holds one cable at a time** — no jack anywhere takes
+two plugs, and summing is what a `Merger` is for — but a second cable arriving
+**replaces** the one already there rather than being refused, which is what a hand would
+do with one plug and one hole. Replugging the cable already in place changes nothing, and
+must not, or the signal would be cut and remade for no reason. A longer cycle, A into B into A, is still allowed,
 and Web Audio drops a feedback loop holding no delay, so that one needs deciding.
 Deleting a module takes its cables with it.
 
 **An out still feeds as many destinations as it likes**, which is the one place this
-patchboard is looser than a rack — a rack needs a mult for that, and there is no `Mult`
-block yet.
+patchboard is looser than a rack. A `Splitter` is there for the discipline — one input,
+outputs that grow with use — but nothing forces you through it.
 
 Cable endpoints are computed, not measured, from the geometry `SynthModule` declares
 once — border, band height, band padding, jack size — and hands to its own stylesheet as
@@ -541,6 +568,10 @@ is the symmetric piece, a `Mult` — roadmap row 3.
   The scope draws straight to its canvas rather than through state — sixty renders a
   second to move a line is work nobody needs done — and is sized in device pixels so a
   two-pixel line is not drawn blurred on a dense screen.
+- **`SplitterModule`** — the merger read backwards: one input, and **one free output
+  past the last one in use**, a gap in the middle staying a gap. Every output is the same
+  gain node, since Web Audio lets one output feed many destinations — the separate jacks
+  keep the discipline rather than the signal.
 - **`MergerModule`** — one jack, one cable, so summing is a module rather than a
   property of a port. It carries **one free input past the last one in use**: a cable
   landing on the last free input grows another, cutting one takes back the free inputs
