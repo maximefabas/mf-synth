@@ -39,6 +39,8 @@
   align-items: center;
   column-gap: 8px;
   padding: 4px 8px;
+  cursor: grab;
+  user-select: none;
 }
 
 .synth-module__header {
@@ -63,16 +65,16 @@
 .synth-module__title {
   margin: 0;
   font-size: inherit;
-  cursor: grab;
-  user-select: none;
 }
 
-.synth-module.synth-module--dragging .synth-module__title { cursor: grabbing; }
+.synth-module.synth-module--dragging .synth-module__header,
+.synth-module.synth-module--dragging .synth-module__footer { cursor: grabbing; }
 
 .synth-module__port {
   display: flex;
   align-items: center;
   column-gap: 6px;
+  cursor: pointer;
 }
 
 .synth-module__port-jack {

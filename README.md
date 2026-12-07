@@ -134,10 +134,14 @@ next row. Three bands, divided by rules that run edge to edge:
 +------------------------------+
 ```
 
-**The block name is the drag handle.** Hovering it gives `cursor: grab`, `grabbing`
-while held, and dragging moves the block anywhere on the page. The handle is the name
-alone and not the whole header band, so the ports beside it stay free for the clicks
-that will eventually make connections.
+**Both bands are drag handles.** Hovering either gives `cursor: grab`, `grabbing` while
+held, and dragging moves the block anywhere on the page. The controls band between them
+is not a handle, so a slider is still a slider.
+
+**The ports are not.** `out` and `in` — circle and name together — swallow the press
+that would otherwise start a drag, and carry `cursor: pointer`, because clicking a port
+is what will make a connection. That behavior is not built; what is built is the band
+not stealing the click.
 
 Movement is a `transform: translate()` off the block's flow position, not absolute
 positioning — which keeps the responsive column grid below intact, at the cost of a
