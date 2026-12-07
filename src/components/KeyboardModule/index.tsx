@@ -4,6 +4,12 @@ import * as Tone from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
 import {
+  createPortEventEmitter,
+  type PortEventEmitter,
+  registerModuleEvents,
+  unregisterModuleEvents
+} from '../../events/index.js'
+import {
   type ParameterDisplay,
   ParameterField,
   toggledParameterDisplay
@@ -23,6 +29,7 @@ import {
 } from '../../computer-keyboard/index.js'
 import {
   logMidiNoteEvent,
+  type MidiNoteEvent,
   midiNoteNumberToName,
   PITCH_CLASS_NAMES
 } from '../../midi/index.js'
@@ -145,11 +152,8 @@ function voiceOutBands (voiceCount: number): ModuleOutBand[] {
   return bands
 }
 
-// [WIP] The note events go to the console, and the voice jacks reach nothing: a gate is
-// an event, so no in port accepts one until an envelope module exists to be opened and
-// closed by it. Pitch and velocity are ordinary signals and already connect.
-// [WIP] `retrigger` decides nothing yet — it is read by whatever receives a gate, and
-// nothing receives one.
+// [WIP] The note events still go to the console as well as down the `notes` jack, until
+// mf-cli has a transport to send them to instead.
 export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   const [octaveShift, setOctaveShift] = useState(DEFAULT_OCTAVE_SHIFT)
   const [octaveShiftDisplay, setOctaveShiftDisplay] = useState<ParameterDisplay>('range')
@@ -173,6 +177,18 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   const heldKeysByCode = useRef(new Map<string, HeldKey>())
   const nextPressOrder = useRef(0)
   const voiceSignalsRef = useRef<VoiceSignals[]>([])
+  const previousAllocationRef = useRef<(HeldKey | null)[]>([])
+
+  // Built once per port and kept for the module's life, because a subscription points at
+  // the emitter it was made on — and the voice count rewrites the port list underneath it.
+  const emittersRef = useRef(new Map<string, PortEventEmitter>())
+  function emitterFor (portId: string): PortEventEmitter {
+    const existing = emittersRef.current.get(portId)
+    if (existing !== undefined) return existing
+    const created = createPortEventEmitter()
+    emittersRef.current.set(portId, created)
+    return created
+  }
 
   function changeShortcut (shortcutIndex: number, shortcut: KeyboardShortcut): void {
     setShortcuts(current => withTrailingBlankShortcut(current.map((candidate, candidateIndex) =>
@@ -211,8 +227,16 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       outputs[voiceVelocityPortId(voiceIndex)] = signals.velocity
     })
     registerModuleAudio(moduleId, { outputs, inputs: {} })
+    const emitters: Record<string, PortEventEmitter> = {
+      [NOTE_STREAM_PORT_ID]: emitterFor(NOTE_STREAM_PORT_ID)
+    }
+    voiceSignals.forEach((unusedSignals, voiceIndex) => {
+      emitters[voiceGatePortId(voiceIndex)] = emitterFor(voiceGatePortId(voiceIndex))
+    })
+    registerModuleEvents(moduleId, { emitters, listeners: {} })
     return () => {
       unregisterModuleAudio(moduleId)
+      unregisterModuleEvents(moduleId)
       voiceSignals.forEach(signals => {
         signals.pitch.dispose()
         signals.velocity.dispose()
@@ -255,6 +279,31 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   useEffect(() => {
     setAllocation(current => allocateVoices(heldKeys, voiceCount, notePriority, voiceOverflow, current))
   }, [heldKeys, voiceCount, notePriority, voiceOverflow])
+
+  /** A gate is the edge rather than the state: it fires when a voice takes a note and
+   * when it gives one up, and nothing in between. **`retrigger` is what it means for a
+   * voice to be handed a different note without being released** — closing and reopening
+   * says a new note started, leaving it open says the same note bent to a new pitch,
+   * which is what legato is. */
+  useEffect(() => {
+    const previousAllocation = previousAllocationRef.current
+    const voiceCountToCheck = Math.max(previousAllocation.length, allocation.length)
+    for (let voiceIndex = 0; voiceIndex < voiceCountToCheck; voiceIndex += 1) {
+      const previousKey = previousAllocation[voiceIndex] ?? null
+      const heldKey = allocation[voiceIndex] ?? null
+      const emitter = emitterFor(voiceGatePortId(voiceIndex))
+      if (previousKey === null && heldKey !== null) emitter.emit({ kind: 'gate', isOpen: true })
+      else if (previousKey !== null && heldKey === null) emitter.emit({ kind: 'gate', isOpen: false })
+      else if (previousKey !== null
+        && heldKey !== null
+        && previousKey.pressOrder !== heldKey.pressOrder
+        && isRetriggering) {
+        emitter.emit({ kind: 'gate', isOpen: false })
+        emitter.emit({ kind: 'gate', isOpen: true })
+      }
+    }
+    previousAllocationRef.current = allocation
+  }, [allocation, isRetriggering])
 
   // A released voice keeps the pitch it was last given, as a keyboard's CV out does: it
   // is the gate that says a note has ended, not the pitch going anywhere. Until an
@@ -303,12 +352,14 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
         velocity: noteVelocity,
         pressOrder: nextPressOrder.current
       })
-      logMidiNoteEvent({
+      const noteOn: MidiNoteEvent = {
         type: 'note-on',
         noteNumber,
         frequency: frequencyOf(noteNumber),
         velocity: noteVelocity
-      })
+      }
+      logMidiNoteEvent(noteOn)
+      emitterFor(NOTE_STREAM_PORT_ID).emit({ kind: 'note-stream', note: noteOn })
       refreshHeldKeys()
     }
 
@@ -316,12 +367,14 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       const released = heldKeysByCode.current.get(event.code)
       if (released === undefined) return
       heldKeysByCode.current.delete(event.code)
-      logMidiNoteEvent({
+      const noteOff: MidiNoteEvent = {
         type: 'note-off',
         noteNumber: released.noteNumber,
         frequency: frequencyOf(released.noteNumber),
         velocity: NOTE_OFF_VELOCITY
-      })
+      }
+      logMidiNoteEvent(noteOff)
+      emitterFor(NOTE_STREAM_PORT_ID).emit({ kind: 'note-stream', note: noteOff })
       refreshHeldKeys()
     }
 
