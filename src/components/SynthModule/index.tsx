@@ -18,12 +18,13 @@ export const MODULE_BAND_HEIGHT = 30
 
 const BAND_CONTENT_WIDTH = MODULE_WIDTH - (2 * MODULE_BORDER_WIDTH) - (2 * MODULE_BAND_PADDING)
 
-/** A band divides its width into equal columns, one per port, so a jack's place is
- * computed from the column it heads rather than measured off the text beside it. */
-function portColumnCenterOffsetX (portIndex: number, portCount: number): number {
+/** A band divides its width into equal columns — one per port, plus one for its reading
+ * when it has one — so a jack's place is computed from the column it heads rather than
+ * measured off the text beside it. */
+function portColumnCenterOffsetX (portIndex: number, columnCount: number): number {
   return MODULE_BORDER_WIDTH
     + MODULE_BAND_PADDING
-    + (portIndex * (BAND_CONTENT_WIDTH / portCount))
+    + (portIndex * (BAND_CONTENT_WIDTH / columnCount))
     + (PORT_JACK_SIZE / 2)
 }
 
@@ -35,10 +36,10 @@ export function moduleOutPortPosition (
   y: number,
   bandIndex: number,
   portIndex: number,
-  portCount: number
+  columnCount: number
 ): { x: number, y: number } {
   return {
-    x: x + portColumnCenterOffsetX(portIndex, portCount),
+    x: x + portColumnCenterOffsetX(portIndex, columnCount),
     y: y + MODULE_BORDER_WIDTH + ((bandIndex + 1) * MODULE_BAND_HEIGHT) + (MODULE_BAND_HEIGHT / 2)
   }
 }
@@ -67,6 +68,13 @@ export type ModuleOutPort = {
   signalKind: SignalKind
 }
 
+export type ModuleOutBand = {
+  ports: ModuleOutPort[]
+  /** What the band's ports are carrying, in the column after them. Only a band with
+   * room for it — one port, in practice — can hold one. */
+  reading?: ComponentChildren
+}
+
 export type ModuleInPort = {
   id: string
   name: string
@@ -88,6 +96,9 @@ export type ModuleFrameProps = {
   onOutPortClicked: (portId: string) => void
   onInPortClicked: (portId: string) => void
   onDeleted: () => void
+  /** The master is part of the rack rather than of the patch: it is neither dragged nor
+   * deleted, and carries no handle and no button saying otherwise. */
+  isFixed: boolean
   inPortAvailabilityOf: (portId: string) => PortAvailability
   /** True once a cable reaches the port, which is what takes the parameter out of the
    * control's hands and puts it in the cable's. */
@@ -135,14 +146,14 @@ function Port ({ name, direction, availability, onClicked, onNameClicked }: Port
 
 type Props = ModuleFrameProps & {
   title: string
-  outPortBands: ModuleOutPort[][]
+  outBands: ModuleOutBand[]
   inPorts: ModuleInPort[]
   children: ComponentChildren
 }
 
 export function SynthModule ({
   title,
-  outPortBands,
+  outBands,
   inPorts,
   x,
   y,
@@ -152,6 +163,7 @@ export function SynthModule ({
   onOutPortClicked,
   onInPortClicked,
   onDeleted,
+  isFixed,
   inPortAvailabilityOf,
   isPortDriven,
   children
@@ -178,10 +190,10 @@ export function SynthModule ({
   }, [])
 
   const portLayout: ModulePortLayout = {
-    outPortBands: outPortBands.map(band => band.map(outPort => ({
-      id: outPort.id,
-      signalKind: outPort.signalKind
-    }))),
+    outBands: outBands.map(outBand => ({
+      ports: outBand.ports.map(outPort => ({ id: outPort.id, signalKind: outPort.signalKind })),
+      columnCount: outBand.ports.length + (outBand.reading === undefined ? 0 : 1)
+    })),
     inPorts: inPorts.map(inPort => ({ id: inPort.id, accepts: inPort.accepts }))
   }
   const portLayoutRef = useRef(portLayout)
@@ -215,16 +227,18 @@ export function SynthModule ({
     setIsDragging(false)
   }
 
-  const bandHandlers = {
-    onPointerDown: handleBandPointerDown,
-    onPointerMove: handleBandPointerMove,
-    onPointerUp: handleBandPointerUp,
-    onPointerCancel: handleBandPointerUp
-  }
+  const bandHandlers = isFixed
+    ? {}
+    : {
+        onPointerDown: handleBandPointerDown,
+        onPointerMove: handleBandPointerMove,
+        onPointerUp: handleBandPointerUp,
+        onPointerCancel: handleBandPointerUp
+      }
 
   return <div
     ref={rootRef}
-    className={c(null, { dragging: isDragging })}
+    className={c(null, { dragging: isDragging, fixed: isFixed })}
     style={{
       '--PRV-x': `${x}px`,
       '--PRV-y': `${y}px`,
@@ -237,28 +251,35 @@ export function SynthModule ({
     <div className={c('band', 'header')} {...bandHandlers}>
       <div className={c('name')}>
         <h2 className={c('title')}>{title}</h2>
-        <button
+        {!isFixed && <button
           className={c('delete')}
           type='button'
           aria-label={`Delete ${title}`}
           onPointerDown={e => e.stopPropagation()}
           onClick={onDeleted}>
           x
-        </button>
+        </button>}
       </div>
     </div>
-    {outPortBands.map(band => <div
-      key={band.map(outPort => outPort.id).join(' ')}
+    {outBands.map(outBand => <div
+      key={outBand.ports.map(outPort => outPort.id).join(' ')}
       className={c('band', 'output')}
-      style={{ '--PRV-port-column-count': band.length }}
+      style={{
+        '--PRV-band-column-count': outBand.ports.length + (outBand.reading === undefined ? 0 : 1)
+      }}
       {...bandHandlers}>
-      {band.map(outPort => <Port
+      {outBand.ports.map(outPort => <Port
         key={outPort.id}
         name={outPort.name}
         direction='out'
         availability='idle'
         onClicked={() => onOutPortClicked(outPort.id)}
       />)}
+      {outBand.reading !== undefined && <div
+        className={c('out-reading')}
+        onPointerDown={e => e.stopPropagation()}>
+        {outBand.reading}
+      </div>}
     </div>)}
     <div className={c('controls')}>{children}</div>
     {inPorts.map(inPort => <div

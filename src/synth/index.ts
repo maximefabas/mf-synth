@@ -23,15 +23,21 @@ export function isOscillatorTypeChoice (value: string): value is OscillatorTypeC
 /** Tone accepts 1 to 32 partials, and reads 0 as « as many as the waveform needs ». */
 export const MAX_PARTIAL_COUNT = 32
 
-export const SYNTH_MODULE_KINDS = ['keyboard', 'oscillator', 'channel'] as const
+export const SYNTH_MODULE_KINDS = ['master', 'keyboard', 'oscillator', 'channel'] as const
 
 export type SynthModuleKind = (typeof SYNTH_MODULE_KINDS)[number]
 
 export const SYNTH_MODULE_TITLES: Record<SynthModuleKind, string> = {
+  master: 'Master',
   keyboard: 'Keyboard',
   oscillator: 'Oscillator',
   channel: 'Channel'
 }
+
+/** The rack holds exactly one master, placed before anything else and never removed, so
+ * it is the one kind the add-a-module menu does not offer. */
+export const PLACEABLE_SYNTH_MODULE_KINDS = SYNTH_MODULE_KINDS
+  .filter((kind): kind is SynthModuleKind => kind !== 'master')
 
 /** What a cable carries, and the whole of what makes two ports compatible. A `signal`
  * is a Web Audio stream `connect()` reaches — audio or control rate, the distinction
@@ -53,16 +59,27 @@ export type InPortDescription = {
 /** What a module tells the artboard about its own ports. A port list is not fixed per
  * kind — a keyboard's voice count decides how many outs it has — so the artboard learns
  * it from the module rather than declaring it. */
+export type OutBandDescription = {
+  ports: OutPortDescription[]
+  /** Ports and the band's reading divide its width between them, so what places a jack
+   * is the column count rather than the port count. */
+  columnCount: number
+}
+
 export type ModulePortLayout = {
-  outPortBands: OutPortDescription[][]
+  outBands: OutBandDescription[]
   inPorts: InPortDescription[]
 }
 
-export const EMPTY_MODULE_PORT_LAYOUT: ModulePortLayout = { outPortBands: [], inPorts: [] }
+export const EMPTY_MODULE_PORT_LAYOUT: ModulePortLayout = { outBands: [], inPorts: [] }
 
 export const MAIN_OUT_PORT_ID = 'main-out'
 export const MAIN_OUT_PORT_NAME = 'main out'
 
 export function isSynthModuleKind (value: string): value is SynthModuleKind {
   return SYNTH_MODULE_KINDS.includes(value as SynthModuleKind)
+}
+
+export function isPlaceableSynthModuleKind (value: string): value is SynthModuleKind {
+  return PLACEABLE_SYNTH_MODULE_KINDS.includes(value as SynthModuleKind)
 }
