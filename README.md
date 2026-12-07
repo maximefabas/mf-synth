@@ -186,6 +186,27 @@ rather than to the artboard, so scrolling a wide board never leaves them behind.
 - **A file off a disk is not trusted.** Every field is checked before it reaches state,
   and a malformed patch is refused whole rather than applied by halves.
 
+### The numeric chain
+
+**Some parameters are plain JS values and no cable reaches them** — a voice count, a
+partial count, an octave, a channel's volume in decibels. `connect()` wants a `Param`,
+and a decibel `Param` is a lie anyway, since a cable writes linear gain where the control
+writes decibels. A number written **through the setter** has neither problem.
+
+So a value leaves Web Audio and travels on its own:
+
+- **`Converter`** samples a signal once a frame and writes it out as a number, ±1 being
+  what a full-scale control voltage comes to. Everything past it is a control rate and
+  never an audio one, which is the point rather than the price: the parameters it reaches
+  are not continuous anyway.
+- **`Numeric math`** does one operation — `multiply`, `add`, `round`, `floor`, `ceil`,
+  `sine`, `logarithm`, `absolute` — and passes the result on. Keeping them apart rather
+  than stacking them inside one block is what lets a patch show its own arithmetic on the
+  board. Scaling a ±1 voltage onto `voices` is three of them: multiply by 3.5, add 4.5,
+  round.
+- **A numeric value only travels when it changes.** The emitter holds the number and
+  notifies on write, so a chain standing still costs nothing.
+
 ### The audio graph
 
 **`audio/` is the only place this becomes sound.** Everywhere else is state: positions,
@@ -329,6 +350,10 @@ the whole of what makes two ports compatible:
 | `signal` | a Web Audio stream `connect()` reaches, audio or control rate | an oscillator's out, a keyboard's pitch and velocity → any parameter in |
 | `note-stream` | a whole keyboard's worth of notes, left for the receiver to allocate | a keyboard's `notes` → a future `PolySynth` |
 | `gate` | one voice going down and up | a keyboard's `gate` → a future envelope |
+
+A fourth, `numeric`, is neither a stream nor an edge: a plain number, held rather than
+sampled, read whenever anyone asks. **`numeric/` carries it**, the third transport beside
+`audio/` and `events/` and the same shape as both.
 
 The last two are JS events, not signals: Tone's `Envelope` is driven by
 `triggerAttack()` / `triggerRelease()`, and no `connect()` call carries a method call.
