@@ -1,0 +1,28 @@
+.level-meter {
+  flex-grow: 1;
+  flex-shrink: 1;
+  display: flex;
+  align-items: stretch;
+  column-gap: 2px;
+  min-width: 0;
+  height: 12px;
+}
+
+.level-meter__segment {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+  background-color: #dddddd;
+}
+
+.level-meter__segment.level-meter__segment--green.level-meter__segment--lit {
+  background-color: #00a84a;
+}
+
+.level-meter__segment.level-meter__segment--amber.level-meter__segment--lit {
+  background-color: #ff9500;
+}
+
+.level-meter__segment.level-meter__segment--red.level-meter__segment--lit {
+  background-color: #e02020;
+}
