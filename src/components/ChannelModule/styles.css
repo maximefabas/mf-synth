@@ -1,0 +1,35 @@
+.channel-module {
+  display: flex;
+  flex-direction: column;
+  row-gap: 8px;
+}
+
+.channel-module__volume,
+.channel-module__mute {
+  display: flex;
+  align-items: center;
+  column-gap: 8px;
+}
+
+.channel-module__volume-slider {
+  flex-grow: 1;
+  flex-shrink: 1;
+  flex-basis: 0;
+  min-width: 0;
+}
+
+.channel-module__volume-value { flex-shrink: 0; }
+
+.channel-module__meter {
+  box-sizing: border-box;
+  height: 8px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #000000;
+}
+
+.channel-module__meter-level {
+  width: calc(var(--PRV-meter-ratio) * 100%);
+  height: 100%;
+  background-color: #000000;
+}

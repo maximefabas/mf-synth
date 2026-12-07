@@ -73,10 +73,19 @@ would break the moment the link does.
 
 | | scope | what to do |
 | --- | --- | --- |
-| 1 | synth | **Make it sound.** `tone` is not a dependency yet and the two modules are inert controls wired to nothing. This is where the real Tone.js graph gets built, and where the MIDI events stop being logged and start playing |
-| 2 | modules | **The rest of the chain** — LFO, filter, envelope — each designed when it is wanted, not ahead of it. The rack and its column grid already take any number of them |
-| 3 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
-| 4 | instruments | Several instruments at once — deliberately not a question yet |
+| 1 | synth | **Make it sound.** `tone` is not a dependency yet and every module is inert. This is where the real Tone.js graph gets built, and where the MIDI events stop being logged and start playing |
+| 2 | modules | **Go up the chain** — oscillator, envelope, filter, LFO — built from Tone's *components* tier rather than `Tone.Synth`, so the modular metaphor is literal. Each designed when it is wanted, not ahead of it |
+| 3 | mixer | **The `Mixer` block that should sit between the channels and `Master`.** Ignored while there is a single channel, and a gap to fill the moment there is a second |
+| 4 | master | **The `Master` block, the last brick before the speakers.** Ignored for now and treated as always unmuted at +0 dB, so `Channel` talks straight to the destination |
+| 5 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
+| 6 | polyphony | Voice allocation. One chain is one voice, as in hardware, and `Tone.PolySynth` only wraps *instruments* — not a graph assembled by hand. Separate question from several instruments at once, which is also not asked yet |
+
+## No shorthands
+
+**Full, explicit syntax everywhere.** In CSS that means longhand properties only — never
+`margin: 0`, `padding: 8px`, `border: 1px solid black`, `flex: 1` or `gap`. In Tone.js it
+means the explicit call over the convenience one: `connect(Tone.getDestination())` rather
+than `toDestination()`, successive `connect()` calls rather than `chain()`.
 
 ## The keyboard
 
@@ -113,17 +122,27 @@ to the count, so a module asking for more columns than the viewport has narrows 
 of overflowing. A module declares its span with the `columnSpan` prop; both current ones
 take the default, 1.
 
-Neither module is wired to anything and nothing sounds. `Oscillator` is a native
-`<select>` over Tone.js' four basic oscillator types — `synth/`'s
-`BASIC_OSCILLATOR_TYPES` restates Tone's `BasicOscillatorType` until `tone` is actually
-a dependency. `components/MasterModule/` is a native range slider with its value beside
-it, **read as a percentage because the slider is a native 0-100 range**; Tone's own
-`Destination.volume` is in decibels, so wiring the two is also choosing which reading
-the interface shows. That is parked on the component as a `[WIP]`.
+### The chain, as it stands
 
-`MasterModule` is a component and `Oscillator` is still six lines of JSX in `App`,
-because the slider now holds state and the select does not. The select follows the day
-it has something to hold.
+Sources feed a **`Channel`**, which would feed a `Mixer`, which would feed **`Master`**,
+which reaches the speakers. Only `Channel` is drawn: rows 3 and 4 above hold the two
+blocks deliberately skipped, since one channel has nothing to mix and the master is
+assumed open at +0 dB.
+
+`components/ChannelModule/` carries the three controls that channel owes: a volume
+slider in **decibels** (-60 to +6, unity at 0, because Tone's units are musical and
+`Volume`/`Destination` both take dB), a `mute` checkbox, and a meter for what passes
+through it.
+
+**The meter reads silence**, and will until something upstream produces a signal. What
+drives it then is a `Tone.Meter` fed by the channel's own gain and polled on
+`requestAnimationFrame` — Web Audio analysis is pull-based, so there is no event to
+subscribe to. That is parked as a `[WIP]` on the component.
+
+`Oscillator` is still a native `<select>` over Tone's four basic oscillator types, six
+lines of JSX in `App` — `synth/`'s `BASIC_OSCILLATOR_TYPES` restates Tone's
+`BasicOscillatorType` until `tone` is actually a dependency. It becomes a component the
+day it holds state.
 
 One caveat left standing: the columns are `vw`-based as specified, so a viewport short
 enough to raise a vertical scrollbar would overflow horizontally by its width. The page
