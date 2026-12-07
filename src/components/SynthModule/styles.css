@@ -160,6 +160,10 @@
   border-color: var(--cable-event-color);
 }
 
+.synth-module__port.synth-module__port--numeric .synth-module__port-jack {
+  border-color: var(--cable-numeric-color);
+}
+
 /* Hovering fills the ring it is already outlined in. A port refusing the cable being
    pulled stays unfilled, since lighting it up would be an invitation. */
 .synth-module__port.synth-module__port--signal:not(.synth-module__port--forbidden):hover
@@ -170,6 +174,11 @@
 .synth-module__port.synth-module__port--event:not(.synth-module__port--forbidden):hover
 .synth-module__port-jack {
   background-color: var(--cable-event-color);
+}
+
+.synth-module__port.synth-module__port--numeric:not(.synth-module__port--forbidden):hover
+.synth-module__port-jack {
+  background-color: var(--cable-numeric-color);
 }
 
 /* The name of a port whose control reads two ways. The dotted underline is the only

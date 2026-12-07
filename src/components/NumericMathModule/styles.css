@@ -1,0 +1,52 @@
+.numeric-math-module {
+  display: flex;
+  flex-direction: column;
+}
+
+.numeric-math-module__reading {
+  display: flex;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.numeric-math-module__reading-name {
+  flex-grow: 0;
+  flex-shrink: 0;
+  min-width: 8ch;
+}
+
+.numeric-math-module__value {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+  text-align: right;
+}
+
+.numeric-math-module__control {
+  display: flex;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.numeric-math-module__control-name {
+  flex-grow: 0;
+  flex-shrink: 0;
+  min-width: 10ch;
+}
+
+/* The name of a control that reads two ways. The dotted underline is the only thing
+   that says so, since nothing else distinguishes it from a plain name. */
+.numeric-math-module__control-name.numeric-math-module__control-name--toggle {
+  padding: 0;
+  border-width: 0;
+  border-style: none;
+  background-color: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: left;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  cursor: pointer;
+}

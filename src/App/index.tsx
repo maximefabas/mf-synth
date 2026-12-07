@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { applyAudioConnections, startAudio } from '../audio/index.js'
 import { applyEventConnections } from '../events/index.js'
+import { applyNumericConnections } from '../numeric/index.js'
 import {
   holdLoadedSettings,
   parsePatch,
@@ -10,6 +11,8 @@ import {
   readPatch
 } from '../patch/index.js'
 import { ChannelModule } from '../components/ChannelModule/index.js'
+import { ConverterModule } from '../components/ConverterModule/index.js'
+import { NumericMathModule } from '../components/NumericMathModule/index.js'
 import { KeyboardModule } from '../components/KeyboardModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
 import { MergerModule } from '../components/MergerModule/index.js'
@@ -83,6 +86,7 @@ const MASTER_MODULE_ID = 'master'
 // an SVG attribute verbatim — `markerEnd` would be set under a name SVG does not know.
 const SIGNAL_ARROWHEAD_ID = 'cable-arrowhead-signal'
 const EVENT_ARROWHEAD_ID = 'cable-arrowhead-event'
+const NUMERIC_ARROWHEAD_ID = 'cable-arrowhead-numeric'
 
 /** A cable stops at the rim of the jack it reaches rather than at its centre, so the
  * arrowhead points at the hole instead of sitting inside it. Half a jack's width. */
@@ -174,6 +178,8 @@ function renderModule (
   if (kind === 'poly-oscillator') return <PolyOscillatorModule key={id} {...frameProps} />
   if (kind === 'merger') return <MergerModule key={id} {...frameProps} />
   if (kind === 'splitter') return <SplitterModule key={id} {...frameProps} />
+  if (kind === 'converter') return <ConverterModule key={id} {...frameProps} />
+  if (kind === 'numeric-math') return <NumericMathModule key={id} {...frameProps} />
   if (kind === 'visualizer') return <VisualizerModule key={id} {...frameProps} />
   return <ChannelModule key={id} {...frameProps} />
 }
@@ -205,7 +211,7 @@ export function App (): JSX.Element {
   // in state. A cable goes to one half or the other by what its out port carries —
   // `connect()` for a signal, a subscription for an event.
   useEffect(() => {
-    const byKind = { signal: {}, event: {} } as Record<
+    const byKind = { signal: {}, event: {}, numeric: {} } as Record<
       CableKind,
       Record<string, { source: PortReference, destination: PortReference }>
     >
@@ -217,6 +223,7 @@ export function App (): JSX.Element {
     })
     applyAudioConnections(byKind.signal)
     applyEventConnections(byKind.event)
+    applyNumericConnections(byKind.numeric)
   }, [connections, portLayouts])
 
   const resizeModule = useCallback((id: string, size: { height: number }): void => {
@@ -529,6 +536,17 @@ export function App (): JSX.Element {
         <marker
           id={SIGNAL_ARROWHEAD_ID}
           className={c('arrowhead', 'signal')}
+          viewBox='0 0 8 8'
+          refX='7'
+          refY='4'
+          markerWidth='5'
+          markerHeight='5'
+          orient='auto-start-reverse'>
+          <path d='M 0 0 L 8 4 L 0 8 z' />
+        </marker>
+        <marker
+          id={NUMERIC_ARROWHEAD_ID}
+          className={c('arrowhead', 'numeric')}
           viewBox='0 0 8 8'
           refX='7'
           refY='4'

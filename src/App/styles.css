@@ -53,6 +53,12 @@
 }
 
 /* A cable pulled from an in port runs backwards, so its head belongs at the other end. */
+.app__cable-line.app__cable-line--numeric {
+  stroke: var(--cable-numeric-color);
+  filter: drop-shadow(0 0 3px var(--cable-numeric-color));
+  marker-end: url(#cable-arrowhead-numeric);
+}
+
 .app__cable-line.app__cable-line--reversed { marker-end: none; }
 
 .app__cable-line.app__cable-line--reversed.app__cable-line--signal {
@@ -61,6 +67,10 @@
 
 .app__cable-line.app__cable-line--reversed.app__cable-line--event {
   marker-start: url(#cable-arrowhead-event);
+}
+
+.app__cable-line.app__cable-line--reversed.app__cable-line--numeric {
+  marker-start: url(#cable-arrowhead-numeric);
 }
 
 /* A cable being pulled is the one being looked at; a settled one recedes, and comes
@@ -81,6 +91,8 @@
 .app__arrowhead.app__arrowhead--signal { fill: var(--cable-signal-color); }
 
 .app__arrowhead.app__arrowhead--event { fill: var(--cable-event-color); }
+
+.app__arrowhead.app__arrowhead--numeric { fill: var(--cable-numeric-color); }
 
 /* Above everything, and pinned to the viewport rather than the artboard, so scrolling a
    wide board never leaves it behind. */

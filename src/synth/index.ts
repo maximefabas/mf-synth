@@ -23,7 +23,7 @@ export function isOscillatorTypeChoice (value: string): value is OscillatorTypeC
 /** Tone accepts 1 to 32 partials, and reads 0 as « as many as the waveform needs ». */
 export const MAX_PARTIAL_COUNT = 32
 
-export const SYNTH_MODULE_KINDS = ['master', 'keyboard', 'oscillator', 'poly-oscillator', 'channel', 'merger', 'splitter', 'visualizer'] as const
+export const SYNTH_MODULE_KINDS = ['master', 'keyboard', 'oscillator', 'poly-oscillator', 'channel', 'merger', 'splitter', 'converter', 'numeric-math', 'visualizer'] as const
 
 export type SynthModuleKind = (typeof SYNTH_MODULE_KINDS)[number]
 
@@ -35,6 +35,8 @@ export const SYNTH_MODULE_TITLES: Record<SynthModuleKind, string> = {
   channel: 'Channel',
   merger: 'Merger',
   splitter: 'Splitter',
+  converter: 'Converter',
+  'numeric-math': 'Numeric math',
   visualizer: 'Visualizer'
 }
 
@@ -48,23 +50,24 @@ export const PLACEABLE_SYNTH_MODULE_KINDS = SYNTH_MODULE_KINDS
  * being one of use rather than of kind. The other two are JS events no `connect()` call
  * can carry: a `note-stream` is a whole keyboard's worth of notes, left for the
  * receiver to allocate, where a `gate` is one voice going down and up. */
-export type SignalKind = 'signal' | 'note-stream' | 'gate'
+export type SignalKind = 'signal' | 'note-stream' | 'gate' | 'numeric'
 
 /** What a cable is made of, which is coarser than what a port accepts: `signal` and
  * `event` are the two substances, and the three signal kinds fall into them. The signal
  * kind decides what may be plugged in; the cable kind decides how the wire is drawn. */
-export type CableKind = 'signal' | 'event'
+export type CableKind = 'signal' | 'event' | 'numeric'
 
 export function cableKindOf (signalKind: SignalKind): CableKind {
-  return signalKind === 'signal' ? 'signal' : 'event'
+  if (signalKind === 'signal') return 'signal'
+  if (signalKind === 'numeric') return 'numeric'
+  return 'event'
 }
 
-/** An in port taking nothing but events is drawn as an event port; anything that takes
- * a signal at all is drawn as one. */
+/** An in port is drawn as whatever its first acceptance is, which is the only one that
+ * differs in practice — nothing accepts two kinds that are drawn apart. */
 export function cableKindAcceptedBy (accepts: SignalKind[]): CableKind {
-  const isEventOnly = accepts.length > 0
-    && accepts.every(signalKind => cableKindOf(signalKind) === 'event')
-  return isEventOnly ? 'event' : 'signal'
+  const [firstAccepted] = accepts
+  return firstAccepted === undefined ? 'signal' : cableKindOf(firstAccepted)
 }
 
 export type OutPortDescription = {
