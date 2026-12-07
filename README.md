@@ -469,8 +469,9 @@ custom properties. Only the module's total height is measured, since it is free.
 ### What the blocks hold
 
 Sources feed a **`Channel`**, several channels meet in a **`Merger`**, and that reaches
-**`Master`**, which reaches the speakers. All of them are drawn. What is still missing
-is the symmetric piece, a `Mult` — roadmap row 3.
+**`Master`**, which reaches the speakers. A `Splitter` runs the other way, one source to
+several destinations at a level each, and an `Amplifier` sits wherever a signal has to be
+made big enough to mean something to a parameter.
 
 - **`KeyboardModule`** — the only source of note events on the artboard, and the only
   module with more than one out. **No in ports at all**: every control it carries is a
