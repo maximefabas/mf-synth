@@ -1,0 +1,31 @@
+.visualizer-module {
+  display: flex;
+  flex-direction: column;
+  row-gap: 8px;
+}
+
+.visualizer-module__control {
+  display: flex;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.visualizer-module__control-name {
+  flex-grow: 0;
+  flex-shrink: 0;
+  min-width: 6ch;
+}
+
+.visualizer-module__value {
+  text-align: right;
+}
+
+.visualizer-module__scope {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 80px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #000000;
+}

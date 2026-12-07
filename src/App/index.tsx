@@ -7,6 +7,7 @@ import { KeyboardModule } from '../components/KeyboardModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
 import { MergerModule } from '../components/MergerModule/index.js'
 import { OscillatorModule } from '../components/OscillatorModule/index.js'
+import { VisualizerModule } from '../components/VisualizerModule/index.js'
 import {
   type ModuleFrameProps,
   moduleInPortPosition,
@@ -127,6 +128,7 @@ function renderModule (placedModule: PlacedModule, frameProps: ModuleFrameProps)
   if (kind === 'keyboard') return <KeyboardModule key={id} {...frameProps} />
   if (kind === 'oscillator') return <OscillatorModule key={id} {...frameProps} />
   if (kind === 'merger') return <MergerModule key={id} {...frameProps} />
+  if (kind === 'visualizer') return <VisualizerModule key={id} {...frameProps} />
   return <ChannelModule key={id} {...frameProps} />
 }
 

@@ -23,7 +23,7 @@ export function isOscillatorTypeChoice (value: string): value is OscillatorTypeC
 /** Tone accepts 1 to 32 partials, and reads 0 as « as many as the waveform needs ». */
 export const MAX_PARTIAL_COUNT = 32
 
-export const SYNTH_MODULE_KINDS = ['master', 'keyboard', 'oscillator', 'channel', 'merger'] as const
+export const SYNTH_MODULE_KINDS = ['master', 'keyboard', 'oscillator', 'channel', 'merger', 'visualizer'] as const
 
 export type SynthModuleKind = (typeof SYNTH_MODULE_KINDS)[number]
 
@@ -32,7 +32,8 @@ export const SYNTH_MODULE_TITLES: Record<SynthModuleKind, string> = {
   keyboard: 'Keyboard',
   oscillator: 'Oscillator',
   channel: 'Channel',
-  merger: 'Merger'
+  merger: 'Merger',
+  visualizer: 'Visualizer'
 }
 
 /** The rack holds exactly one master, placed before anything else and never removed, so
