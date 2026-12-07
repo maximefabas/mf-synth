@@ -76,9 +76,8 @@ would break the moment the link does.
 | 1 | synth | **Make it sound.** `tone` is installed and nothing calls it yet: the modules are inert and the patching is state, not a graph. This is where the connections become real `connect()` calls and the MIDI events stop being logged and start playing |
 | 2 | modules | **Go up the chain** — oscillator, envelope, filter, LFO — built from Tone's *components* tier rather than `Tone.Synth`, so the modular metaphor is literal. Each designed when it is wanted, not ahead of it |
 | 3 | mixer | **The `Mixer` block that should sit between the channels and `Master`.** Ignored while there is a single channel, and a gap to fill the moment there is a second |
-| 4 | master | **The `Master` block, the last brick before the speakers.** Ignored for now and treated as always unmuted at +0 dB, so `Channel` talks straight to the destination |
-| 5 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
-| 6 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of oscillator + envelope + gain, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
+| 4 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
+| 5 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of oscillator + envelope + gain, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
 
 ## No Tone.js shorthands
 
@@ -193,11 +192,16 @@ output.
 
 **An out band holds one port or several; an in band holds exactly one.** That asymmetry
 is the one the module already lives by: an in carries the control that sets its base
-value, and a control needs the rest of the row, where an out has nothing to set and so
-nothing competing for the width. A band with several ports divides its width into
-**equal columns**, one per port, so a jack's place stays something the artboard computes
-rather than measures. Three columns fit at 380px with about a character to spare, which
-is what sets the ceiling — four would not.
+value, and a control needs the rest of the row, where an out has nothing to set. A band
+divides its width into **equal columns** — one per port, plus one for its reading when
+it has one — so a jack's place stays something the artboard computes rather than
+measures. Three columns fit at 380px with about a character to spare, which is what sets
+the ceiling; four would not.
+
+**An out band's last column can carry a reading** of what its ports put out — the
+channel's level meter sits beside its `main out` rather than below, so the level and the
+jack it leaves by are on one line. Only a band with room for it can hold one, which in
+practice means a band of a single port.
 
 ```
 +--------------------------------------+
@@ -405,20 +409,33 @@ blocks deliberately skipped.
   array instead of a named curve, which is why setting `partials` forces the type to
   `custom` and makes the count read-only. Composing Tone's string back out of the two
   belongs with building the node; parked as a `[WIP]`.
-- **`ChannelModule`** — a `volume` in **decibels** (-60 to +6, unity at 0), a `mute`
-  checkbox and a meter as controls, and two in ports: `input`, an audio input carrying no
-  control, and **`pan`** (−1 hard left to +1 hard right, in hundredths), which is
-  drivable and carries its own field. The volume reads two ways like the oscillator's
-  parameters, its name being the switch, and its reading carries a `+` only above unity,
-  where the channel genuinely adds gain.
+- **`ChannelModule`** — a `volume` in **decibels** (-60 to +6, unity at 0) and a `mute`
+  checkbox as controls, and two in ports: **`pan`** (−1 hard left to +1 hard right, in
+  hundredths), which is drivable and carries its own field, and **`input`**, an audio
+  input carrying no control and sitting at the very bottom of the block. **Its level
+  meter is on the `main out` line**, so what leaves the module and the jack it leaves by
+  are read together. The volume reads two ways like the oscillator's parameters, its name
+  being the switch, and its reading carries a `+` only above unity, where the channel
+  genuinely adds gain.
 
   **`mute` is not drivable and cannot be made so** — Tone's is a plain boolean accessor,
   with no `Param` for a cable to reach, on the channel as on the oscillator. Its drivable
   equivalent is a gain going to zero, which is an envelope's or a `Gain`'s job rather
   than a checkbox's.
 
-**The meter reads silence**, and will until something upstream produces a signal. What
-drives it then is a `Tone.Meter` fed by the channel's own gain and polled on
+- **`MasterModule`** — the same strip as a channel, and the last brick before the
+  speakers: it is the module that will hold `Tone.getDestination()`, so it has **no out
+  port at all**, and its meter sits with its controls for want of an out band to hang it
+  from. Fixed at the artboard's corner, never placed, never deleted, exactly one.
+
+**`components/LevelMeter/`** draws a level the way a desk does: twenty small rectangles,
+green while there is headroom, amber over the last twelve decibels of it, red past unity
+where the strip is adding gain it cannot give back. The colours are literal — a lit
+segment's class says which of the three it is, rather than a value being computed into a
+colour.
+
+**The meters read silence**, and will until something upstream produces a signal. What
+drives them then is a `Tone.Meter` fed by the strip's own gain and polled on
 `requestAnimationFrame` — Web Audio analysis is pull-based, so there is no event to
 subscribe to.
 
