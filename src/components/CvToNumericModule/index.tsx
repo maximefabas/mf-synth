@@ -12,7 +12,7 @@ import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID } from '../../synth/index.js'
 import './styles.css'
 
-const c = clss('converter-module')
+const c = clss('cv-to-numeric-module')
 
 const INPUT_PORT_ID = 'input'
 const SAMPLE_COUNT = 64
@@ -31,7 +31,7 @@ function meanOf (samples: Float32Array): number {
  *
  * It reads the signal as it finds it, ±1 being what a full-scale control voltage comes
  * to. Scaling it to whatever a destination wants is the next block's business. */
-export function ConverterModule (frameProps: ModuleFrameProps): JSX.Element {
+export function CvToNumericModule (frameProps: ModuleFrameProps): JSX.Element {
   const [value, setValue] = useState(0)
   const emitter = useNumericEmitter(0)
   const analyserRef = useRef<Tone.Analyser | null>(null)
@@ -68,7 +68,7 @@ export function ConverterModule (frameProps: ModuleFrameProps): JSX.Element {
 
   return <SynthModule
     {...frameProps}
-    title='Converter'
+    title='CV -> Numeric'
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: 'value', signalKind: 'numeric' }] }]}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] }]}>
     <div className={c()}>

@@ -10,6 +10,16 @@ import {
   unregisterModuleEvents
 } from '../../events/index.js'
 import {
+  registerModuleNumeric,
+  unregisterModuleNumeric,
+  useNumericInput
+} from '../../numeric/index.js'
+import {
+  type ParameterDisplay,
+  ParameterField,
+  toggledParameterDisplay
+} from '../ParameterField/index.js'
+import {
   MAX_STRIP_VOLUME_DECIBELS,
   METER_CHANNEL_COUNT,
   MIN_STRIP_VOLUME_DECIBELS
@@ -23,6 +33,14 @@ const c = clss('visualizer-module')
 
 const INPUT_PORT_ID = 'input'
 const EVENT_IN_PORT_ID = 'event-in'
+const NUMERIC_IN_PORT_ID = 'numeric-in'
+
+const DEFAULT_NUMERIC_MIN = -1
+const DEFAULT_NUMERIC_MAX = 1
+const NUMERIC_BOUND_LIMIT = 20000
+const NUMERIC_BOUND_STEP = 0.01
+const NUMERIC_HISTORY_LENGTH = 360
+const NUMERIC_LINE_COLOR = '#ff3344'
 
 /** How many frames of gate state the timeline keeps, which at sixty a second is about
  * six seconds of history — long enough to watch a voice be taken and given back. */
@@ -68,6 +86,38 @@ function drawGateHistory (canvas: HTMLCanvasElement, history: boolean[]): void {
   })
 }
 
+/** The numeric history, plotted between the bounds the block is told to read it by —
+ * a number has no natural range, so the graph has to be given one. */
+function drawNumericHistory (
+  canvas: HTMLCanvasElement,
+  history: Array<number | null>,
+  minimum: number,
+  maximum: number
+): void {
+  resizeScope(canvas)
+  const context = canvas.getContext('2d')
+  if (context === null) return
+  context.clearRect(0, 0, canvas.width, canvas.height)
+  context.beginPath()
+  context.lineWidth = SCOPE_LINE_WIDTH * window.devicePixelRatio
+  context.strokeStyle = NUMERIC_LINE_COLOR
+  const span = maximum - minimum
+  let hasMoved = false
+  history.forEach((value, historyIndex) => {
+    if (value === null) return
+    const ratio = span === 0 ? 0.5 : (value - minimum) / span
+    const x = ((historyIndex + NUMERIC_HISTORY_LENGTH - history.length) / NUMERIC_HISTORY_LENGTH)
+      * canvas.width
+    const y = (1 - Math.min(1, Math.max(0, ratio))) * canvas.height
+    if (hasMoved) context.lineTo(x, y)
+    else {
+      context.moveTo(x, y)
+      hasMoved = true
+    }
+  })
+  context.stroke()
+}
+
 function drawScope (canvas: HTMLCanvasElement, samples: Float32Array): void {
   resizeScope(canvas)
   const context = canvas.getContext('2d')
@@ -107,6 +157,18 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
   const gateTimelineRef = useRef<HTMLCanvasElement>(null)
   const gateStateRef = useRef(false)
   const gateHistoryRef = useRef<boolean[]>([])
+  const numericTimelineRef = useRef<HTMLCanvasElement>(null)
+  const numericHistoryRef = useRef<Array<number | null>>([])
+  const numericValueRef = useRef<number | null>(null)
+  const numericBoundsRef = useRef({ minimum: DEFAULT_NUMERIC_MIN, maximum: DEFAULT_NUMERIC_MAX })
+  const [numericMinimum, setNumericMinimum] = useState(DEFAULT_NUMERIC_MIN)
+  const [numericMaximum, setNumericMaximum] = useState(DEFAULT_NUMERIC_MAX)
+  const [numericBoundsDisplay, setNumericBoundsDisplay] = useState<ParameterDisplay>('number')
+  const { value: numericValue, listener: numericListener } = useNumericInput(
+    frameProps.isPortDriven(NUMERIC_IN_PORT_ID)
+  )
+  numericValueRef.current = numericValue
+  numericBoundsRef.current = { minimum: numericMinimum, maximum: numericMaximum }
 
   // Built once, because a subscription points at the listener it was made with.
   // **There is no event out.** An out port feeds as many destinations as it likes, so a
@@ -146,16 +208,21 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
       emitters: {},
       listeners: { [EVENT_IN_PORT_ID]: gateListenerRef.current }
     })
+    registerModuleNumeric(moduleId, {
+      emitters: {},
+      listeners: { [NUMERIC_IN_PORT_ID]: numericListener }
+    })
     return () => {
       unregisterModuleAudio(moduleId)
       unregisterModuleEvents(moduleId)
+      unregisterModuleNumeric(moduleId)
       gain.dispose()
       waveform.dispose()
       meter.dispose()
       waveformRef.current = null
       meterRef.current = null
     }
-  }, [moduleId])
+  }, [moduleId, numericListener])
 
   // Web Audio analysis is pull-based, so every reading is taken once a frame. The scope
   // draws straight to its canvas rather than through state: sixty renders a second to
@@ -177,6 +244,13 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
       history.push(gateStateRef.current)
       if (history.length > GATE_HISTORY_LENGTH) history.shift()
       if (gateTimelineRef.current !== null) drawGateHistory(gateTimelineRef.current, history)
+      const numericHistory = numericHistoryRef.current
+      numericHistory.push(numericValueRef.current)
+      if (numericHistory.length > NUMERIC_HISTORY_LENGTH) numericHistory.shift()
+      if (numericTimelineRef.current !== null) {
+        const { minimum, maximum } = numericBoundsRef.current
+        drawNumericHistory(numericTimelineRef.current, numericHistory, minimum, maximum)
+      }
       frameRequest = requestAnimationFrame(read)
     })
     return () => cancelAnimationFrame(frameRequest)
@@ -190,7 +264,8 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
     ]}
     inPorts={[
       { id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] },
-      { id: EVENT_IN_PORT_ID, name: 'events', accepts: ['gate', 'note-stream'] }
+      { id: EVENT_IN_PORT_ID, name: 'events', accepts: ['gate', 'note-stream'] },
+      { id: NUMERIC_IN_PORT_ID, name: 'numeric', accepts: ['numeric'] }
     ]}>
     <div className={c()}>
       <div className={c('reading')}>
@@ -209,6 +284,52 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
         ref={gateTimelineRef}
         className={c('gate-timeline')}
       />
+      <div className={c('reading')}>
+        <span className={c('reading-name')}>numeric</span>
+        <span className={c('value')}>
+          {numericValue === null ? '--' : numericValue.toFixed(4)}
+        </span>
+      </div>
+      <canvas
+        ref={numericTimelineRef}
+        className={c('scope')}
+      />
+      <div className={c('reading')}>
+        <button
+          className={c('reading-name', 'toggle')}
+          type='button'
+          onClick={() => setNumericBoundsDisplay(toggledParameterDisplay(numericBoundsDisplay))}>
+          min
+        </button>
+        <ParameterField
+          value={numericMinimum}
+          min={-NUMERIC_BOUND_LIMIT}
+          max={NUMERIC_BOUND_LIMIT}
+          step={NUMERIC_BOUND_STEP}
+          showsPositiveSign
+          display={numericBoundsDisplay}
+          unsetSliderValue={DEFAULT_NUMERIC_MIN}
+          onChanged={value => setNumericMinimum(value ?? DEFAULT_NUMERIC_MIN)}
+        />
+      </div>
+      <div className={c('reading')}>
+        <button
+          className={c('reading-name', 'toggle')}
+          type='button'
+          onClick={() => setNumericBoundsDisplay(toggledParameterDisplay(numericBoundsDisplay))}>
+          max
+        </button>
+        <ParameterField
+          value={numericMaximum}
+          min={-NUMERIC_BOUND_LIMIT}
+          max={NUMERIC_BOUND_LIMIT}
+          step={NUMERIC_BOUND_STEP}
+          showsPositiveSign
+          display={numericBoundsDisplay}
+          unsetSliderValue={DEFAULT_NUMERIC_MAX}
+          onChanged={value => setNumericMaximum(value ?? DEFAULT_NUMERIC_MAX)}
+        />
+      </div>
       <div className={c('reading')}>
         <span className={c('reading-name')}>level</span>
         <LevelMeter

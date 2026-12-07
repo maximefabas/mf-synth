@@ -1,0 +1,102 @@
+import { type JSX } from 'preact'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
+import {
+  createPortEventEmitter,
+  registerModuleEvents,
+  unregisterModuleEvents
+} from '../../events/index.js'
+import {
+  registerModuleNumeric,
+  unregisterModuleNumeric,
+  useNumericInput
+} from '../../numeric/index.js'
+import {
+  type ParameterDisplay,
+  ParameterField,
+  toggledParameterDisplay
+} from '../ParameterField/index.js'
+import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import { OUTPUT_PORT_ID } from '../../synth/index.js'
+import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
+import './styles.css'
+
+const c = clss('numeric-to-gate-module')
+
+const INPUT_PORT_ID = 'input'
+
+const MIN_THRESHOLD = -1
+const MAX_THRESHOLD = 1
+const THRESHOLD_STEP = 0.01
+const DEFAULT_THRESHOLD = 0.5
+
+type Settings = {
+  threshold: number
+}
+
+/** A number becomes an edge by crossing a line. The gate fires on the crossing and not
+ * on the value, so a signal sitting above the threshold says nothing until it comes back
+ * down — which is what a gate is. */
+export function NumericToGateModule (frameProps: ModuleFrameProps): JSX.Element {
+  const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
+  const [threshold, setThreshold] = useState(loaded?.threshold ?? DEFAULT_THRESHOLD)
+  const [thresholdDisplay, setThresholdDisplay] = useState<ParameterDisplay>('range')
+  const [isOpen, setIsOpen] = useState(false)
+  const emitterRef = useRef(createPortEventEmitter())
+  const isOpenRef = useRef(false)
+  const { value, listener } = useNumericInput(frameProps.isPortDriven(INPUT_PORT_ID))
+
+  const { moduleId } = frameProps
+  useEffect(() => {
+    registerModuleEvents(moduleId, {
+      emitters: { [OUTPUT_PORT_ID]: emitterRef.current },
+      listeners: {}
+    })
+    registerModuleNumeric(moduleId, { emitters: {}, listeners: { [INPUT_PORT_ID]: listener } })
+    return () => {
+      unregisterModuleEvents(moduleId)
+      unregisterModuleNumeric(moduleId)
+    }
+  }, [moduleId, listener])
+
+  useEffect(() => {
+    const shouldBeOpen = value !== null && value >= threshold
+    if (shouldBeOpen === isOpenRef.current) return
+    isOpenRef.current = shouldBeOpen
+    setIsOpen(shouldBeOpen)
+    emitterRef.current.emit({ kind: 'gate', isOpen: shouldBeOpen })
+  }, [value, threshold])
+
+  useModuleSettingsReader<Settings>(moduleId, { threshold })
+
+  return <SynthModule
+    {...frameProps}
+    title='Numeric -> Gate'
+    outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: 'gate', signalKind: 'gate' }] }]}
+    inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['numeric'] }]}>
+    <div className={c()}>
+      <div className={c('reading')}>
+        <button
+          className={c('reading-name', 'toggle')}
+          type='button'
+          onClick={() => setThresholdDisplay(toggledParameterDisplay(thresholdDisplay))}>
+          threshold
+        </button>
+        <ParameterField
+          value={threshold}
+          min={MIN_THRESHOLD}
+          max={MAX_THRESHOLD}
+          step={THRESHOLD_STEP}
+          showsPositiveSign
+          display={thresholdDisplay}
+          unsetSliderValue={DEFAULT_THRESHOLD}
+          onChanged={value => setThreshold(value ?? DEFAULT_THRESHOLD)}
+        />
+      </div>
+      <div className={c('reading')}>
+        <span className={c('reading-name')}>gate</span>
+        <span className={c('value')}>{isOpen ? 'open' : 'closed'}</span>
+      </div>
+    </div>
+  </SynthModule>
+}

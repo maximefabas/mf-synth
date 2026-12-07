@@ -1,0 +1,44 @@
+.math-module {
+  display: flex;
+  flex-direction: column;
+  row-gap: 4px;
+}
+
+.math-module__expression {
+  width: 100%;
+  box-sizing: border-box;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* An expression that does not parse says so rather than being quietly ignored. */
+.math-module__expression.math-module__expression--invalid {
+  border-color: var(--cable-numeric-color);
+  color: var(--cable-numeric-color);
+}
+
+.math-module__help {
+  overflow-wrap: anywhere;
+  font-size: 10px;
+  line-height: 1.3;
+  opacity: 0.5;
+}
+
+.math-module__reading {
+  display: flex;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.math-module__reading-name {
+  flex-grow: 0;
+  flex-shrink: 0;
+  min-width: 4ch;
+}
+
+.math-module__value {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+  text-align: right;
+}

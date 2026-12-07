@@ -44,3 +44,20 @@
   border-style: solid;
   border-color: #000000;
 }
+
+/* The name of a control that reads two ways. The dotted underline is the only thing
+   that says so, since nothing else distinguishes it from a plain name. */
+.visualizer-module__reading-name.visualizer-module__reading-name--toggle {
+  padding: 0;
+  border-width: 0;
+  border-style: none;
+  background-color: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: left;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  cursor: pointer;
+}

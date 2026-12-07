@@ -11,8 +11,11 @@ import {
   readPatch
 } from '../patch/index.js'
 import { ChannelModule } from '../components/ChannelModule/index.js'
-import { ConverterModule } from '../components/ConverterModule/index.js'
-import { NumericMathModule } from '../components/NumericMathModule/index.js'
+import { CvToNumericModule } from '../components/CvToNumericModule/index.js'
+import { GateToNumericModule } from '../components/GateToNumericModule/index.js'
+import { MathModule } from '../components/MathModule/index.js'
+import { NumericToCvModule } from '../components/NumericToCvModule/index.js'
+import { NumericToGateModule } from '../components/NumericToGateModule/index.js'
 import { KeyboardModule } from '../components/KeyboardModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
 import { MergerModule } from '../components/MergerModule/index.js'
@@ -178,8 +181,11 @@ function renderModule (
   if (kind === 'poly-oscillator') return <PolyOscillatorModule key={id} {...frameProps} />
   if (kind === 'merger') return <MergerModule key={id} {...frameProps} />
   if (kind === 'splitter') return <SplitterModule key={id} {...frameProps} />
-  if (kind === 'converter') return <ConverterModule key={id} {...frameProps} />
-  if (kind === 'numeric-math') return <NumericMathModule key={id} {...frameProps} />
+  if (kind === 'cv-to-numeric') return <CvToNumericModule key={id} {...frameProps} />
+  if (kind === 'numeric-to-cv') return <NumericToCvModule key={id} {...frameProps} />
+  if (kind === 'gate-to-numeric') return <GateToNumericModule key={id} {...frameProps} />
+  if (kind === 'numeric-to-gate') return <NumericToGateModule key={id} {...frameProps} />
+  if (kind === 'math') return <MathModule key={id} {...frameProps} />
   if (kind === 'visualizer') return <VisualizerModule key={id} {...frameProps} />
   return <ChannelModule key={id} {...frameProps} />
 }

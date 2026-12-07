@@ -1,21 +1,21 @@
-.converter-module {
+.cv-to-numeric-module {
   display: flex;
   flex-direction: column;
 }
 
-.converter-module__reading {
+.cv-to-numeric-module__reading {
   display: flex;
   align-items: center;
   column-gap: 4px;
 }
 
-.converter-module__reading-name {
+.cv-to-numeric-module__reading-name {
   flex-grow: 0;
   flex-shrink: 0;
   min-width: 8ch;
 }
 
-.converter-module__value {
+.cv-to-numeric-module__value {
   flex-grow: 1;
   flex-shrink: 1;
   min-width: 0;
