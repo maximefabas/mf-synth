@@ -213,7 +213,7 @@ that run edge to edge.
 +--------------------------------------+
 |                         Oscillator x |
 +--------------------------------------+
-| O <- main out                        |
+| O <- output                          |
 +--------------------------------------+
 |                                      |
 |         non-drivable controls        |
@@ -240,7 +240,7 @@ measures. Three columns fit at 380px with about a character to spare, which is w
 the ceiling; four would not.
 
 **An out band's last column can carry a reading** of what its ports put out — the
-channel's level meter sits beside its `main out` rather than below, so the level and the
+channel's level meter sits beside its `output` rather than below, so the level and the
 jack it leaves by are on one line. Only a band with room for it can hold one, which in
 practice means a band of a single port.
 
@@ -517,7 +517,7 @@ is the symmetric piece, a `Mult` — roadmap row 3.
   checkbox as controls, and two in ports: **`pan`** (−1 hard left to +1 hard right, in
   hundredths), which is drivable and carries its own field, and **`input`**, an audio
   input carrying no control and sitting at the very bottom of the block. **Its level
-  meter is on the `main out` line**, so what leaves the module and the jack it leaves by
+  meter is on the `output` line**, so what leaves the module and the jack it leaves by
   are read together. The volume reads two ways like the oscillator's parameters, its name
   being the switch, and its reading carries a `+` only above unity, where the channel
   genuinely adds gain.

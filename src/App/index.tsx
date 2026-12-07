@@ -101,15 +101,15 @@ function outPortDescriptionOf (layout: ModulePortLayout, portId: string): OutPor
 
 // [WIP] A longer cycle — A into B into A — is still allowed, and Web Audio drops a
 // feedback loop holding no delay.
-/** Three refusals: a module cannot feed itself, an in port cannot accept what the out
- * carries, and **an in port already cabled takes nothing more**. Web Audio would happily
- * sum several cables into one input, but no jack anywhere takes two plugs, and summing
- * is what a `Merger` is for. An out feeds as many destinations as it likes, which is the
- * one place a patchboard is still looser than a rack — a rack needs a mult for that. */
+/** Two refusals: a module cannot feed itself, and an in port cannot accept what the out
+ * carries. **An in port still holds one cable at a time** — no jack anywhere takes two
+ * plugs, and summing is what a `Merger` is for — but a second cable arriving replaces
+ * the first rather than being refused, which is what unplugging and replugging would do
+ * and saves the cutting. An out feeds as many destinations as it likes, which is the one
+ * place a patchboard is still looser than a rack. */
 function canConnect (
   sourcePort: PortReference,
   destinationPort: PortReference,
-  connections: Connection[],
   portLayouts: Record<string, ModulePortLayout>
 ): boolean {
   if (sourcePort.moduleId === destinationPort.moduleId) return false
@@ -118,8 +118,14 @@ function canConnect (
   const outPort = outPortDescriptionOf(sourceLayout, sourcePort.portId)
   const inPort = destinationLayout.inPorts.find(candidate => candidate.id === destinationPort.portId)
   if (outPort === undefined || inPort === undefined) return false
-  if (!inPort.accepts.includes(outPort.signalKind)) return false
-  return !connections.some(connection => connection.destination.moduleId === destinationPort.moduleId
+  return inPort.accepts.includes(outPort.signalKind)
+}
+
+function cableInto (
+  connections: Connection[],
+  destinationPort: PortReference
+): Connection | undefined {
+  return connections.find(connection => connection.destination.moduleId === destinationPort.moduleId
     && connection.destination.portId === destinationPort.portId)
 }
 
@@ -300,9 +306,18 @@ export function App (): JSX.Element {
     // click, and refuses it if it comes anyway.
     if (pendingConnection.originDirection === port.direction) return
     const ends = connectionEndsOf(portReference, port.direction, pendingConnection.origin)
-    if (!canConnect(ends.source, ends.destination, connections, portLayouts)) return
-    setConnections(current => [...current, { id: crypto.randomUUID(), ...ends }])
+    if (!canConnect(ends.source, ends.destination, portLayouts)) return
     setPendingConnection(null)
+    // The cable already there is pulled out, not refused — which is what a hand would do
+    // with one plug and one hole. Replugging the one already in place changes nothing,
+    // and must not, or the signal would be cut and remade for no reason.
+    const replaced = cableInto(connections, ends.destination)
+    if (replaced?.source.moduleId === ends.source.moduleId
+      && replaced.source.portId === ends.source.portId) return
+    setConnections(current => [
+      ...current.filter(connection => connection.id !== replaced?.id),
+      { id: crypto.randomUUID(), ...ends }
+    ])
   }
 
   function isPortDriven (moduleId: string, portId: string): boolean {
@@ -318,7 +333,7 @@ export function App (): JSX.Element {
       port.direction,
       pendingConnection.origin
     )
-    return canConnect(ends.source, ends.destination, connections, portLayouts)
+    return canConnect(ends.source, ends.destination, portLayouts)
       ? 'available'
       : 'forbidden'
   }
