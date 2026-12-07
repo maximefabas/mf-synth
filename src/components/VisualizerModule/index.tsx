@@ -27,11 +27,11 @@ const EVENT_IN_PORT_ID = 'event-in'
 /** How many frames of gate state the timeline keeps, which at sixty a second is about
  * six seconds of history — long enough to watch a voice be taken and given back. */
 const GATE_HISTORY_LENGTH = 360
-const GATE_OPEN_COLOR = '#19b238'
+const GATE_OPEN_COLOR = '#ff4400'
 
 const WAVEFORM_SAMPLE_COUNT = 1024
 const SCOPE_LINE_WIDTH = 2
-const SCOPE_LINE_COLOR = '#2646f1'
+const SCOPE_LINE_COLOR = '#0000ff'
 
 function meanOf (samples: Float32Array): number {
   if (samples.length === 0) return 0

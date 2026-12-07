@@ -1,9 +1,9 @@
 /* The colours a cable can be, shared because a jack wears the colour of the cable it
    takes and the two must not drift apart. */
 :root {
-  --cable-signal-color: #2646f1;
-  --cable-event-color: #19b238;
-  --cable-numeric-color: #f0094c;
+  --cable-signal-color: #0000ff;
+  --cable-event-color: #ff4400;
+  --cable-numeric-color: #ff3344;
 }
 
 body {
