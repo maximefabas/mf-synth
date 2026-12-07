@@ -1,11 +1,13 @@
 # test-synth
 
 A Preact app, on the same template as [`mf-ui`](../mf-ui) and
-[`dlbbm`](../dlbbm/dlbbm.github.io): esbuild bundles `src/` into `dist/`, `http-server`
-serves it, and the interface rests on `@design-edito/tools`' token bank dressed by
-`@mxfb/tools/styles/@mfui`.
+[`dlbbm`](../dlbbm/dlbbm.github.io): esbuild bundles `src/` into `dist/`, and
+`http-server` serves it.
 
-**What the project does is not decided yet** — this is the base template and nothing more.
+**What the project does is not decided yet** — this is the bare template: a blank page
+rendering the word `App.`, with no stylesheet of any kind. The dependencies are wired up
+and the link to `mf-tools` is in place, so the token bank and `@mxfb/tools`' components
+are one import away whenever they are wanted.
 
 ## Running it
 
@@ -36,29 +38,19 @@ reinstalling `@mxfb/tools` — which silently undoes the link. So the lockfile i
 carrying any is a tree npm has not finished settling, and the link will not survive.
 
 That symlink points at **built** output, so a change in `mf-tools` is not visible here
-until it has rebuilt. For the stylesheet alone:
-
-```
-cd ../mf-tools && npm run build:styles
-```
-
-which runs in well under a second. A *new* stylesheet needs one full `mf-tools` build,
-since the `exports` map is only regenerated then.
+until it has rebuilt.
 
 `@design-edito/tools` is declared directly and installed from the registry, not reached
-through `mf-tools`: this app imports it on its own account — the token bank in
-`src/styles/index.css`, `clss` in the components, the `styles` log registry in
-`scripts/`. A transitive copy happens to be hoisted beside it, and depending on that
-instead would break the moment the link does.
+through `mf-tools`: `scripts/build-src` imports its `styles` log registry on its own
+account. A transitive copy happens to be hoisted beside it, and depending on that instead
+would break the moment the link does.
 
 ## How it is put together
 
 - `src/index.html` is the shell, copied into `dist/` by the build; `src/index.tsx`
-  renders `App` into its `#root`.
-- `src/styles/index.css` loads the bank, `@mfui`'s dress and its light theme, then
-  declares the font slots and the reset a site owes itself.
-- `src/App/` is the app's own chrome, `.app__*`, with its stylesheet beside it. Each
-  component gets a directory of the same shape.
+  renders `App` into its `#root`. It links no stylesheet, because the build emits none.
+- `src/App/` is the app itself. A component gets a directory, `index.tsx` inside it, and
+  a `styles.css` beside that once it has anything to say.
 - `scripts/` holds the build, typechecked by `scripts/tsconfig.json` and emitted beside
   its source as `.js` — which is why `scripts/**/*.js` is ignored.
 - Components come from `@mxfb/tools`, written against React and run under Preact through
