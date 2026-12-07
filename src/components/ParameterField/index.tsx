@@ -19,8 +19,17 @@ export function toggledParameterDisplay (display: ParameterDisplay): ParameterDi
   return display === 'range' ? 'number' : 'range'
 }
 
-function formatValue (value: number, showsPositiveSign: boolean): string {
-  return `${showsPositiveSign && value > 0 ? '+' : ''}${value}`
+/** The step says how fine the parameter is, and so how many decimals a reading of it
+ * is worth. Fixing them also fixes the reading's width, which is what keeps a slider
+ * from resizing under the pointer. */
+function decimalPlacesOf (step: number): number {
+  const stepText = String(step)
+  const separatorIndex = stepText.indexOf('.')
+  return separatorIndex === -1 ? 0 : stepText.length - separatorIndex - 1
+}
+
+function formatValue (value: number, showsPositiveSign: boolean, decimalPlaces: number): string {
+  return `${showsPositiveSign && value > 0 ? '+' : ''}${value.toFixed(decimalPlaces)}`
 }
 
 function logarithmicSliderPositionOf (value: number, min: number, max: number): number {
@@ -71,9 +80,10 @@ export function ParameterField ({
 }: Props): JSX.Element {
   const isLogarithmic = scale === 'logarithmic'
   const sliderValue = value ?? unsetSliderValue
+  const decimalPlaces = decimalPlacesOf(step)
   const readingWidth = Math.max(
-    formatValue(min, showsPositiveSign).length,
-    formatValue(max, showsPositiveSign).length
+    formatValue(min, showsPositiveSign, decimalPlaces).length,
+    formatValue(max, showsPositiveSign, decimalPlaces).length
   )
 
   return <div className={c()}>
@@ -106,7 +116,7 @@ export function ParameterField ({
       <span
         className={c('reading')}
         style={{ '--PRV-reading-width': `${readingWidth}ch` }}>
-        {value === null ? UNSET_VALUE_READING : formatValue(value, showsPositiveSign)}
+        {value === null ? UNSET_VALUE_READING : formatValue(value, showsPositiveSign, decimalPlaces)}
       </span>
     </>}
     {unit !== undefined && <span className={c('unit')}>{unit}</span>}
