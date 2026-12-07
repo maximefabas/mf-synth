@@ -40,6 +40,32 @@
 
 .app__cable:hover .app__cable-line.app__cable-line--connected { opacity: 1; }
 
+.app__context-menu {
+  position: absolute;
+  z-index: 3;
+  left: var(--PRV-x);
+  top: var(--PRV-y);
+  border-width: 1px;
+  border-style: solid;
+  border-color: #000000;
+  background-color: #ffffff;
+  cursor: auto;
+}
+
+.app__context-menu-item {
+  display: block;
+  padding: 4px 8px;
+  border-width: 0;
+  border-style: none;
+  background-color: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
 .app__placer {
   position: absolute;
   z-index: 3;

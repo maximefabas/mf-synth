@@ -73,6 +73,7 @@ export function App (): JSX.Element {
   const [placedModules, setPlacedModules] = useState<PlacedModule[]>(INITIAL_MODULES)
   const [moduleHeights, setModuleHeights] = useState<Record<string, number>>({})
   const [connections, setConnections] = useState<Connection[]>([])
+  const [contextMenuPosition, setContextMenuPosition] = useState<{ x: number, y: number } | null>(null)
   const [pendingPlacement, setPendingPlacement] = useState<{ x: number, y: number } | null>(null)
   const [pendingConnection, setPendingConnection] = useState<PendingConnection | null>(null)
   const canvasRef = useRef<HTMLDivElement>(null)
@@ -82,6 +83,7 @@ export function App (): JSX.Element {
       if (event.code !== 'Escape') return
       setPendingConnection(null)
       setPendingPlacement(null)
+      setContextMenuPosition(null)
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
@@ -160,17 +162,27 @@ export function App (): JSX.Element {
       : 'forbidden'
   }
 
-  // Only a press on the canvas itself opens the placer — a press that landed on a module
+  // Only a press on the canvas itself opens the menu — a press that landed on a module
   // bubbles up here too, and must not offer to add one.
-  function handleCanvasClick (event: JSX.TargetedMouseEvent<HTMLDivElement>): void {
+  function handleCanvasContextMenu (event: JSX.TargetedMouseEvent<HTMLDivElement>): void {
     if (event.target !== event.currentTarget) return
-    if (pendingConnection !== null) {
-      setPendingConnection(null)
-      return
-    }
+    event.preventDefault()
     const position = canvasPositionOf(event)
     if (position === null) return
-    setPendingPlacement(position)
+    setPendingConnection(null)
+    setPendingPlacement(null)
+    setContextMenuPosition(position)
+  }
+
+  function handleCanvasClick (event: JSX.TargetedMouseEvent<HTMLDivElement>): void {
+    if (event.target !== event.currentTarget) return
+    setContextMenuPosition(null)
+    setPendingConnection(null)
+  }
+
+  function openPlacer (): void {
+    setPendingPlacement(contextMenuPosition)
+    setContextMenuPosition(null)
   }
 
   function handleCanvasPointerMove (event: JSX.TargetedEvent<HTMLDivElement, PointerEvent>): void {
@@ -201,6 +213,7 @@ export function App (): JSX.Element {
     ref={canvasRef}
     className={c('canvas')}
     onClick={handleCanvasClick}
+    onContextMenu={handleCanvasContextMenu}
     onPointerMove={handleCanvasPointerMove}>
     {placedModules.map(placedModule => renderModule(placedModule.kind, {
       x: placedModule.x,
@@ -243,6 +256,16 @@ export function App (): JSX.Element {
       })}
       {pendingConnection !== null && renderPendingCable(pendingConnection, placedModules)}
     </svg>
+    {contextMenuPosition !== null && <div
+      className={c('context-menu')}
+      style={{ '--PRV-x': `${contextMenuPosition.x}px`, '--PRV-y': `${contextMenuPosition.y}px` }}>
+      <button
+        className={c('context-menu-item')}
+        type='button'
+        onClick={openPlacer}>
+        add a module
+      </button>
+    </div>}
     {pendingPlacement !== null && <select
       className={c('placer')}
       style={{ '--PRV-x': `${pendingPlacement.x}px`, '--PRV-y': `${pendingPlacement.y}px` }}
