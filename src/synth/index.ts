@@ -23,7 +23,7 @@ export function isOscillatorTypeChoice (value: string): value is OscillatorTypeC
 /** Tone accepts 1 to 32 partials, and reads 0 as « as many as the waveform needs ». */
 export const MAX_PARTIAL_COUNT = 32
 
-export const SYNTH_MODULE_KINDS = ['master', 'keyboard', 'oscillator', 'poly-oscillator', 'channel', 'merger', 'mult', 'cv-to-numeric', 'numeric-to-cv', 'gate-to-numeric', 'numeric-to-gate', 'math', 'visualizer'] as const
+export const SYNTH_MODULE_KINDS = ['master', 'keyboard', 'oscillator', 'poly-oscillator', 'channel', 'merger', 'splitter', 'amplifier', 'cv-to-numeric', 'numeric-to-cv', 'gate-to-numeric', 'numeric-to-gate', 'math', 'visualizer'] as const
 
 export type SynthModuleKind = (typeof SYNTH_MODULE_KINDS)[number]
 
@@ -34,7 +34,8 @@ export const SYNTH_MODULE_TITLES: Record<SynthModuleKind, string> = {
   'poly-oscillator': 'Poly oscillator',
   channel: 'Channel',
   merger: 'Merger',
-  mult: 'Mult',
+  splitter: 'Splitter',
+  amplifier: 'Amplifier',
   'cv-to-numeric': 'CV -> Numeric',
   'numeric-to-cv': 'Numeric -> CV',
   'gate-to-numeric': 'Gate -> Numeric',

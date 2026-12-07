@@ -16,7 +16,7 @@ import {
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import './styles.css'
 
-const c = clss('mult-module')
+const c = clss('splitter-module')
 
 const INPUT_PORT_ID = 'input'
 
@@ -44,7 +44,7 @@ type Settings = {
  *
  * Its out bands carry a control, which out bands otherwise never do: an out has nothing
  * to set, except here, where what it puts out is exactly the thing being set. */
-export function MultModule (frameProps: ModuleFrameProps): JSX.Element {
+export function SplitterModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [levels, setLevels] = useState<number[]>(loaded?.levels ?? [DEFAULT_LEVEL])
   const [levelDisplay, setLevelDisplay] = useState<ParameterDisplay>('range')
@@ -121,7 +121,7 @@ export function MultModule (frameProps: ModuleFrameProps): JSX.Element {
 
   return <SynthModule
     {...frameProps}
-    title='Mult'
+    title='Splitter'
     outBands={outBands}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] }]}>
     <div className={c()}>

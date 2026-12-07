@@ -459,8 +459,8 @@ Deleting a module takes its cables with it.
 
 **An out feeds as many destinations as it likes**, and that is settled rather than
 pending: a rack's one-plug-per-hole is a physical fact with nothing behind it here, and
-restricting outs would need a splitter for every cable kind to buy nothing. A `Mult`
-exists for the thing a split cannot do on its own — a level per branch.
+restricting outs would need a splitter for every cable kind to buy nothing. A `Splitter`
+exists for the thing a bare split cannot do on its own — a level per branch.
 
 Cable endpoints are computed, not measured, from the geometry `SynthModule` declares
 once — border, band height, band padding, jack size — and hands to its own stylesheet as
@@ -632,7 +632,23 @@ is the symmetric piece, a `Mult` — roadmap row 3.
   The scope draws straight to its canvas rather than through state — sixty renders a
   second to move a line is work nobody needs done — and is sized in device pixels so a
   two-pixel line is not drawn blurred on a dense screen.
-- **`MultModule`** — one signal to several destinations, each **at its own depth**. A
+- **`AmplifierModule`** — one signal in, the same signal out, multiplied. It is two
+  things at once and they are the same thing: the **scaler** that lets a ±1 source reach
+  a parameter counted in cents, and the **voltage-controlled amplifier** an envelope
+  opens and closes — set the gain to 0 and let a cable do the swinging.
+
+  **A source here swings ±1 where a parameter is counted in hundreds or thousands** —
+  cents, hertz, decibels — so an oscillator patched straight into another's `detune`
+  moves it by one cent and is inaudible. A rack never has this problem: its voltages are
+  calibrated to its jacks and ours are not, so the gain runs to ±20000 and the field
+  opens as a number, since the useful settings are 1200 and 0.5 rather than anything a
+  slider across forty thousand could land on.
+
+  **Its `gain` is a drivable in and the units do not lie**: `Tone.Gain`'s is a
+  `Param<"gain">`, linear on both sides, so a cable adds to the control in the same terms
+  rather than through a conversion only one of them goes through. It is the one parameter
+  of this kind that needed no numeric jack.
+- **`SplitterModule`** — one signal to several destinations, each **at its own depth**. A
   plain split would be ceremony, since an out port already feeds as many places as it
   likes; what earns the block is the level on every branch — one modulation source
   reaching three parameters by three different amounts, set here rather than through
