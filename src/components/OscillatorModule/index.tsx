@@ -76,7 +76,7 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   return <SynthModule
     {...frameProps}
     title='Oscillator'
-    outPortBands={[[{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }]]}
+    outBands={[{ ports: [{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }] }]}
     inPorts={[
       {
         id: 'frequency',

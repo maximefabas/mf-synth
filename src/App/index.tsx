@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { ChannelModule } from '../components/ChannelModule/index.js'
 import { KeyboardModule } from '../components/KeyboardModule/index.js'
+import { MasterModule } from '../components/MasterModule/index.js'
 import { OscillatorModule } from '../components/OscillatorModule/index.js'
 import {
   type ModuleFrameProps,
@@ -13,10 +14,10 @@ import {
 } from '../components/SynthModule/index.js'
 import {
   EMPTY_MODULE_PORT_LAYOUT,
-  isSynthModuleKind,
+  isPlaceableSynthModuleKind,
   type ModulePortLayout,
   type OutPortDescription,
-  SYNTH_MODULE_KINDS,
+  PLACEABLE_SYNTH_MODULE_KINDS,
   SYNTH_MODULE_TITLES,
   type SynthModuleKind
 } from '../synth/index.js'
@@ -53,10 +54,15 @@ type PendingConnection = {
  * module furthest right and furthest down. */
 const ARTBOARD_MARGIN = 40
 
+const MASTER_MODULE_ID = 'master'
+
+/** The master sits at the artboard's own corner and stays there; the rest open beside
+ * it, which is a convenience rather than a decision. */
 const INITIAL_MODULES: PlacedModule[] = [
-  { id: 'initial-keyboard', kind: 'keyboard', x: ARTBOARD_MARGIN, y: ARTBOARD_MARGIN },
-  { id: 'initial-oscillator', kind: 'oscillator', x: 460, y: ARTBOARD_MARGIN },
-  { id: 'initial-channel', kind: 'channel', x: 880, y: ARTBOARD_MARGIN }
+  { id: MASTER_MODULE_ID, kind: 'master', x: ARTBOARD_MARGIN, y: ARTBOARD_MARGIN },
+  { id: 'initial-keyboard', kind: 'keyboard', x: 460, y: ARTBOARD_MARGIN },
+  { id: 'initial-oscillator', kind: 'oscillator', x: 880, y: ARTBOARD_MARGIN },
+  { id: 'initial-channel', kind: 'channel', x: 1300, y: ARTBOARD_MARGIN }
 ]
 
 /** Big enough to hold every module plus the margin. The viewport is the floor, and the
@@ -75,8 +81,8 @@ function artboardSize (
 }
 
 function outPortDescriptionOf (layout: ModulePortLayout, portId: string): OutPortDescription | undefined {
-  return layout.outPortBands
-    .flat()
+  return layout.outBands
+    .flatMap(outBand => outBand.ports)
     .find(outPort => outPort.id === portId)
 }
 
@@ -104,6 +110,7 @@ function canConnect (
 }
 
 function renderModule (kind: SynthModuleKind, frameProps: ModuleFrameProps): JSX.Element {
+  if (kind === 'master') return <MasterModule {...frameProps} />
   if (kind === 'keyboard') return <KeyboardModule {...frameProps} />
   if (kind === 'oscillator') return <OscillatorModule {...frameProps} />
   return <ChannelModule {...frameProps} />
@@ -163,12 +170,19 @@ export function App (): JSX.Element {
   function outPortPositionOf (portReference: PortReference): { x: number, y: number } | null {
     const placedModule = placedModuleOf(portReference.moduleId)
     if (placedModule === undefined) return null
-    const bands = (portLayouts[portReference.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT).outPortBands
-    const bandIndex = bands.findIndex(band => band.some(outPort => outPort.id === portReference.portId))
-    const band = bands[bandIndex]
-    if (band === undefined) return null
-    const portIndex = band.findIndex(outPort => outPort.id === portReference.portId)
-    return moduleOutPortPosition(placedModule.x, placedModule.y, bandIndex, portIndex, band.length)
+    const bands = (portLayouts[portReference.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT).outBands
+    const bandIndex = bands.findIndex(outBand => outBand.ports
+      .some(outPort => outPort.id === portReference.portId))
+    const outBand = bands[bandIndex]
+    if (outBand === undefined) return null
+    const portIndex = outBand.ports.findIndex(outPort => outPort.id === portReference.portId)
+    return moduleOutPortPosition(
+      placedModule.x,
+      placedModule.y,
+      bandIndex,
+      portIndex,
+      outBand.columnCount
+    )
   }
 
   function inPortPositionOf (portReference: PortReference): { x: number, y: number } | null {
@@ -269,7 +283,7 @@ export function App (): JSX.Element {
 
   function handlePlacementChange (event: JSX.TargetedEvent<HTMLSelectElement, Event>): void {
     const kind = event.currentTarget.value
-    if (pendingPlacement === null || !isSynthModuleKind(kind)) return
+    if (pendingPlacement === null || !isPlaceableSynthModuleKind(kind)) return
     const placed: PlacedModule = {
       id: crypto.randomUUID(),
       kind,
@@ -301,6 +315,7 @@ export function App (): JSX.Element {
       onOutPortClicked: portId => startConnection({ moduleId: placedModule.id, portId }),
       onInPortClicked: portId => finishConnection({ moduleId: placedModule.id, portId }),
       onDeleted: () => deleteModule(placedModule.id),
+      isFixed: placedModule.kind === 'master',
       inPortAvailabilityOf: portId => inPortAvailabilityOf(placedModule.id, portId),
       isPortDriven: portId => isPortDriven(placedModule.id, portId)
     }))}
@@ -354,7 +369,7 @@ export function App (): JSX.Element {
       onChange={handlePlacementChange}
       onBlur={() => setPendingPlacement(null)}>
       <option value=''>add a module</option>
-      {SYNTH_MODULE_KINDS.map(kind => <option
+      {PLACEABLE_SYNTH_MODULE_KINDS.map(kind => <option
         key={kind}
         value={kind}>
         {SYNTH_MODULE_TITLES[kind]}

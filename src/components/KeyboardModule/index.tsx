@@ -8,7 +8,7 @@ import {
 } from '../ParameterField/index.js'
 import {
   type ModuleFrameProps,
-  type ModuleOutPort,
+  type ModuleOutBand,
   SynthModule
 } from '../SynthModule/index.js'
 import {
@@ -68,14 +68,16 @@ const IDLE_VOICE_READING = '--'
 type HeldKey = HeldNote & { keyboardCode: string }
 
 
-function voicePortBands (voiceCount: number): ModuleOutPort[][] {
-  const bands: ModuleOutPort[][] = []
+function voiceOutBands (voiceCount: number): ModuleOutBand[] {
+  const bands: ModuleOutBand[] = []
   for (let voiceIndex = 0; voiceIndex < voiceCount; voiceIndex += 1) {
-    bands.push([
-      { id: `voice-${voiceIndex}-pitch`, name: 'pitch', signalKind: 'signal' },
-      { id: `voice-${voiceIndex}-gate`, name: 'gate', signalKind: 'gate' },
-      { id: `voice-${voiceIndex}-velocity`, name: 'velocity', signalKind: 'signal' }
-    ])
+    bands.push({
+      ports: [
+        { id: `voice-${voiceIndex}-pitch`, name: 'pitch', signalKind: 'signal' },
+        { id: `voice-${voiceIndex}-gate`, name: 'gate', signalKind: 'gate' },
+        { id: `voice-${voiceIndex}-velocity`, name: 'velocity', signalKind: 'signal' }
+      ]
+    })
   }
   return bands
 }
@@ -207,9 +209,9 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   return <SynthModule
     {...frameProps}
     title='Keyboard'
-    outPortBands={[
-      [{ id: NOTE_STREAM_PORT_ID, name: 'notes', signalKind: 'note-stream' }],
-      ...voicePortBands(voiceCount)
+    outBands={[
+      { ports: [{ id: NOTE_STREAM_PORT_ID, name: 'notes', signalKind: 'note-stream' }] },
+      ...voiceOutBands(voiceCount)
     ]}
     inPorts={[]}>
     <div className={c()}>

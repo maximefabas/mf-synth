@@ -35,17 +35,3 @@
   text-decoration-style: dotted;
   cursor: pointer;
 }
-
-.channel-module__meter {
-  box-sizing: border-box;
-  height: 8px;
-  border-width: 1px;
-  border-style: solid;
-  border-color: #000000;
-}
-
-.channel-module__meter-level {
-  width: calc(var(--PRV-meter-ratio) * 100%);
-  height: 100%;
-  background-color: #000000;
-}

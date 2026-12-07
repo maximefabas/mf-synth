@@ -1,6 +1,7 @@
 import { type JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
+import { LevelMeter } from '../LevelMeter/index.js'
 import {
   type ParameterDisplay,
   ParameterField,
@@ -20,20 +21,15 @@ const MIN_PAN = -1
 const MAX_PAN = 1
 const PAN_STEP = 0.01
 
-// [WIP] `volume` is a control and not a drivable in, where `pan` is the reverse: Tone's
-// volume is a `Param<"decibels">` whose underlying AudioParam is a linear gain, so a
-// cable and the control would not sum in the same units, where `pan` is a
-// `Param<"audioRange">` and means the same -1..1 on both sides.
 // [WIP] The meter reads silence until something upstream produces a signal. What will
 // drive it is a Tone.Meter the channel's own gain feeds, polled on requestAnimationFrame
 // — Web Audio analysis is pull-based, so there is no event to subscribe to.
 const SILENT_METER_DECIBELS = MIN_VOLUME_DECIBELS
 
-function decibelsToMeterRatio (decibels: number): number {
-  const ratio = (decibels - MIN_VOLUME_DECIBELS) / (MAX_VOLUME_DECIBELS - MIN_VOLUME_DECIBELS)
-  return Math.min(1, Math.max(0, ratio))
-}
-
+// [WIP] `volume` is a control and not a drivable in, where `pan` is the reverse: Tone's
+// volume is a `Param<"decibels">` whose underlying AudioParam is a linear gain, so a
+// cable and the control would not sum in the same units, where `pan` is a
+// `Param<"audioRange">` and means the same -1..1 on both sides.
 export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
   const [volumeDecibels, setVolumeDecibels] = useState(DEFAULT_VOLUME_DECIBELS)
   const [volumeDisplay, setVolumeDisplay] = useState<ParameterDisplay>('range')
@@ -45,9 +41,15 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
   return <SynthModule
     {...frameProps}
     title='Channel'
-    outPortBands={[[{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }]]}
+    outBands={[{
+      ports: [{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }],
+      reading: <LevelMeter
+        decibels={meterDecibels}
+        minDecibels={MIN_VOLUME_DECIBELS}
+        maxDecibels={MAX_VOLUME_DECIBELS}
+      />
+    }]}
     inPorts={[
-      { id: 'input', name: 'input', accepts: ['signal'] },
       {
         id: 'pan',
         name: 'pan',
@@ -65,7 +67,8 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
           unsetSliderValue={0}
           onChanged={setPan}
         />
-      }
+      },
+      { id: 'input', name: 'input', accepts: ['signal'] }
     ]}>
     <div className={c()}>
       <div className={c('control')}>
@@ -95,12 +98,6 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
           onInput={e => setIsMuted(e.currentTarget.checked)}
         />
       </label>
-      <div className={c('meter')}>
-        <div
-          className={c('meter-level')}
-          style={{ '--PRV-meter-ratio': decibelsToMeterRatio(meterDecibels) }}
-        />
-      </div>
     </div>
   </SynthModule>
 }
