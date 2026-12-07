@@ -1,10 +1,9 @@
 import { type JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
-import { SynthModule } from '../SynthModule/index.js'
 import './styles.css'
 
-const c = clss('channel-module')
+const c = clss('channel-controls')
 
 const MIN_VOLUME_DECIBELS = -60
 const MAX_VOLUME_DECIBELS = 6
@@ -25,39 +24,37 @@ function decibelsToMeterRatio (decibels: number): number {
   return Math.min(1, Math.max(0, ratio))
 }
 
-export function ChannelModule (): JSX.Element {
+export function ChannelControls (): JSX.Element {
   const [volumeDecibels, setVolumeDecibels] = useState(DEFAULT_VOLUME_DECIBELS)
   const [isMuted, setIsMuted] = useState(false)
   const meterDecibels = SILENT_METER_DECIBELS
 
-  return <SynthModule title='Channel'>
-    <div className={c()}>
-      <div className={c('volume')}>
-        <input
-          className={c('volume-slider')}
-          type='range'
-          min={MIN_VOLUME_DECIBELS}
-          max={MAX_VOLUME_DECIBELS}
-          step={1}
-          value={volumeDecibels}
-          onInput={e => setVolumeDecibels(Number(e.currentTarget.value))}
-        />
-        <span className={c('volume-value')}>{formatDecibels(volumeDecibels)}</span>
-      </div>
-      <label className={c('mute')}>
-        <input
-          type='checkbox'
-          checked={isMuted}
-          onInput={e => setIsMuted(e.currentTarget.checked)}
-        />
-        <span className={c('mute-label')}>mute</span>
-      </label>
-      <div className={c('meter')}>
-        <div
-          className={c('meter-level')}
-          style={{ '--PRV-meter-ratio': decibelsToMeterRatio(meterDecibels) }}
-        />
-      </div>
+  return <div className={c()}>
+    <div className={c('volume')}>
+      <input
+        className={c('volume-slider')}
+        type='range'
+        min={MIN_VOLUME_DECIBELS}
+        max={MAX_VOLUME_DECIBELS}
+        step={1}
+        value={volumeDecibels}
+        onInput={e => setVolumeDecibels(Number(e.currentTarget.value))}
+      />
+      <span className={c('volume-value')}>{formatDecibels(volumeDecibels)}</span>
     </div>
-  </SynthModule>
+    <label className={c('mute')}>
+      <input
+        type='checkbox'
+        checked={isMuted}
+        onInput={e => setIsMuted(e.currentTarget.checked)}
+      />
+      <span className={c('mute-label')}>mute</span>
+    </label>
+    <div className={c('meter')}>
+      <div
+        className={c('meter-level')}
+        style={{ '--PRV-meter-ratio': decibelsToMeterRatio(meterDecibels) }}
+      />
+    </div>
+  </div>
 }

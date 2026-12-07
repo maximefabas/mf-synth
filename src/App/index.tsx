@@ -1,7 +1,8 @@
 import { type JSX } from 'preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
-import { ChannelModule } from '../components/ChannelModule/index.js'
+import { ChannelControls } from '../components/ChannelControls/index.js'
+import { OscillatorControls } from '../components/OscillatorControls/index.js'
 import { PianoKeyboard } from '../components/PianoKeyboard/index.js'
 import { SynthModule } from '../components/SynthModule/index.js'
 import {
@@ -13,13 +14,35 @@ import {
   OCTAVE_UP_KEYBOARD_CODE
 } from '../computer-keyboard/index.js'
 import { logMidiNoteEvent } from '../midi/index.js'
-import { BASIC_OSCILLATOR_TYPES } from '../synth/index.js'
+import {
+  isSynthModuleKind,
+  SYNTH_MODULE_KINDS,
+  SYNTH_MODULE_TITLES,
+  type SynthModuleKind
+} from '../synth/index.js'
 import './styles.css'
 
 const c = clss('app')
 
 const NOTE_ON_VELOCITY = 100
 const NOTE_OFF_VELOCITY = 0
+
+type PlacedModule = {
+  id: string
+  kind: SynthModuleKind
+  x: number
+  y: number
+}
+
+const INITIAL_MODULES: PlacedModule[] = [
+  { id: 'initial-oscillator', kind: 'oscillator', x: 20, y: 20 },
+  { id: 'initial-channel', kind: 'channel', x: 240, y: 20 }
+]
+
+function renderControls (kind: SynthModuleKind): JSX.Element {
+  if (kind === 'oscillator') return <OscillatorControls />
+  return <ChannelControls />
+}
 
 export function App (): JSX.Element {
   const [octaveShift, setOctaveShift] = useState(0)
@@ -60,6 +83,39 @@ export function App (): JSX.Element {
     releaseNote(noteNumber)
     refreshPressedNoteNumbers()
   }, [releaseNote, refreshPressedNoteNumbers])
+
+  const [placedModules, setPlacedModules] = useState<PlacedModule[]>(INITIAL_MODULES)
+  const [pendingPlacement, setPendingPlacement] = useState<{ x: number, y: number } | null>(null)
+
+  function moveModule (id: string, position: { x: number, y: number }): void {
+    setPlacedModules(current => current.map(placedModule => placedModule.id === id
+      ? { ...placedModule, x: position.x, y: position.y }
+      : placedModule))
+  }
+
+  function deleteModule (id: string): void {
+    setPlacedModules(current => current.filter(placedModule => placedModule.id !== id))
+  }
+
+  // Only a press on the canvas itself opens the placer — a press that landed on a module
+  // bubbles up here too, and must not offer to add one.
+  function handleCanvasClick (event: JSX.TargetedMouseEvent<HTMLDivElement>): void {
+    if (event.target !== event.currentTarget) return
+    setPendingPlacement({ x: event.offsetX, y: event.offsetY })
+  }
+
+  function handlePlacementChange (event: JSX.TargetedEvent<HTMLSelectElement, Event>): void {
+    const kind = event.currentTarget.value
+    if (pendingPlacement === null || !isSynthModuleKind(kind)) return
+    const placed: PlacedModule = {
+      id: crypto.randomUUID(),
+      kind,
+      x: pendingPlacement.x,
+      y: pendingPlacement.y
+    }
+    setPlacedModules(current => [...current, placed])
+    setPendingPlacement(null)
+  }
 
   useEffect(() => {
     function handleKeyDown (event: KeyboardEvent): void {
@@ -126,17 +182,31 @@ export function App (): JSX.Element {
       onNotePressed={pressNoteByPointer}
       onNoteReleased={releaseNoteByPointer}
     />
-    <div className={c('modules')}>
-      <SynthModule title='Oscillator'>
-        <select>
-          {BASIC_OSCILLATOR_TYPES.map(oscillatorType => <option
-            key={oscillatorType}
-            value={oscillatorType}>
-            {oscillatorType}
-          </option>)}
-        </select>
-      </SynthModule>
-      <ChannelModule />
+    <div
+      className={c('canvas')}
+      onClick={handleCanvasClick}>
+      {placedModules.map(placedModule => <SynthModule
+        key={placedModule.id}
+        title={SYNTH_MODULE_TITLES[placedModule.kind]}
+        x={placedModule.x}
+        y={placedModule.y}
+        onMoved={position => moveModule(placedModule.id, position)}
+        onDeleted={() => deleteModule(placedModule.id)}>
+        {renderControls(placedModule.kind)}
+      </SynthModule>)}
+      {pendingPlacement !== null && <select
+        className={c('placer')}
+        style={{ '--PRV-x': `${pendingPlacement.x}px`, '--PRV-y': `${pendingPlacement.y}px` }}
+        autofocus
+        onChange={handlePlacementChange}
+        onBlur={() => setPendingPlacement(null)}>
+        <option value=''>add a module</option>
+        {SYNTH_MODULE_KINDS.map(kind => <option
+          key={kind}
+          value={kind}>
+          {SYNTH_MODULE_TITLES[kind]}
+        </option>)}
+      </select>}
     </div>
   </>
 }

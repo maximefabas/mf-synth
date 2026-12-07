@@ -1,1 +1,12 @@
-.app__modules { margin-top: 40px; }
+.app__canvas {
+  position: relative;
+  min-height: calc(100vh - 240px);
+  margin-top: 40px;
+  cursor: cell;
+}
+
+.app__placer {
+  position: absolute;
+  left: var(--PRV-x);
+  top: var(--PRV-y);
+}

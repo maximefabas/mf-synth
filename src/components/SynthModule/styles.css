@@ -1,65 +1,63 @@
-/* A module spans a whole number of columns, and the column count is what the breakpoints
-   move: 5 columns make the 20vw unit, 3 make 100vw/3, 2 make 50vw, 1 makes 100vw. The
-   span is clamped to the count so a wide module narrows instead of overflowing. */
+/* Placed by the canvas that owns it, so a module carries real coordinates rather than a
+   slot in a flow — which is what lets it be dragged anywhere and created where clicked. */
 .synth-module {
-  --PRV-column-count: 1;
-  --PRV-offset-x: 0px;
-  --PRV-offset-y: 0px;
   box-sizing: border-box;
-  display: inline-flex;
+  position: absolute;
+  left: var(--PRV-x);
+  top: var(--PRV-y);
+  display: flex;
   flex-direction: column;
-  vertical-align: top;
-  width: calc(
-    min(var(--PRV-column-span), var(--PRV-column-count))
-    * (100vw / var(--PRV-column-count))
-  );
+  width: 200px;
   height: 200px;
   border-width: 1px;
   border-style: solid;
   border-color: #000000;
   background-color: #ffffff;
-  transform: translate(var(--PRV-offset-x), var(--PRV-offset-y));
+  cursor: auto;
 }
 
-@media (min-width: 580px) { .synth-module { --PRV-column-count: 2; } }
-@media (min-width: 768px) { .synth-module { --PRV-column-count: 3; } }
-@media (min-width: 1024px) { .synth-module { --PRV-column-count: 5; } }
-
-/* A dragged module travels over its neighbours, so it needs to paint above them. */
-.synth-module.synth-module--dragging {
-  position: relative;
-  z-index: 1;
-}
-
-.synth-module__header,
-.synth-module__footer {
+.synth-module__band {
   flex-grow: 0;
   flex-shrink: 0;
   display: flex;
   align-items: center;
+  justify-content: space-between;
   column-gap: 8px;
   padding: 4px 8px;
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+  border-bottom-color: #000000;
   cursor: grab;
   user-select: none;
 }
 
-.synth-module__header {
-  justify-content: space-between;
-  border-bottom-width: 1px;
-  border-bottom-style: solid;
-  border-bottom-color: #000000;
-}
-
-.synth-module__footer {
+.synth-module__band.synth-module__band--footer {
+  border-bottom-width: 0;
   border-top-width: 1px;
   border-top-style: solid;
   border-top-color: #000000;
 }
 
+/* A dragged module travels over its neighbours, so it needs to paint above them —
+   and `:active` cannot carry the cursor, since the press is preventDefault'd. */
+.synth-module.synth-module--dragging {
+  z-index: 1;
+}
+
+.synth-module.synth-module--dragging .synth-module__band { cursor: grabbing; }
+
 .synth-module__controls {
   flex-grow: 1;
   flex-shrink: 1;
   padding: 8px;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+.synth-module__name {
+  display: flex;
+  align-items: center;
+  column-gap: 8px;
 }
 
 .synth-module__title {
@@ -67,8 +65,17 @@
   font-size: inherit;
 }
 
-.synth-module.synth-module--dragging .synth-module__header,
-.synth-module.synth-module--dragging .synth-module__footer { cursor: grabbing; }
+.synth-module__delete {
+  padding: 0;
+  border-width: 0;
+  border-style: none;
+  background-color: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
 
 .synth-module__port {
   display: flex;

@@ -118,13 +118,24 @@ the same reason.
 
 ## The rack
 
-`components/SynthModule/` is the one block every module is drawn in: 1px black border,
-200px tall, `display: inline-flex` so modules accumulate left to right and wrap to the
-next row. Three bands, divided by rules that run edge to edge:
+The canvas below the keyboard is a **patchboard**: modules carry real coordinates, are
+created where you click and deleted from their own header.
+
+- **Hovering the background gives `cursor: cell`.** Clicking it opens a plain `<select>`
+  at that exact point, listing the module kinds; choosing one drops a new module there.
+  Only a press on the canvas itself opens it — a press that landed on a module bubbles
+  up here too and is ignored.
+- **A module is 200x200, fixed.** The responsive column grid is gone: a block that can
+  be dragged anywhere has no use for a slot, and the two readings were fighting.
+- **Each module's header carries an `x` button** right of its name, unstyled — no
+  border, no background, inheriting the family and size — that removes it.
+
+`components/SynthModule/` is the block every module is drawn in: 1px black border, three
+bands divided by rules that run edge to edge.
 
 ```
 +------------------------------+
-| O out            Block name  |
+| O out          Block name  x |
 +------------------------------+
 |                              |
 |           controls           |
@@ -135,57 +146,43 @@ next row. Three bands, divided by rules that run edge to edge:
 ```
 
 **Both bands are drag handles.** Hovering either gives `cursor: grab`, `grabbing` while
-held, and dragging moves the block anywhere on the page. The controls band between them
-is not a handle, so a slider is still a slider.
+held, and dragging moves the block anywhere on the canvas. The controls band between
+them is not a handle, so a slider is still a slider. A dragged block paints above its
+neighbours.
 
-**The ports are not.** `out` and `in` — circle and name together — swallow the press
-that would otherwise start a drag, and carry `cursor: pointer`, because clicking a port
-is what will make a connection. That behavior is not built; what is built is the band
-not stealing the click.
-
-Movement is a `transform: translate()` off the block's flow position, not absolute
-positioning — which keeps the responsive column grid below intact, at the cost of a
-dragged block leaving its slot empty behind it. That holds until blocks get real
-coordinates, which is the same conversation as how they connect.
+**The ports are not handles.** `out` and `in` — circle and name together — swallow the
+press that would otherwise start a drag, and carry `cursor: pointer`, because clicking a
+port is what will make a connection. That behavior is not built; what is built is the
+band not stealing the click. The `x` button swallows its press the same way.
 
 Both ports are drawn on every block, as the layout asks. A source has no input and the
 master has no output, so which ports a block owns becomes a prop the day that matters;
 parked as a `[WIP]` on the component.
 
-**Width is a whole number of columns, and the breakpoints move the column count** — 5
-columns above 1024px (the 20vw unit), 3 above 768px, 2 above 580px, 1 below. The unit is
-derived as `100vw / count` rather than restated per breakpoint, and the span is clamped
-to the count, so a module asking for more columns than the viewport has narrows instead
-of overflowing. A module declares its span with the `columnSpan` prop; both current ones
-take the default, 1.
+### What the blocks hold
 
-The 20px that used to sit under a module's label is gone — the header band and its rule
-do that work now.
-
-### The chain, as it stands
+`SynthModule` owns the chrome — position, size, drag, ports, title, deletion. Each kind
+contributes only its **controls**, which is why they are `OscillatorControls` and
+`ChannelControls` rather than whole modules, and why `synth/`'s `SYNTH_MODULE_KINDS` and
+`SYNTH_MODULE_TITLES` drive both the placer's options and what gets rendered.
 
 Sources feed a **`Channel`**, which would feed a `Mixer`, which would feed **`Master`**,
-which reaches the speakers. Only `Channel` is drawn: rows 3 and 4 above hold the two
+which reaches the speakers. Only the first is drawn: roadmap rows 3 and 4 hold the two
 blocks deliberately skipped, since one channel has nothing to mix and the master is
 assumed open at +0 dB.
 
-`components/ChannelModule/` carries the three controls that channel owes: a volume
-slider in **decibels** (-60 to +6, unity at 0, because Tone's units are musical and
-`Volume`/`Destination` both take dB), a `mute` checkbox, and a meter for what passes
-through it. The reading carries a `+` only above unity, where the channel genuinely adds
-gain, and its label is fixed at `6ch` — the longest value it can hold — so the slider
-beside it never resizes under the pointer mid-drag.
+- `OscillatorControls` is a native `<select>` over Tone's four basic oscillator types.
+  `synth/`'s `BASIC_OSCILLATOR_TYPES` restates Tone's `BasicOscillatorType` until `tone`
+  is actually a dependency.
+- `ChannelControls` carries the three a channel owes: a volume slider in **decibels**
+  (-60 to +6, unity at 0, because Tone's units are musical and `Volume`/`Destination`
+  both take dB), a `mute` checkbox, and a meter. The reading carries a `+` only above
+  unity, and its label is fixed at `6ch` so the slider never resizes mid-drag.
 
 **The meter reads silence**, and will until something upstream produces a signal. What
 drives it then is a `Tone.Meter` fed by the channel's own gain and polled on
 `requestAnimationFrame` — Web Audio analysis is pull-based, so there is no event to
-subscribe to. That is parked as a `[WIP]` on the component.
+subscribe to. Parked as a `[WIP]` on the component.
 
-`Oscillator` is still a native `<select>` over Tone's four basic oscillator types, six
-lines of JSX in `App` — `synth/`'s `BASIC_OSCILLATOR_TYPES` restates Tone's
-`BasicOscillatorType` until `tone` is actually a dependency. It becomes a component the
-day it holds state.
-
-One caveat left standing: the columns are `vw`-based as specified, so a viewport short
-enough to raise a vertical scrollbar would overflow horizontally by its width. The page
-is 440px tall, so that needs a very short window.
+The canvas opens with one oscillator and one channel already placed, which is a
+convenience rather than a decision — `INITIAL_MODULES` in `App` is one line to empty.

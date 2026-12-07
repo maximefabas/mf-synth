@@ -18,7 +18,10 @@ function Port ({ name }: { name: string }): JSX.Element {
 
 type Props = {
   title: string
-  columnSpan?: number
+  x: number
+  y: number
+  onMoved: (position: { x: number, y: number }) => void
+  onDeleted: () => void
   children: ComponentChildren
 }
 
@@ -26,57 +29,63 @@ type Props = {
 // master has no output, so which ports a block owns becomes a prop once that matters.
 export function SynthModule ({
   title,
-  columnSpan = 1,
+  x,
+  y,
+  onMoved,
+  onDeleted,
   children
 }: Props): JSX.Element {
-  const [offsetX, setOffsetX] = useState(0)
-  const [offsetY, setOffsetY] = useState(0)
   const [isDragging, setIsDragging] = useState(false)
-  const dragOrigin = useRef({ pointerX: 0, pointerY: 0, offsetX: 0, offsetY: 0 })
+  const dragOrigin = useRef<{ pointerX: number, pointerY: number, x: number, y: number } | null>(null)
 
   function handleBandPointerDown (event: JSX.TargetedEvent<HTMLDivElement, PointerEvent>): void {
     event.preventDefault()
     event.currentTarget.setPointerCapture(event.pointerId)
-    dragOrigin.current = {
-      pointerX: event.clientX,
-      pointerY: event.clientY,
-      offsetX,
-      offsetY
-    }
+    dragOrigin.current = { pointerX: event.clientX, pointerY: event.clientY, x, y }
     setIsDragging(true)
   }
 
   function handleBandPointerMove (event: JSX.TargetedEvent<HTMLDivElement, PointerEvent>): void {
-    if (!isDragging) return
-    setOffsetX(dragOrigin.current.offsetX + (event.clientX - dragOrigin.current.pointerX))
-    setOffsetY(dragOrigin.current.offsetY + (event.clientY - dragOrigin.current.pointerY))
+    const origin = dragOrigin.current
+    if (origin === null) return
+    onMoved({
+      x: origin.x + (event.clientX - origin.pointerX),
+      y: origin.y + (event.clientY - origin.pointerY)
+    })
   }
 
   function handleBandPointerUp (event: JSX.TargetedEvent<HTMLDivElement, PointerEvent>): void {
-    if (!isDragging) return
+    if (dragOrigin.current === null) return
     event.currentTarget.releasePointerCapture(event.pointerId)
+    dragOrigin.current = null
     setIsDragging(false)
   }
 
   return <div
     className={c(null, { dragging: isDragging })}
-    style={{
-      '--PRV-column-span': columnSpan,
-      '--PRV-offset-x': `${offsetX}px`,
-      '--PRV-offset-y': `${offsetY}px`
-    }}>
+    style={{ '--PRV-x': `${x}px`, '--PRV-y': `${y}px` }}>
     <div
-      className={c('header')}
+      className={c('band')}
       onPointerDown={handleBandPointerDown}
       onPointerMove={handleBandPointerMove}
       onPointerUp={handleBandPointerUp}
       onPointerCancel={handleBandPointerUp}>
       <Port name='out' />
-      <h2 className={c('title')}>{title}</h2>
+      <div className={c('name')}>
+        <h2 className={c('title')}>{title}</h2>
+        <button
+          className={c('delete')}
+          type='button'
+          aria-label={`Delete ${title}`}
+          onPointerDown={e => e.stopPropagation()}
+          onClick={onDeleted}>
+          x
+        </button>
+      </div>
     </div>
     <div className={c('controls')}>{children}</div>
     <div
-      className={c('footer')}
+      className={c('band', 'footer')}
       onPointerDown={handleBandPointerDown}
       onPointerMove={handleBandPointerMove}
       onPointerUp={handleBandPointerUp}
