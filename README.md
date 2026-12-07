@@ -220,14 +220,22 @@ So a value leaves Web Audio and travels on its own:
   function is lowercase, so there is no `sin` variable and no `SIN` function and nothing
   to disambiguate. A step reading a name nothing has declared says which one in its own
   field rather than quietly reading it as zero.
-- **Every converter carries one too.** `CV -> Numeric`, `Numeric -> CV`,
-  `Gate -> Numeric` and `Numeric -> Gate` each hold their own expression, applied to the
-  number on the way past — which is where the shaping is almost always wanted, since a
-  voltage reaching a parameter is a voltage that needed scaling. `IN` means what the block
-  is reading: the sampled voltage in one, one-or-nought in another, the number arriving
-  in the rest. Each reads **`out` over `in`**, as every block does — what leaves it, then
-  what reached it. `Math` stays for what sits between conversions, and for breaking a long
-  expression into steps worth reading separately.
+- **Every converter carries the same editor**, not a reduced one. `CV -> Numeric`,
+  `Numeric -> CV`, `Gate -> Numeric` and `Numeric -> Gate` hold an
+  `ExpressionProgram` apiece — named steps and all — applied to the number on the way
+  past, which is where the shaping is almost always wanted: a voltage reaching a
+  parameter is a voltage that needed scaling. `IN` means what the block is reading: the
+  sampled voltage in one, one-or-nought in another, the number arriving in the rest.
+
+  **`components/ExpressionEditor/` is the only place any of this is written.** A block
+  that computes holds a program and renders that editor, so none of them can grow a way
+  of computing the others do not have — which is exactly how `Math` came to have named
+  steps while the converters had a bare field. Each reads **`out` over `in`**, as every
+  block does.
+
+  `Math` then earns its place not by computing more, but by sitting **between**
+  conversions, and by letting a long calculation be a block of its own rather than
+  crowding the block that is already converting something.
 - **A numeric value only travels when it changes.** The emitter holds the number and
   notifies on write, so a chain standing still costs nothing.
 
