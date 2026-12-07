@@ -1,6 +1,8 @@
 import { type JSX } from 'preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
+import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { PianoKeyboard } from '../components/PianoKeyboard/index.js'
+import { SynthModule } from '../components/SynthModule/index.js'
 import {
   COMPUTER_KEY_NOTES,
   computerKeyNoteToMidiNoteNumber,
@@ -10,6 +12,10 @@ import {
   OCTAVE_UP_KEYBOARD_CODE
 } from '../computer-keyboard/index.js'
 import { logMidiNoteEvent } from '../midi/index.js'
+import { BASIC_OSCILLATOR_TYPES } from '../synth/index.js'
+import './styles.css'
+
+const c = clss('app')
 
 const NOTE_ON_VELOCITY = 100
 const NOTE_OFF_VELOCITY = 0
@@ -112,10 +118,26 @@ export function App (): JSX.Element {
     }
   }, [octaveShift, pressNote, releaseNote, refreshPressedNoteNumbers])
 
-  return <PianoKeyboard
-    octaveShift={octaveShift}
-    pressedNoteNumbers={pressedNoteNumbers}
-    onNotePressed={pressNoteByPointer}
-    onNoteReleased={releaseNoteByPointer}
-  />
+  return <>
+    <PianoKeyboard
+      octaveShift={octaveShift}
+      pressedNoteNumbers={pressedNoteNumbers}
+      onNotePressed={pressNoteByPointer}
+      onNoteReleased={releaseNoteByPointer}
+    />
+    <div className={c('modules')}>
+      <SynthModule title='Oscillator'>
+        <select>
+          {BASIC_OSCILLATOR_TYPES.map(oscillatorType => <option
+            key={oscillatorType}
+            value={oscillatorType}>
+            {oscillatorType}
+          </option>)}
+        </select>
+      </SynthModule>
+      <SynthModule title='Master'>
+        <input type='range' />
+      </SynthModule>
+    </div>
+  </>
 }

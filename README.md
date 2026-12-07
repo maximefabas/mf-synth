@@ -73,14 +73,15 @@ would break the moment the link does.
 
 | | scope | what to do |
 | --- | --- | --- |
-| 1 | synth | **The browser synth**, and the step that needs designing rather than building: a chain of modules — oscillator, LFO, filter, volume — fed by the MIDI events the keyboard already emits. Tone.js is not a dependency yet, and nothing sounds |
-| 2 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
-| 3 | instruments | Several instruments at once — deliberately not a question yet |
+| 1 | synth | **Make it sound.** `tone` is not a dependency yet and the two modules are inert controls wired to nothing. This is where the real Tone.js graph gets built, and where the MIDI events stop being logged and start playing |
+| 2 | modules | **The rest of the chain** — LFO, filter, envelope — each designed when it is wanted, not ahead of it. The rack and its column grid already take any number of them |
+| 3 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
+| 4 | instruments | Several instruments at once — deliberately not a question yet |
 
-## What step 1 built
+## The keyboard
 
 A computer key maps to an absolute MIDI note number, and pressing it emits `note-on` /
-`note-off`. That is all it does — nothing sounds.
+`note-off`.
 
 - `computer-keyboard/` holds the mapping, 20 keys, `C3` to `G4`. Each entry carries the
   AZERTY character the key prints *and* the physical `event.code` that character sits
@@ -98,3 +99,25 @@ A computer key maps to an absolute MIDI note number, and pressing it emits `note
 A held key keeps the note it was pressed with, so shifting octave mid-press cannot leave
 a `note-on` without its `note-off`; losing window focus releases everything held, for
 the same reason.
+
+## The rack
+
+`components/SynthModule/` is the one block every module is drawn in: a title top left, a
+1px black border, 200px tall, `display: inline-block` so modules accumulate left to
+right and wrap to the next row.
+
+**Width is a whole number of columns, and the breakpoints move the column count** — 5
+columns above 1024px (the 20vw unit), 3 above 768px, 2 above 580px, 1 below. The unit is
+derived as `100vw / count` rather than restated per breakpoint, and the span is clamped
+to the count, so a module asking for more columns than the viewport has narrows instead
+of overflowing. A module declares its span with the `columnSpan` prop; both current ones
+take the default, 1.
+
+Both are **inert**: a native `<select>` over Tone.js' four basic oscillator types, and a
+native range slider under `Master`. Neither is wired to anything, and nothing sounds.
+`synth/`'s `BASIC_OSCILLATOR_TYPES` restates Tone's `BasicOscillatorType` until `tone`
+is actually a dependency.
+
+One caveat left standing: the columns are `vw`-based as specified, so a viewport short
+enough to raise a vertical scrollbar would overflow horizontally by its width. The page
+is 440px tall, so that needs a very short window.

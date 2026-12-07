@@ -1,0 +1,27 @@
+/* A module spans a whole number of columns, and the column count is what the breakpoints
+   move: 5 columns make the 20vw unit, 3 make 100vw/3, 2 make 50vw, 1 makes 100vw. The
+   span is clamped to the count so a wide module narrows instead of overflowing. */
+.synth-module {
+  --PRV-column-count: 1;
+  box-sizing: border-box;
+  display: inline-block;
+  vertical-align: top;
+  width: calc(
+    min(var(--PRV-column-span), var(--PRV-column-count))
+    * (100vw / var(--PRV-column-count))
+  );
+  height: 200px;
+  padding: 8px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #000000;
+}
+
+@media (min-width: 580px) { .synth-module { --PRV-column-count: 2; } }
+@media (min-width: 768px) { .synth-module { --PRV-column-count: 3; } }
+@media (min-width: 1024px) { .synth-module { --PRV-column-count: 5; } }
+
+.synth-module__title {
+  margin: 0;
+  font-size: inherit;
+}
