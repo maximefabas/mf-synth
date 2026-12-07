@@ -197,9 +197,8 @@ the same.
 ### Patching
 
 **Clicking a module's `main out` pulls a cable**, drawn blue with a slight glow, from
-that port to the pointer. While it is out, every in port on the canvas says whether it
-will accept it: an available one fills its jack blue, a refusing one shows
-`cursor: not-allowed`. Clicking an available one fixes the connection; clicking the
+that port to the pointer. While it is out, an in port that will not accept it shows
+`cursor: not-allowed`. Clicking one that will fixes the connection; clicking the
 background, or pressing Escape, drops it.
 
 A settled cable drops to `opacity: 0.2`; hovering it brings it back to full with

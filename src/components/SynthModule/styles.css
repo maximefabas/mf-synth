@@ -105,17 +105,12 @@
   cursor: pointer;
 }
 
-/* While a cable is being pulled, every in port says whether it will accept it. */
+/* While a cable is being pulled, an in port that will not accept it says so. */
 .synth-module__port.synth-module__port--forbidden { cursor: not-allowed; }
 
-.synth-module__port.synth-module__port--available .synth-module__port-arrow {
+.synth-module__port-arrow {
   flex-grow: 0;
   flex-shrink: 0;
-}
-
-.synth-module__port-jack {
-  border-color: #0000ff;
-  background-color: #0000ff;
 }
 
 .synth-module__port-jack {
