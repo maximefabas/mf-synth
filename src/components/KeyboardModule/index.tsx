@@ -55,8 +55,10 @@ const c = clss('keyboard-module')
 
 export const NOTE_STREAM_PORT_ID = 'notes'
 
-const NOTE_ON_VELOCITY = 100
 const NOTE_OFF_VELOCITY = 0
+
+const MIN_VELOCITY = 1
+const DEFAULT_VELOCITY = 100
 
 const DEFAULT_OCTAVE_SHIFT = 0
 const DEFAULT_VOICE_COUNT = 4
@@ -68,6 +70,18 @@ const IDLE_VOICE_READING = '--'
 /** MIDI counts velocity to 127 and a cable carries nothing of the sort, so the jack puts
  * out the same 0..1 a rack would — a full-scale control voltage. */
 const MAX_VELOCITY = 127
+
+const TEXT_ENTRY_INPUT_TYPES = ['text', 'number', 'search', 'email', 'password', 'tel', 'url']
+
+/** A key typed into a field is not a note. A range or a checkbox makes nothing of a
+ * letter, so those keep playing — a slider that swallowed the keyboard until it was
+ * clicked away would be worse than the bug this closes. */
+function isTypingTarget (target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true
+  return target instanceof HTMLInputElement && TEXT_ENTRY_INPUT_TYPES.includes(target.type)
+}
 
 type VoiceSignals = {
   pitch: Tone.Signal<'frequency'>
@@ -118,6 +132,8 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   const [notePriority, setNotePriority] = useState(DEFAULT_NOTE_PRIORITY)
   const [voiceOverflow, setVoiceOverflow] = useState(DEFAULT_VOICE_OVERFLOW)
   const [isRetriggering, setIsRetriggering] = useState(true)
+  const [velocity, setVelocity] = useState(DEFAULT_VELOCITY)
+  const [velocityDisplay, setVelocityDisplay] = useState<ParameterDisplay>('range')
   const [temperament, setTemperament] = useState(DEFAULT_TEMPERAMENT)
   const [rootPitchClass, setRootPitchClass] = useState(DEFAULT_ROOT_PITCH_CLASS)
   const [referenceFrequency, setReferenceFrequency] = useState(DEFAULT_REFERENCE_FREQUENCY_HERTZ)
@@ -158,8 +174,20 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   // it as a dependency would rebind them, and they release everything held when they
   // unbind — so a dragged octave would cut the chord under the fingers, one step at a
   // time.
-  const liveControlsRef = useRef({ octaveShift, temperament, rootPitchClass, referenceFrequency })
-  liveControlsRef.current = { octaveShift, temperament, rootPitchClass, referenceFrequency }
+  const liveControlsRef = useRef({
+    octaveShift,
+    velocity,
+    temperament,
+    rootPitchClass,
+    referenceFrequency
+  })
+  liveControlsRef.current = {
+    octaveShift,
+    velocity,
+    temperament,
+    rootPitchClass,
+    referenceFrequency
+  }
 
   function frequencyOf (noteNumber: number): number {
     const liveControls = liveControlsRef.current
@@ -193,7 +221,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
     }
 
     function handleKeyDown (event: KeyboardEvent): void {
-      if (event.repeat) return
+      if (event.repeat || isTypingTarget(event.target)) return
       if (event.code === OCTAVE_DOWN_KEYBOARD_CODE) {
         event.preventDefault()
         setOctaveShift(current => Math.max(MIN_OCTAVE_SHIFT, current - 1))
@@ -208,19 +236,20 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       if (keyNote === undefined) return
       event.preventDefault()
       if (heldKeysByCode.current.has(event.code)) return
-      const noteNumber = computerKeyNoteToMidiNoteNumber(keyNote, liveControlsRef.current.octaveShift)
+      const liveControls = liveControlsRef.current
+      const noteNumber = computerKeyNoteToMidiNoteNumber(keyNote, liveControls.octaveShift)
       nextPressOrder.current += 1
       heldKeysByCode.current.set(event.code, {
         keyboardCode: event.code,
         noteNumber,
-        velocity: NOTE_ON_VELOCITY,
+        velocity: liveControls.velocity,
         pressOrder: nextPressOrder.current
       })
       logMidiNoteEvent({
         type: 'note-on',
         noteNumber,
         frequency: frequencyOf(noteNumber),
-        velocity: NOTE_ON_VELOCITY
+        velocity: liveControls.velocity
       })
       refreshHeldKeys()
     }
@@ -337,6 +366,23 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           display={octaveShiftDisplay}
           unsetSliderValue={DEFAULT_OCTAVE_SHIFT}
           onChanged={value => setOctaveShift(value ?? DEFAULT_OCTAVE_SHIFT)}
+        />
+      </div>
+      <div className={c('control')}>
+        <button
+          className={c('control-name', 'toggle')}
+          type='button'
+          onClick={() => setVelocityDisplay(toggledParameterDisplay(velocityDisplay))}>
+          velocity
+        </button>
+        <ParameterField
+          value={velocity}
+          min={MIN_VELOCITY}
+          max={MAX_VELOCITY}
+          step={1}
+          display={velocityDisplay}
+          unsetSliderValue={DEFAULT_VELOCITY}
+          onChanged={value => setVelocity(value ?? DEFAULT_VELOCITY)}
         />
       </div>
       <label className={c('control')}>

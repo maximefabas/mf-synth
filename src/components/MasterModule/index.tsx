@@ -31,7 +31,7 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
   const [pan, setPan] = useState<number | null>(null)
   const [panDisplay, setPanDisplay] = useState<ParameterDisplay>('range')
   const [isMuted, setIsMuted] = useState(false)
-  const { meterDecibels, contextState } = useChannelStrip({
+  const { channelDecibels, contextState } = useChannelStrip({
     moduleId: frameProps.moduleId,
     reachesDestination: true,
     outPortId: undefined,
@@ -103,7 +103,7 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
       <div className={c('control')}>
         <span className={c('control-name')}>out</span>
         <LevelMeter
-          decibels={meterDecibels}
+          channelDecibels={channelDecibels}
           minDecibels={MIN_STRIP_VOLUME_DECIBELS}
           maxDecibels={MAX_STRIP_VOLUME_DECIBELS}
         />

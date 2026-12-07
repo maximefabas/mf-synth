@@ -33,7 +33,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
   const [pan, setPan] = useState<number | null>(null)
   const [panDisplay, setPanDisplay] = useState<ParameterDisplay>('range')
   const [isMuted, setIsMuted] = useState(false)
-  const { meterDecibels, contextState } = useChannelStrip({
+  const { channelDecibels, contextState } = useChannelStrip({
     moduleId: frameProps.moduleId,
     reachesDestination: false,
     outPortId: MAIN_OUT_PORT_ID,
@@ -48,7 +48,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
     outBands={[{
       ports: [{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }],
       reading: <LevelMeter
-        decibels={meterDecibels}
+        channelDecibels={channelDecibels}
         minDecibels={MIN_STRIP_VOLUME_DECIBELS}
         maxDecibels={MAX_STRIP_VOLUME_DECIBELS}
       />

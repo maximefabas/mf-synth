@@ -114,6 +114,13 @@ A held key keeps the note it was pressed with, so shifting octave mid-press cann
 a `note-on` without its `note-off`; losing window focus, or deleting the module, releases
 everything held, for the same reason.
 
+**A key typed into a field is not a note.** The listeners sit on `window`, so a keydown
+whose target is a text input, a textarea, a select or anything contenteditable is let
+through untouched — otherwise typing an oscillator's partials plays a chord. A range or
+a checkbox makes nothing of a letter and so keeps playing: a slider that swallowed the
+keyboard until it was clicked away would be worse than the bug. Only keydown is guarded,
+never keyup, or a note held while focus moved would never be released.
+
 **The key listeners bind once and read what moves through a ref.** Listing the octave or
 the tuning as a dependency would rebind them, and rebinding runs the release above — so
 dragging the octave slider would have cut the chord under the fingers, one step at a
@@ -386,6 +393,7 @@ is the symmetric piece, a `Mult` — roadmap row 3.
   | `priority` | `last` / `low` / `high` | the ranking over held notes: newest press, the Moog rule, the ARP one |
   | `overflow` | `steal` / `ignore` | what a note arriving on a full keyboard does |
   | `octave` | −4 … +5 | a field like the others, and `W` / `X` still move it |
+  | `velocity` | 1-127 | what every note is pressed at, since a computer keyboard senses nothing |
   | `retrigger` | boolean | read by whatever receives a gate, so by nothing yet |
   | `temperament` | seven tables | how a note number becomes hertz |
   | `root` | `C` … `B` | the note the temperament is built from; inert under `equal` |
@@ -506,6 +514,12 @@ green while there is headroom, amber over the last twelve decibels of it, red pa
 where the strip is adding gain it cannot give back. The colours are literal — a lit
 segment's class says which of the three it is, rather than a value being computed into a
 colour.
+
+**It reads one row per channel, and the meters feeding it are built with
+`channelCount: 2`.** Tone's `Meter` defaults to one channel, and its `Analyser` reaches
+that channel through a `Split` wired to index 0 — so a one-channel meter reads the
+**left** alone, and a signal panned hard right registers as silence. Two rows share one
+fixed height, so a stereo pair reads as two thin bars without the band changing size.
 
 **The meters read silence**, and will until something upstream produces a signal. What
 drives them then is a `Tone.Meter` fed by the strip's own gain and polled on

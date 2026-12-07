@@ -20,9 +20,13 @@ export type StripSettings = {
 }
 
 export type StripReading = {
-  meterDecibels: number
+  /** Left then right. Tone's `Meter` reads the left channel alone unless told
+   * otherwise, which makes a hard-panned signal look like silence. */
+  channelDecibels: number[]
   contextState: AudioContextState
 }
+
+export const METER_CHANNEL_COUNT = 2
 
 type Options = StripSettings & {
   moduleId: string
@@ -45,13 +49,13 @@ export function useChannelStrip (options: Options): StripReading {
   } = options
   const channelRef = useRef<Tone.Channel | null>(null)
   const [reading, setReading] = useState<StripReading>({
-    meterDecibels: MIN_STRIP_VOLUME_DECIBELS,
+    channelDecibels: Array.from({ length: METER_CHANNEL_COUNT }, () => MIN_STRIP_VOLUME_DECIBELS),
     contextState: audioContextState()
   })
 
   useEffect(() => {
     const channel = new Tone.Channel({ volume: DEFAULT_STRIP_VOLUME_DECIBELS, pan: 0 })
-    const meter = new Tone.Meter({ normalRange: false })
+    const meter = new Tone.Meter({ normalRange: false, channelCount: METER_CHANNEL_COUNT })
     channel.connect(meter)
     if (reachesDestination) channel.connect(Tone.getDestination())
     channelRef.current = channel
@@ -63,7 +67,7 @@ export function useChannelStrip (options: Options): StripReading {
     let frameRequest = requestAnimationFrame(function read (): void {
       const level = meter.getValue()
       setReading({
-        meterDecibels: typeof level === 'number' ? level : (level[0] ?? MIN_STRIP_VOLUME_DECIBELS),
+        channelDecibels: typeof level === 'number' ? [level] : level,
         contextState: audioContextState()
       })
       frameRequest = requestAnimationFrame(read)

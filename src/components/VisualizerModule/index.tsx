@@ -5,6 +5,7 @@ import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
 import {
   MAX_STRIP_VOLUME_DECIBELS,
+  METER_CHANNEL_COUNT,
   MIN_STRIP_VOLUME_DECIBELS
 } from '../../audio/strip.js'
 import { LevelMeter } from '../LevelMeter/index.js'
@@ -73,7 +74,9 @@ function drawScope (canvas: HTMLCanvasElement, samples: Float32Array): void {
 export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
   const [mode, setMode] = useState<VisualizerMode>('value')
   const [value, setValue] = useState(0)
-  const [meterDecibels, setMeterDecibels] = useState(MIN_STRIP_VOLUME_DECIBELS)
+  const [channelDecibels, setChannelDecibels] = useState<number[]>(
+    Array.from({ length: METER_CHANNEL_COUNT }, () => MIN_STRIP_VOLUME_DECIBELS)
+  )
   const waveformRef = useRef<Tone.Waveform | null>(null)
   const meterRef = useRef<Tone.Meter | null>(null)
   const scopeRef = useRef<HTMLCanvasElement>(null)
@@ -82,7 +85,7 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
   useEffect(() => {
     const gain = new Tone.Gain(1)
     const waveform = new Tone.Waveform(WAVEFORM_SAMPLE_COUNT)
-    const meter = new Tone.Meter({ normalRange: false })
+    const meter = new Tone.Meter({ normalRange: false, channelCount: METER_CHANNEL_COUNT })
     gain.connect(waveform)
     gain.connect(meter)
     waveformRef.current = waveform
@@ -110,7 +113,7 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
       const meter = meterRef.current
       if (mode === 'meter' && meter !== null) {
         const level = meter.getValue()
-        setMeterDecibels(typeof level === 'number' ? level : (level[0] ?? MIN_STRIP_VOLUME_DECIBELS))
+        setChannelDecibels(typeof level === 'number' ? [level] : level)
       }
       if (mode === 'value' && waveform !== null) setValue(meanOf(waveform.getValue()))
       if (mode === 'scope' && waveform !== null && scopeRef.current !== null) {
@@ -148,7 +151,7 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
         className={c('scope')}
       />}
       {mode === 'meter' && <LevelMeter
-        decibels={meterDecibels}
+        channelDecibels={channelDecibels}
         minDecibels={MIN_STRIP_VOLUME_DECIBELS}
         maxDecibels={MAX_STRIP_VOLUME_DECIBELS}
       />}
