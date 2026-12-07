@@ -276,6 +276,11 @@ Each port carries an arrow between its jack and its name, pointing the way the s
 travels across the module's edge: `→` into it for an input, `←` away from it for an
 output.
 
+**A module is read downwards, from what it puts out to what feeds it.** Outs are stacked
+under the header, ins against the bottom edge, and anything in between that reports on
+one or the other follows the same order — a block's own readings never run against its
+bands.
+
 **An out band holds one port or several; an in band holds exactly one.** That asymmetry
 is the one the module already lives by: an in carries the control that sets its base
 value, and a control needs the rest of the row, where an out has nothing to set. A band

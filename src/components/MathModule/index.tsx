@@ -67,15 +67,17 @@ export function MathModule (frameProps: ModuleFrameProps): JSX.Element {
         inputDescription='the number arriving'
         onChanged={setExpression}
       />
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>in</span>
-        <span className={c('value')}>{value === null ? '--' : value.toFixed(4)}</span>
-      </div>
+      {/* Out above in, as the bands are: a module is read from its output down to what
+          feeds it, and a reading that ran the other way would fight its own block. */}
       <div className={c('reading')}>
         <span className={c('reading-name')}>out</span>
         <span className={c('value')}>
           {!isValid ? 'does not parse' : result === null ? '--' : result.toFixed(4)}
         </span>
+      </div>
+      <div className={c('reading')}>
+        <span className={c('reading-name')}>in</span>
+        <span className={c('value')}>{value === null ? '--' : value.toFixed(4)}</span>
       </div>
     </div>
   </SynthModule>

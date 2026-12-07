@@ -88,6 +88,10 @@ export function NumericToGateModule (frameProps: ModuleFrameProps): JSX.Element 
         onChanged={setExpression}
       />
       <div className={c('reading')}>
+        <span className={c('reading-name')}>gate</span>
+        <span className={c('value')}>{isOpen ? 'open' : 'closed'}</span>
+      </div>
+      <div className={c('reading')}>
         <button
           className={c('reading-name', 'toggle')}
           type='button'
@@ -104,10 +108,6 @@ export function NumericToGateModule (frameProps: ModuleFrameProps): JSX.Element 
           unsetSliderValue={DEFAULT_THRESHOLD}
           onChanged={value => setThreshold(value ?? DEFAULT_THRESHOLD)}
         />
-      </div>
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>gate</span>
-        <span className={c('value')}>{isOpen ? 'open' : 'closed'}</span>
       </div>
     </div>
   </SynthModule>
