@@ -10,13 +10,13 @@
   column-gap: 4px;
 }
 
-/* Wide enough for the longest name, `volume`, so every field starts on the same column.
+/* Wide enough for the longest name, `balance`, so every field starts on the same column.
    A `min-width` rather than a `width` so a longer name pushes the field right instead of
    running underneath it. */
 .master-module__control-name {
   flex-grow: 0;
   flex-shrink: 0;
-  min-width: 6ch;
+  min-width: 7ch;
 }
 
 /* The name of a control that reads two ways. The dotted underline is the only thing
