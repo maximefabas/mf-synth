@@ -16,7 +16,7 @@
 .keyboard-module__control-name {
   flex-grow: 0;
   flex-shrink: 0;
-  min-width: 10ch;
+  min-width: 11ch;
 }
 
 /* The name of a control that reads two ways. The dotted underline is the only thing
@@ -57,7 +57,7 @@
 .keyboard-module__legend-name {
   flex-grow: 0;
   flex-shrink: 0;
-  min-width: 10ch;
+  min-width: 11ch;
 }
 
 .keyboard-module__legend-note {

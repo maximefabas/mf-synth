@@ -21,9 +21,20 @@ import {
 } from '../../computer-keyboard/index.js'
 import {
   logMidiNoteEvent,
-  midiNoteNumberToFrequency,
-  midiNoteNumberToName
+  midiNoteNumberToName,
+  PITCH_CLASS_NAMES
 } from '../../midi/index.js'
+import {
+  DEFAULT_REFERENCE_FREQUENCY_HERTZ,
+  DEFAULT_ROOT_PITCH_CLASS,
+  DEFAULT_TEMPERAMENT,
+  isTemperament,
+  MAX_REFERENCE_FREQUENCY_HERTZ,
+  MIN_REFERENCE_FREQUENCY_HERTZ,
+  noteNumberToFrequency,
+  TEMPERAMENTS,
+  TEMPERAMENTS_NEEDING_A_ROOT
+} from '../../temperament/index.js'
 import {
   allocateVoices,
   type HeldNote,
@@ -67,10 +78,6 @@ function voicePortBands (voiceCount: number): ModuleOutPort[][] {
   return bands
 }
 
-function formatFrequency (noteNumber: number): string {
-  return `${midiNoteNumberToFrequency(noteNumber).toFixed(2)} Hz`
-}
-
 // [WIP] The note events go to the console, and the voice jacks reach nothing: a gate is
 // an event, so no in port accepts one until an envelope module exists to be opened and
 // closed by it. Pitch and velocity are ordinary signals and already connect.
@@ -83,6 +90,10 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   const [notePriority, setNotePriority] = useState(DEFAULT_NOTE_PRIORITY)
   const [voiceOverflow, setVoiceOverflow] = useState(DEFAULT_VOICE_OVERFLOW)
   const [isRetriggering, setIsRetriggering] = useState(true)
+  const [temperament, setTemperament] = useState(DEFAULT_TEMPERAMENT)
+  const [rootPitchClass, setRootPitchClass] = useState(DEFAULT_ROOT_PITCH_CLASS)
+  const [referenceFrequency, setReferenceFrequency] = useState(DEFAULT_REFERENCE_FREQUENCY_HERTZ)
+  const [referenceFrequencyDisplay, setReferenceFrequencyDisplay] = useState<ParameterDisplay>('range')
   const [heldKeys, setHeldKeys] = useState<HeldKey[]>([])
   const [allocation, setAllocation] = useState<(HeldKey | null)[]>([])
 
@@ -90,6 +101,22 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   // on an octave change, and a Map keyed by physical key is what a keyup can look in.
   const heldKeysByCode = useRef(new Map<string, HeldKey>())
   const nextPressOrder = useRef(0)
+
+  // The tuning is read through a ref rather than listed as a dependency below: the
+  // listeners release everything held when they unbind, and changing a temperament
+  // mid-chord must not cut the chord.
+  const tuningRef = useRef({ temperament, rootPitchClass, referenceFrequency })
+  tuningRef.current = { temperament, rootPitchClass, referenceFrequency }
+
+  function frequencyOf (noteNumber: number): number {
+    const tuning = tuningRef.current
+    return noteNumberToFrequency(
+      noteNumber,
+      tuning.temperament,
+      tuning.rootPitchClass,
+      tuning.referenceFrequency
+    )
+  }
 
   useEffect(() => {
     setAllocation(current => allocateVoices(heldKeys, voiceCount, notePriority, voiceOverflow, current))
@@ -124,7 +151,12 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
         velocity: NOTE_ON_VELOCITY,
         pressOrder: nextPressOrder.current
       })
-      logMidiNoteEvent({ type: 'note-on', noteNumber, velocity: NOTE_ON_VELOCITY })
+      logMidiNoteEvent({
+        type: 'note-on',
+        noteNumber,
+        frequency: frequencyOf(noteNumber),
+        velocity: NOTE_ON_VELOCITY
+      })
       refreshHeldKeys()
     }
 
@@ -135,6 +167,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       logMidiNoteEvent({
         type: 'note-off',
         noteNumber: released.noteNumber,
+        frequency: frequencyOf(released.noteNumber),
         velocity: NOTE_OFF_VELOCITY
       })
       refreshHeldKeys()
@@ -145,6 +178,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       heldKeysByCode.current.forEach(heldKey => logMidiNoteEvent({
         type: 'note-off',
         noteNumber: heldKey.noteNumber,
+        frequency: frequencyOf(heldKey.noteNumber),
         velocity: NOTE_OFF_VELOCITY
       }))
       heldKeysByCode.current.clear()
@@ -236,6 +270,52 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           onInput={e => setIsRetriggering(e.currentTarget.checked)}
         />
       </label>
+      <label className={c('control')}>
+        <span className={c('control-name')}>temperament</span>
+        <select
+          value={temperament}
+          onChange={e => {
+            const chosen = e.currentTarget.value
+            if (isTemperament(chosen)) setTemperament(chosen)
+          }}>
+          {TEMPERAMENTS.map(candidate => <option
+            key={candidate}
+            value={candidate}>
+            {candidate}
+          </option>)}
+        </select>
+      </label>
+      <label className={c('control')}>
+        <span className={c('control-name')}>root</span>
+        <select
+          value={rootPitchClass}
+          disabled={!TEMPERAMENTS_NEEDING_A_ROOT.includes(temperament)}
+          onChange={e => setRootPitchClass(Number(e.currentTarget.value))}>
+          {PITCH_CLASS_NAMES.map((pitchClassName, pitchClass) => <option
+            key={pitchClassName}
+            value={pitchClass}>
+            {pitchClassName}
+          </option>)}
+        </select>
+      </label>
+      <div className={c('control')}>
+        <button
+          className={c('control-name', 'toggle')}
+          type='button'
+          onClick={() => setReferenceFrequencyDisplay(toggledParameterDisplay(referenceFrequencyDisplay))}>
+          reference
+        </button>
+        <ParameterField
+          value={referenceFrequency}
+          min={MIN_REFERENCE_FREQUENCY_HERTZ}
+          max={MAX_REFERENCE_FREQUENCY_HERTZ}
+          step={1}
+          unit='Hz at A4'
+          display={referenceFrequencyDisplay}
+          unsetSliderValue={DEFAULT_REFERENCE_FREQUENCY_HERTZ}
+          onChanged={value => setReferenceFrequency(value ?? DEFAULT_REFERENCE_FREQUENCY_HERTZ)}
+        />
+      </div>
       <div className={c('legend')}>
         {allocation.map((heldKey, voiceIndex) => <div
           key={voiceIndex}
@@ -245,7 +325,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
             {heldKey === null ? IDLE_VOICE_READING : midiNoteNumberToName(heldKey.noteNumber)}
           </span>
           <span className={c('legend-frequency')}>
-            {heldKey === null ? IDLE_VOICE_READING : formatFrequency(heldKey.noteNumber)}
+            {heldKey === null ? IDLE_VOICE_READING : `${frequencyOf(heldKey.noteNumber).toFixed(2)} Hz`}
           </span>
           <span className={c('legend-gate')}>{heldKey === null ? 'off' : 'on'}</span>
           <span className={c('legend-velocity')}>
