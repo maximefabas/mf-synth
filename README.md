@@ -399,6 +399,28 @@ is the symmetric piece, a `Mult` — roadmap row 3.
   | `root` | `C` … `B` | the note the temperament is built from; inert under `equal` |
   | `reference` | 380-500 Hz | where A4 sits |
 
+  **`shortcuts/` holds the modifier combinations.** A row is a combination of
+  `shift`/`opt`/`cmd`/`ctrl` and an action — `velocity 75%`, `velocity 50%`,
+  `velocity 25%`, `octave +`, `octave -` — and one blank row sits past the last one in
+  use, as a merger's inputs do. Fifteen combinations exist, so the block stops there.
+
+  - **Matching is exact.** Holding `shift` and `opt` fires the row that spells
+    `shift+opt` and neither the `shift` row nor the `opt` row. What should compose is
+    written as its own row, which is more rows and no surprises.
+  - **The alteration is sampled when the note is pressed**, off that keydown's own
+    `shiftKey` / `altKey` / `metaKey` / `ctrlKey`. Nothing is tracked, so **a key already
+    down keeps what it was pressed with** — pressing a modifier mid-chord alters the next
+    note and none of the ones sounding.
+  - **`octave +` does not move the `octave` control**, it reaches past it: the keyboard
+    gets wider rather than shifting, and only the note it lands on is held inside MIDI's
+    0-127.
+  - **The field records what is held, not what is typed.** A combination another row
+    already spells is refused, since exact matching would otherwise make two rows a coin
+    toss; backspace clears a row.
+  - **`cmd` is a trap on macOS**: `cmd+Q` and `cmd+W` are not preventable from a page, so
+    a chord held under it can quit the browser. It is offered because it exists, not
+    because it is wise.
+
   **`voices/` holds the allocation**, as one pure function over the held notes rather
   than as keyboard internals — the arpeggiator, the sequencer and `mf-cli`'s transport
   will all want the same rule, and a `VoiceAllocator` module should be able to take it
@@ -491,12 +513,13 @@ is the symmetric piece, a `Mult` — roadmap row 3.
 
 - **`VisualizerModule`** — **its out replicates its in exactly**, a unity gain with an
   analyser tapped off it, so it reads a patch without altering it the way a scope's thru
-  does. Three modes: `value`, the mean of the waveform buffer; `scope`, the buffer drawn;
-  `meter`, the level on the same segmented meter the strips use. **`value` is the only
-  reading that means anything on a control signal**, where the whole buffer holds one
-  number — on an audio signal it averages to nothing, which is itself the answer, and
-  `scope` is what to look at instead. The scope draws straight to its canvas rather than
-  through state: sixty renders a second to move a line is work nobody needs done.
+  does. Three readings, **shown together rather than chosen between**, because they
+  answer different signals: `value`, the mean of the waveform buffer, is the whole of a
+  control signal where the buffer holds one number and averages to nothing on an audio
+  one; the `scope` is what to read an audio signal by; the meter says how loud it is.
+  The scope draws straight to its canvas rather than through state — sixty renders a
+  second to move a line is work nobody needs done — and is sized in device pixels so a
+  two-pixel line is not drawn blurred on a dense screen.
 - **`MergerModule`** — one jack, one cable, so summing is a module rather than a
   property of a port. It carries **one free input past the last one in use**: a cable
   landing on the last free input grows another, cutting one takes back the free inputs
@@ -504,10 +527,23 @@ is the symmetric piece, a `Mult` — roadmap row 3.
   the ones below it onto other bands. Its input count is derived rather than held: the
   last input in use, plus one. No controls, since a passive sum has no knobs — the levels
   are on the `Channel` strips feeding it, which is where a desk puts them.
-- **`MasterModule`** — the same strip as a channel, and the last brick before the
-  speakers: it is the module that will hold `Tone.getDestination()`, so it has **no out
-  port at all**, and its meter sits with its controls for want of an out band to hang it
-  from. Fixed at the artboard's corner, never placed, never deleted, exactly one.
+- **`MasterModule`** — the last brick before the speakers: it is the module that holds
+  `Tone.getDestination()`, so it has **no out port at all**, and its meter sits with its
+  controls for want of an out band to hang it from. Fixed at the artboard's corner, never
+  placed, never deleted, exactly one. It also reads the audio context's state, since a
+  browser keeps a page silent until someone has touched it.
+
+  **It carries a `balance`, not a pan, and the difference is not cosmetic.** A
+  `StereoPannerNode` fed a *stereo* signal does not attenuate a side, it **moves** it —
+  at hard right its output R is L+R and its L is silence — so a master panner would erase
+  whatever the channels below it had placed. A balance attenuates the opposite side and
+  leaves the image where it is, which is what the knob on a desk's master does: a `Split`
+  into two gains moving against each other, back through a `Merge`. The `Channel` at the
+  head of that chain is pinned centre and is there for its volume, its mute, and for
+  making a mono source stereo before it is split in two.
+
+  **Balance is a control and cannot be a port**: two gains moving against each other are
+  not one `Param`, so there is nothing for a cable to reach.
 
 **`components/LevelMeter/`** draws a level the way a desk does: twenty small rectangles,
 green while there is headroom, amber over the last twelve decibels of it, red past unity
