@@ -389,7 +389,7 @@ it left, an in that refuses what the out carries, and a pair already cabled toge
 Clicking a port that will take it fixes the connection, which sorts itself into a source
 and a destination on landing. Clicking the background, or pressing Escape, drops it.
 
-A settled cable drops to `opacity: 0.2`; hovering it brings it back to full with
+A settled cable drops to `opacity: 0.6`; hovering it brings it back to full with
 `cursor: pointer`, and clicking cuts it. Cables are an SVG overlay above the blocks,
 inert by default — a settled one opts back in with `pointer-events: stroke`, and carries
 a transparent 14px line for the hit area, since two pixels of stroke is not a target.

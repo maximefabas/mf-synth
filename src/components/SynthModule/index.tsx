@@ -14,7 +14,7 @@ const c = clss('synth-module')
 
 const MODULE_BORDER_WIDTH = 1
 const MODULE_BAND_PADDING = 8
-const PORT_JACK_SIZE = 12
+export const PORT_JACK_SIZE = 12
 const PORT_JACK_BORDER_WIDTH = 2
 
 export const MODULE_WIDTH = 380

@@ -23,6 +23,7 @@ import {
   moduleOutPortPosition,
   type ModulePortReference,
   MODULE_WIDTH,
+  PORT_JACK_SIZE,
   type PortAvailability,
   type PortDirection
 } from '../components/SynthModule/index.js'
@@ -82,6 +83,23 @@ const MASTER_MODULE_ID = 'master'
 // an SVG attribute verbatim — `markerEnd` would be set under a name SVG does not know.
 const SIGNAL_ARROWHEAD_ID = 'cable-arrowhead-signal'
 const EVENT_ARROWHEAD_ID = 'cable-arrowhead-event'
+
+/** A cable stops at the rim of the jack it reaches rather than at its centre, so the
+ * arrowhead points at the hole instead of sitting inside it. Half a jack's width. */
+const CABLE_END_INSET = PORT_JACK_SIZE / 2
+
+function pulledBackTowards (
+  from: { x: number, y: number },
+  to: { x: number, y: number },
+  inset: number
+): { x: number, y: number } {
+  const deltaX = to.x - from.x
+  const deltaY = to.y - from.y
+  const length = Math.hypot(deltaX, deltaY)
+  if (length <= inset) return to
+  const ratio = (length - inset) / length
+  return { x: from.x + (deltaX * ratio), y: from.y + (deltaY * ratio) }
+}
 
 /** The master sits at the artboard's own corner and stays there; the rest open beside
  * it, which is a convenience rather than a decision. */
@@ -460,6 +478,15 @@ export function App (): JSX.Element {
   const pendingCableStart = pendingConnection === null
     ? null
     : portPositionOf(pendingConnection.origin, pendingConnection.originDirection)
+  const pendingCableHead = pendingConnection === null || pendingCableStart === null
+    ? null
+    : pendingConnection.originDirection === 'in'
+      ? pulledBackTowards(
+        { x: pendingConnection.pointerX, y: pendingConnection.pointerY },
+        pendingCableStart,
+        CABLE_END_INSET
+      )
+      : pendingCableStart
   const pendingCableKind = pendingConnection === null
     ? 'signal'
     : cableKindAt(pendingConnection.origin, pendingConnection.originDirection)
@@ -527,6 +554,7 @@ export function App (): JSX.Element {
         const inPort = inPortPositionOf(connection.destination)
         if (outPort === null || inPort === null) return null
         const cableKind = cableKindAt(connection.source, 'out')
+        const cableEnd = pulledBackTowards(outPort, inPort, CABLE_END_INSET)
         return <g
           key={connection.id}
           className={c('cable')}
@@ -535,25 +563,25 @@ export function App (): JSX.Element {
             className={c('cable-hit-area')}
             x1={outPort.x}
             y1={outPort.y}
-            x2={inPort.x}
-            y2={inPort.y}
+            x2={cableEnd.x}
+            y2={cableEnd.y}
           />
           <line
             className={c('cable-line', ['connected', cableKind])}
             x1={outPort.x}
             y1={outPort.y}
-            x2={inPort.x}
-            y2={inPort.y}
+            x2={cableEnd.x}
+            y2={cableEnd.y}
           />
         </g>
       })}
-      {pendingConnection !== null && pendingCableStart !== null && <line
+      {pendingConnection !== null && pendingCableHead !== null && <line
         className={c('cable-line', [
           pendingCableKind,
           ...(pendingConnection.originDirection === 'in' ? ['reversed'] : [])
         ])}
-        x1={pendingCableStart.x}
-        y1={pendingCableStart.y}
+        x1={pendingCableHead.x}
+        y1={pendingCableHead.y}
         x2={pendingConnection.pointerX}
         y2={pendingConnection.pointerY}
       />}
