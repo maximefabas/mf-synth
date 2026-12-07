@@ -137,7 +137,6 @@ export function App (): JSX.Element {
   const [moduleHeights, setModuleHeights] = useState<Record<string, number>>({})
   const [portLayouts, setPortLayouts] = useState<Record<string, ModulePortLayout>>({})
   const [connections, setConnections] = useState<Connection[]>([])
-  const [contextMenuPosition, setContextMenuPosition] = useState<{ x: number, y: number } | null>(null)
   const [pendingPlacement, setPendingPlacement] = useState<{ x: number, y: number } | null>(null)
   const [pendingConnection, setPendingConnection] = useState<PendingConnection | null>(null)
   const artboardRef = useRef<HTMLDivElement>(null)
@@ -147,7 +146,6 @@ export function App (): JSX.Element {
       if (event.code !== 'Escape') return
       setPendingConnection(null)
       setPendingPlacement(null)
-      setContextMenuPosition(null)
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
@@ -327,27 +325,20 @@ export function App (): JSX.Element {
     })
   }
 
-  // Only a press on the artboard itself opens the menu — a press that landed on a module
-  // bubbles up here too, and must not offer to add one.
+  // Only a press on the artboard itself offers a module — a press that landed on one
+  // bubbles up here too, and must not.
   function handleArtboardContextMenu (event: JSX.TargetedMouseEvent<HTMLDivElement>): void {
     if (event.target !== event.currentTarget) return
     event.preventDefault()
     const position = artboardPositionOf(event)
     if (position === null) return
     setPendingConnection(null)
-    setPendingPlacement(null)
-    setContextMenuPosition(position)
+    setPendingPlacement(position)
   }
 
   function handleArtboardClick (event: JSX.TargetedMouseEvent<HTMLDivElement>): void {
     if (event.target !== event.currentTarget) return
-    setContextMenuPosition(null)
     setPendingConnection(null)
-  }
-
-  function openPlacer (): void {
-    setPendingPlacement(contextMenuPosition)
-    setContextMenuPosition(null)
   }
 
   function handleArtboardPointerMove (event: JSX.TargetedEvent<HTMLDivElement, PointerEvent>): void {
@@ -445,16 +436,6 @@ export function App (): JSX.Element {
         y2={pendingConnection.pointerY}
       />}
     </svg>
-    {contextMenuPosition !== null && <div
-      className={c('context-menu')}
-      style={{ '--PRV-x': `${contextMenuPosition.x}px`, '--PRV-y': `${contextMenuPosition.y}px` }}>
-      <button
-        className={c('context-menu-item')}
-        type='button'
-        onClick={openPlacer}>
-        add a module
-      </button>
-    </div>}
     {pendingPlacement !== null && <select
       className={c('placer')}
       style={{ '--PRV-x': `${pendingPlacement.x}px`, '--PRV-y': `${pendingPlacement.y}px` }}

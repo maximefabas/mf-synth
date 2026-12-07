@@ -147,11 +147,10 @@ a pitch cable is therefore 0.
 The artboard is a **patchboard**: modules carry real coordinates, are created where you
 click and deleted from their own header.
 
-- **Right-clicking the background opens a menu** at that exact point, carrying
-  `add a module`; choosing it swaps the menu for a plain `<select>` of the kinds, and
-  picking one drops a module there. Left-clicking the background dismisses whatever is
-  open. Only a press on the artboard itself counts — a press that landed on a module
-  bubbles up here too and is ignored.
+- **Right-clicking the background opens a plain `<select>` of the kinds** at that exact
+  point, and picking one drops a module there. Left-clicking the background, or pressing
+  Escape, dismisses it. Only a press on the artboard itself counts — a press that landed
+  on a module bubbles up here too and is ignored.
 - **The artboard sizes itself around what it holds**, and overflows the body rather
   than clipping — the viewport is only its floor. It keeps a **40px margin**: nothing is
   dragged closer than that to the top or left edge, and it grows to leave that much past
