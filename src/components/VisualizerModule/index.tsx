@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
+import { midiNoteNumberToName } from '../../midi/index.js'
 import {
-  createPortEventEmitter,
   type PortEvent,
   registerModuleEvents,
   unregisterModuleEvents
@@ -22,8 +22,7 @@ import './styles.css'
 const c = clss('visualizer-module')
 
 const INPUT_PORT_ID = 'input'
-const GATE_IN_PORT_ID = 'gate-in'
-const GATE_OUT_PORT_ID = 'gate-out'
+const EVENT_IN_PORT_ID = 'event-in'
 
 /** How many frames of gate state the timeline keeps, which at sixty a second is about
  * six seconds of history — long enough to watch a voice be taken and given back. */
@@ -100,6 +99,8 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
     Array.from({ length: METER_CHANNEL_COUNT }, () => MIN_STRIP_VOLUME_DECIBELS)
   )
   const [isGateOpen, setIsGateOpen] = useState(false)
+  const [lastEventReading, setLastEventReading] = useState('--')
+  const heldNoteNumbersRef = useRef<number[]>([])
   const waveformRef = useRef<Tone.Waveform | null>(null)
   const meterRef = useRef<Tone.Meter | null>(null)
   const scopeRef = useRef<HTMLCanvasElement>(null)
@@ -107,14 +108,25 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
   const gateStateRef = useRef(false)
   const gateHistoryRef = useRef<boolean[]>([])
 
-  // Built once, because a subscription points at the listener it was made with. The gate
-  // out replicates the gate in exactly as the signal out replicates the signal in.
-  const gateEmitterRef = useRef(createPortEventEmitter())
+  // Built once, because a subscription points at the listener it was made with.
+  // **There is no event out.** An out port feeds as many destinations as it likes, so a
+  // thru buys an event nothing — patch the source at both the envelope and here — and an
+  // out declaring one kind while forwarding gates and note streams alike would be a lie.
   const gateListenerRef = useRef((portEvent: PortEvent) => {
-    if (portEvent.kind !== 'gate') return
-    gateStateRef.current = portEvent.isOpen
-    setIsGateOpen(portEvent.isOpen)
-    gateEmitterRef.current.emit(portEvent)
+    // A gate is one voice going down and up; a note stream is a whole keyboard's worth,
+    // so what the timeline draws for it is whether anything at all is held.
+    if (portEvent.kind === 'gate') {
+      gateStateRef.current = portEvent.isOpen
+      setIsGateOpen(portEvent.isOpen)
+      setLastEventReading(portEvent.isOpen ? 'gate on' : 'gate off')
+    } else {
+      heldNoteNumbersRef.current = portEvent.note.type === 'note-on'
+        ? [...heldNoteNumbersRef.current, portEvent.note.noteNumber]
+        : heldNoteNumbersRef.current.filter(noteNumber => noteNumber !== portEvent.note.noteNumber)
+      gateStateRef.current = heldNoteNumbersRef.current.length > 0
+      setIsGateOpen(gateStateRef.current)
+      setLastEventReading(`${portEvent.note.type} ${midiNoteNumberToName(portEvent.note.noteNumber)}`)
+    }
   })
 
   const { moduleId } = frameProps
@@ -131,8 +143,8 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
       inputs: { [INPUT_PORT_ID]: gain }
     })
     registerModuleEvents(moduleId, {
-      emitters: { [GATE_OUT_PORT_ID]: gateEmitterRef.current },
-      listeners: { [GATE_IN_PORT_ID]: gateListenerRef.current }
+      emitters: {},
+      listeners: { [EVENT_IN_PORT_ID]: gateListenerRef.current }
     })
     return () => {
       unregisterModuleAudio(moduleId)
@@ -174,12 +186,11 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
     {...frameProps}
     title='Visualizer'
     outBands={[
-      { ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] },
-      { ports: [{ id: GATE_OUT_PORT_ID, name: 'gate', signalKind: 'gate' }] }
+      { ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] }
     ]}
     inPorts={[
       { id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] },
-      { id: GATE_IN_PORT_ID, name: 'gate', accepts: ['gate'] }
+      { id: EVENT_IN_PORT_ID, name: 'events', accepts: ['gate', 'note-stream'] }
     ]}>
     <div className={c()}>
       <div className={c('reading')}>
@@ -191,8 +202,8 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
         className={c('scope')}
       />
       <div className={c('reading')}>
-        <span className={c('reading-name')}>gate</span>
-        <span className={c('value')}>{isGateOpen ? 'open' : 'closed'}</span>
+        <span className={c('reading-name')}>events</span>
+        <span className={c('value')}>{isGateOpen ? lastEventReading : `${lastEventReading} (closed)`}</span>
       </div>
       <canvas
         ref={gateTimelineRef}

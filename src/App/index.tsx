@@ -69,6 +69,13 @@ const ARTBOARD_MARGIN = 40
 
 const MASTER_MODULE_ID = 'master'
 
+const SIGNAL_ARROWHEAD_ID = 'cable-arrowhead-signal'
+const EVENT_ARROWHEAD_ID = 'cable-arrowhead-event'
+
+function arrowheadOf (cableKind: CableKind): string {
+  return `url(#${cableKind === 'event' ? EVENT_ARROWHEAD_ID : SIGNAL_ARROWHEAD_ID})`
+}
+
 /** The master sits at the artboard's own corner and stays there; the rest open beside
  * it, which is a convenience rather than a decision. */
 const INITIAL_MODULES: PlacedModule[] = [
@@ -429,10 +436,37 @@ export function App (): JSX.Element {
       isPortDriven: portId => isPortDriven(placedModule.id, portId)
     }))}
     <svg className={c('cables')}>
+      {/* One marker per colour: a marker cannot inherit the stroke of the line it caps,
+          so the two are declared rather than computed. */}
+      <defs>
+        <marker
+          id={SIGNAL_ARROWHEAD_ID}
+          className={c('arrowhead', 'signal')}
+          viewBox='0 0 8 8'
+          refX='7'
+          refY='4'
+          markerWidth='5'
+          markerHeight='5'
+          orient='auto-start-reverse'>
+          <path d='M 0 0 L 8 4 L 0 8 z' />
+        </marker>
+        <marker
+          id={EVENT_ARROWHEAD_ID}
+          className={c('arrowhead', 'event')}
+          viewBox='0 0 8 8'
+          refX='7'
+          refY='4'
+          markerWidth='5'
+          markerHeight='5'
+          orient='auto-start-reverse'>
+          <path d='M 0 0 L 8 4 L 0 8 z' />
+        </marker>
+      </defs>
       {connections.map(connection => {
         const outPort = outPortPositionOf(connection.source)
         const inPort = inPortPositionOf(connection.destination)
         if (outPort === null || inPort === null) return null
+        const cableKind = cableKindAt(connection.source, 'out')
         return <g
           key={connection.id}
           className={c('cable')}
@@ -445,7 +479,8 @@ export function App (): JSX.Element {
             y2={inPort.y}
           />
           <line
-            className={c('cable-line', ['connected', cableKindAt(connection.source, 'out')])}
+            className={c('cable-line', ['connected', cableKind])}
+            markerEnd={arrowheadOf(cableKind)}
             x1={outPort.x}
             y1={outPort.y}
             x2={inPort.x}
@@ -455,6 +490,8 @@ export function App (): JSX.Element {
       })}
       {pendingConnection !== null && pendingCableStart !== null && <line
         className={c('cable-line', pendingCableKind)}
+        markerEnd={pendingConnection.originDirection === 'out' ? arrowheadOf(pendingCableKind) : undefined}
+        markerStart={pendingConnection.originDirection === 'in' ? arrowheadOf(pendingCableKind) : undefined}
         x1={pendingCableStart.x}
         y1={pendingCableStart.y}
         x2={pendingConnection.pointerX}

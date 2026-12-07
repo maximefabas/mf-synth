@@ -144,24 +144,31 @@
   flex-shrink: 0;
   width: var(--PRV-jack-size);
   height: var(--PRV-jack-size);
-  border-width: var(--PRV-border-width);
+  border-width: var(--PRV-jack-border-width);
   border-style: solid;
   border-color: #000000;
   border-radius: 50%;
 }
 
-/* A jack lights up in the colour of the cable it would take, so what a port carries is
-   legible before anything is plugged into it — and a port refusing the cable being
-   pulled stays black, since lighting it up would be an invitation. */
+/* A jack wears the colour of the cable it takes, so what a port carries is legible
+   before anything reaches it and without hovering for the answer. */
+.synth-module__port.synth-module__port--signal .synth-module__port-jack {
+  border-color: var(--cable-signal-color);
+}
+
+.synth-module__port.synth-module__port--event .synth-module__port-jack {
+  border-color: var(--cable-event-color);
+}
+
+/* Hovering fills the ring it is already outlined in. A port refusing the cable being
+   pulled stays unfilled, since lighting it up would be an invitation. */
 .synth-module__port.synth-module__port--signal:not(.synth-module__port--forbidden):hover
 .synth-module__port-jack {
-  border-color: var(--cable-signal-color);
   background-color: var(--cable-signal-color);
 }
 
 .synth-module__port.synth-module__port--event:not(.synth-module__port--forbidden):hover
 .synth-module__port-jack {
-  border-color: var(--cable-event-color);
   background-color: var(--cable-event-color);
 }
 

@@ -15,6 +15,7 @@ const c = clss('synth-module')
 const MODULE_BORDER_WIDTH = 1
 const MODULE_BAND_PADDING = 8
 const PORT_JACK_SIZE = 12
+const PORT_JACK_BORDER_WIDTH = 2
 
 export const MODULE_WIDTH = 380
 export const MODULE_BAND_HEIGHT = 30
@@ -272,7 +273,8 @@ export function SynthModule ({
       '--PRV-border-width': `${MODULE_BORDER_WIDTH}px`,
       '--PRV-band-height': `${MODULE_BAND_HEIGHT}px`,
       '--PRV-band-padding': `${MODULE_BAND_PADDING}px`,
-      '--PRV-jack-size': `${PORT_JACK_SIZE}px`
+      '--PRV-jack-size': `${PORT_JACK_SIZE}px`,
+      '--PRV-jack-border-width': `${PORT_JACK_BORDER_WIDTH}px`
     }}>
     <div className={c('band', 'header')} {...bandHandlers}>
       <div className={c('name')}>

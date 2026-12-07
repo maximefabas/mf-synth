@@ -62,3 +62,9 @@
   left: var(--PRV-x);
   top: var(--PRV-y);
 }
+
+/* A marker cannot inherit the stroke of the line it caps, so the two colours are
+   declared rather than computed. */
+.app__arrowhead.app__arrowhead--signal { fill: var(--cable-signal-color); }
+
+.app__arrowhead.app__arrowhead--event { fill: var(--cable-event-color); }
