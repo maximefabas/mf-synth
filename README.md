@@ -80,12 +80,19 @@ would break the moment the link does.
 | 5 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
 | 6 | polyphony | Voice allocation. One chain is one voice, as in hardware, and `Tone.PolySynth` only wraps *instruments* — not a graph assembled by hand. Separate question from several instruments at once, which is also not asked yet |
 
-## No shorthands
+## No Tone.js shorthands
 
-**Full, explicit syntax everywhere.** In CSS that means longhand properties only — never
-`margin: 0`, `padding: 8px`, `border: 1px solid black`, `flex: 1` or `gap`. In Tone.js it
-means the explicit call over the convenience one: `connect(Tone.getDestination())` rather
-than `toDestination()`, successive `connect()` calls rather than `chain()`.
+**Tone objects are written out in full.** Its constructors accept both a positional
+shorthand and an options object; only the second is used here, so what a value sets is
+named at the call site:
+
+```ts
+new Tone.Oscillator({ frequency: 440, type: 'sine' })   // and never (440, 'sine')
+new Tone.Filter({ frequency: 1000, type: 'lowpass', Q: 1 })
+```
+
+Same for routing: `connect(Tone.getDestination())` rather than `toDestination()`, and
+successive `connect()` calls rather than `chain()`.
 
 ## The keyboard
 
@@ -132,7 +139,9 @@ assumed open at +0 dB.
 `components/ChannelModule/` carries the three controls that channel owes: a volume
 slider in **decibels** (-60 to +6, unity at 0, because Tone's units are musical and
 `Volume`/`Destination` both take dB), a `mute` checkbox, and a meter for what passes
-through it.
+through it. The reading carries a `+` only above unity, where the channel genuinely adds
+gain, and its label is fixed at `6ch` — the longest value it can hold — so the slider
+beside it never resizes under the pointer mid-drag.
 
 **The meter reads silence**, and will until something upstream produces a signal. What
 drives it then is a `Tone.Meter` fed by the channel's own gain and polled on

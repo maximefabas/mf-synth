@@ -18,7 +18,14 @@
   min-width: 0;
 }
 
-.channel-module__volume-value { flex-shrink: 0; }
+/* Fixed at the longest reading it can hold, `-60 dB`, so the slider beside it never
+   resizes as the value changes — a moving slider is one that cannot be dragged. The
+   base family is monospace, so `ch` counts characters exactly. */
+.channel-module__volume-value {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: 6ch;
+}
 
 .channel-module__meter {
   box-sizing: border-box;

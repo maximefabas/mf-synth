@@ -15,6 +15,11 @@ const DEFAULT_VOLUME_DECIBELS = 0
 // — Web Audio analysis is pull-based, so there is no event to subscribe to.
 const SILENT_METER_DECIBELS = MIN_VOLUME_DECIBELS
 
+/** A plus sign only above unity, where the channel genuinely adds gain. */
+function formatDecibels (decibels: number): string {
+  return `${decibels > 0 ? '+' : ''}${decibels} dB`
+}
+
 function decibelsToMeterRatio (decibels: number): number {
   const ratio = (decibels - MIN_VOLUME_DECIBELS) / (MAX_VOLUME_DECIBELS - MIN_VOLUME_DECIBELS)
   return Math.min(1, Math.max(0, ratio))
@@ -37,7 +42,7 @@ export function ChannelModule (): JSX.Element {
           value={volumeDecibels}
           onInput={e => setVolumeDecibels(Number(e.currentTarget.value))}
         />
-        <span className={c('volume-value')}>{volumeDecibels} dB</span>
+        <span className={c('volume-value')}>{formatDecibels(volumeDecibels)}</span>
       </div>
       <label className={c('mute')}>
         <input
