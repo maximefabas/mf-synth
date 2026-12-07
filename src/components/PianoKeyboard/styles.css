@@ -15,7 +15,8 @@
   border-width: 1px;
   border-style: solid;
   border-color: #000000;
-  font: inherit;
+  font-family: inherit;
+  font-size: inherit;
 }
 
 .piano-keyboard__white-key {

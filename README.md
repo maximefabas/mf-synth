@@ -61,9 +61,9 @@ would break the moment the link does.
   renders `App` into its `#root`.
 - `src/App/` wires the computer keyboard to the on-screen one; `src/components/` holds
   the components, a directory each with `index.tsx` and a `styles.css` beside it.
-- `src/styles.css` is one rule, `body { margin: 0; }`, so the keyboard reaches the edges.
-  There is no token bank and no theme here — the CSS is what makes a piano a piano and
-  nothing more.
+- `src/styles.css` is one rule on `body`: no margin, so the keyboard reaches the edges,
+  and `monospace` as the base family. There is no token bank and no theme here — the CSS
+  is what makes a piano a piano and nothing more.
 - `scripts/` holds the build, typechecked by `scripts/tsconfig.json` and emitted beside
   its source as `.js` — which is why `scripts/**/*.js` is ignored.
 - Components come from `@mxfb/tools`, written against React and run under Preact through
