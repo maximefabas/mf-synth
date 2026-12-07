@@ -309,9 +309,17 @@ the control never stops meaning something.
 
 **A parameter that no cable could otherwise reach gets a jack in front of its control.**
 A red ring and an arrow at the head of the row, and the control becomes an input like any
-other — same appearance, same discipline, same reading when a cable drives it. `partials`,
-`phase` and the oscillator's `volume`; `voices`, `octave` and `velocity` on the keyboard;
-a channel's `volume`.
+other — same appearance, same discipline, same reading when a cable drives it.
+
+**A select and a checkbox are no exception**, which is the whole of the rule rather than
+an afterthought: an index is a number like any other, and so is nought-or-one. Driven,
+they stop being controls the way a number field does — `components/ChoiceField/` shows
+the chosen option as plain text, `components/ToggleField/` shows `on` or `off`. A box
+nobody can tick is worse than no box.
+
+So: the oscillator's `type`, `partials`, `phase`, `volume` and `mute`; the keyboard's
+`voices`, `priority`, `overflow`, `octave`, `velocity`, `retrigger`, `temperament` and
+`root`; a channel's `volume` and `mute`; the master's `volume`, `balance` and `mute`.
 
 **Where CV or a gate will do, they are preferred.** A `Signal` or a `Param` in honest
 units takes a band of its own and a CV cable: that path is audio rate and sample
