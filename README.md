@@ -140,7 +140,7 @@ click and deleted from their own header.
   picking one drops a module there. Left-clicking the background dismisses whatever is
   open. Only a press on the canvas itself counts — a press that landed on a module
   bubbles up here too and is ignored.
-- **A module is 320px wide, and as tall as its contents.** Height is measured with a
+- **A module is 380px wide, and as tall as its contents.** Height is measured with a
   `ResizeObserver` rather than assumed, because the canvas needs it to place the in
   bands — and a module with nothing in it really does collapse.
 - **Each module's header carries an `x` button** right of its name, unstyled, that
