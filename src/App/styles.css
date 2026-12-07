@@ -1,7 +1,6 @@
 .app__canvas {
   position: relative;
-  min-height: calc(100vh - 240px);
-  margin-top: 40px;
+  min-height: 100vh;
   cursor: cell;
 }
 

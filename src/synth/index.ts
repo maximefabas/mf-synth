@@ -10,11 +10,12 @@ export function isBasicOscillatorType (value: string): value is BasicOscillatorT
   return BASIC_OSCILLATOR_TYPES.includes(value as BasicOscillatorType)
 }
 
-export const SYNTH_MODULE_KINDS = ['oscillator', 'channel'] as const
+export const SYNTH_MODULE_KINDS = ['keyboard-listener', 'oscillator', 'channel'] as const
 
 export type SynthModuleKind = (typeof SYNTH_MODULE_KINDS)[number]
 
 export const SYNTH_MODULE_TITLES: Record<SynthModuleKind, string> = {
+  'keyboard-listener': 'Keyboard listener',
   oscillator: 'Oscillator',
   channel: 'Channel'
 }

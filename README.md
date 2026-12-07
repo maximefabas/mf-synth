@@ -96,25 +96,39 @@ successive `connect()` calls rather than `chain()`.
 
 ## The keyboard
 
-A computer key maps to an absolute MIDI note number, and pressing it emits `note-on` /
-`note-off`.
+**There is no on-screen piano.** A `Keyboard listener` module does the listening: it
+binds the computer keyboard while it is on the canvas, emits `note-on` / `note-off`, and
+lists the notes currently held, lowest first.
 
 - `computer-keyboard/` holds the mapping, 20 keys, `C3` to `G4`. Each entry carries the
   AZERTY character the key prints *and* the physical `event.code` that character sits
-  at, so the mapping keeps its shape under another layout and the on-screen keyboard has
-  something to write on each key. White keys are the home row `Q`..`` ` ``, accidentals
-  the row above — `Z E T Y U O P $`. `W` shifts an octave down, `X` up, clamped to the
-  shifts that keep every note inside MIDI 0-127, which works out to -4..+5.
+  at, so the mapping keeps its shape under another layout. White keys are the home row
+  `Q`..`` ` ``, accidentals the row above — `Z E T Y U O P $`. `W` shifts an octave
+  down, `X` up, clamped to the shifts that keep every note inside MIDI 0-127, which
+  works out to -4..+5.
 - `midi/` holds the event type, the note-number-to-name conversion (scientific pitch
   notation, MIDI 60 being C4) and the logging that stands in for a transport.
-- `components/PianoKeyboard/` draws the 20 keys across the full width, 200px tall, each
-  carrying its AZERTY character and, in bold, the note it currently plays — which is how
-  the octave shift is read. It marks whichever keys are held and emits the same events on
-  click and release.
 
 A held key keeps the note it was pressed with, so shifting octave mid-press cannot leave
-a `note-on` without its `note-off`; losing window focus releases everything held, for
-the same reason.
+a `note-on` without its `note-off`; losing window focus, or deleting the module, releases
+everything held, for the same reason.
+
+**Each listener module binds the keyboard itself**, so two of them both answer the same
+key — which is the modular reading, two devices listening to one input, rather than a
+bug.
+
+### Two kinds of cable
+
+Tone carries **signals** through `connect()` and **note events** through method calls —
+`triggerAttack` / `triggerRelease`. They are not the same substance, and there is no
+`connect()` for the second. So a keyboard listener's `out` is an event wire, not an
+audio one, and the patchboard will have to tell them apart. Nothing does yet: the
+`[WIP]` on `canConnect` carries it.
+
+In hardware the distinction does not exist — a keyboard emits CV and Gate as real
+voltages, and the cable to a VCO's 1V/oct input is a genuine patch. The purist route
+here is possible too: a `Tone.Signal` of frequency into `oscillator.frequency` plus a
+gate into a gain. It buys fidelity and costs polyphony.
 
 ## The rack
 
@@ -197,6 +211,8 @@ which reaches the speakers. Only the first is drawn: roadmap rows 3 and 4 hold t
 blocks deliberately skipped, since one channel has nothing to mix and the master is
 assumed open at +0 dB.
 
+- `KeyboardListenerControls` lists the held notes, one per line, and is the only source
+  of note events on the canvas.
 - `OscillatorControls` is a native `<select>` over Tone's four basic oscillator types.
   `synth/`'s `BasicOscillatorType` is `Extract`ed from Tone's own `ToneOscillatorType`,
   so dropping a shape on its side breaks the build here rather than drifting quietly.
@@ -210,5 +226,6 @@ drives it then is a `Tone.Meter` fed by the channel's own gain and polled on
 `requestAnimationFrame` — Web Audio analysis is pull-based, so there is no event to
 subscribe to. Parked as a `[WIP]` on the component.
 
-The canvas opens with one oscillator and one channel already placed, which is a
-convenience rather than a decision — `INITIAL_MODULES` in `App` is one line to empty.
+The canvas opens with a keyboard listener, an oscillator and a channel already placed,
+which is a convenience rather than a decision — `INITIAL_MODULES` in `App` is one line
+to empty.
