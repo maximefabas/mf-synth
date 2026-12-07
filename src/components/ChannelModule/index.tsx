@@ -18,6 +18,7 @@ import {
 } from '../ParameterField/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
+import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import './styles.css'
 
 const c = clss('channel-module')
@@ -27,12 +28,19 @@ const c = clss('channel-module')
 // volume is a `Param<"decibels">` whose underlying AudioParam is a linear gain, so a
 // cable and the control would not sum in the same units, where `pan` is a
 // `Param<"audioRange">` and means the same -1..1 on both sides.
+type Settings = {
+  volumeDecibels: number
+  pan: number | null
+  isMuted: boolean
+}
+
 export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
-  const [volumeDecibels, setVolumeDecibels] = useState(DEFAULT_STRIP_VOLUME_DECIBELS)
+  const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
+  const [volumeDecibels, setVolumeDecibels] = useState(loaded?.volumeDecibels ?? DEFAULT_STRIP_VOLUME_DECIBELS)
   const [volumeDisplay, setVolumeDisplay] = useState<ParameterDisplay>('range')
-  const [pan, setPan] = useState<number | null>(null)
+  const [pan, setPan] = useState<number | null>(loaded?.pan ?? null)
   const [panDisplay, setPanDisplay] = useState<ParameterDisplay>('range')
-  const [isMuted, setIsMuted] = useState(false)
+  const [isMuted, setIsMuted] = useState(loaded?.isMuted ?? false)
   const { channelDecibels, contextState } = useChannelStrip({
     moduleId: frameProps.moduleId,
     reachesDestination: false,
@@ -41,6 +49,8 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
     pan,
     isMuted
   })
+
+  useModuleSettingsReader<Settings>(frameProps.moduleId, { volumeDecibels, pan, isMuted })
 
   return <SynthModule
     {...frameProps}

@@ -41,6 +41,7 @@ import {
   MAX_REFERENCE_FREQUENCY_HERTZ,
   MIN_REFERENCE_FREQUENCY_HERTZ,
   noteNumberToFrequency,
+  type Temperament,
   TEMPERAMENTS,
   TEMPERAMENTS_NEEDING_A_ROOT
 } from '../../temperament/index.js'
@@ -68,6 +69,7 @@ import {
   VOICE_OVERFLOWS,
   type VoiceOverflow
 } from '../../voices/index.js'
+import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import './styles.css'
 
 const c = clss('keyboard-module')
@@ -154,20 +156,34 @@ function voiceOutBands (voiceCount: number): ModuleOutBand[] {
 
 // [WIP] The note events still go to the console as well as down the `notes` jack, until
 // mf-cli has a transport to send them to instead.
+type Settings = {
+  octaveShift: number
+  voiceCount: number
+  notePriority: NotePriority
+  voiceOverflow: VoiceOverflow
+  isRetriggering: boolean
+  velocity: number
+  shortcuts: KeyboardShortcut[]
+  temperament: Temperament
+  rootPitchClass: number
+  referenceFrequency: number
+}
+
 export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
-  const [octaveShift, setOctaveShift] = useState(DEFAULT_OCTAVE_SHIFT)
+  const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
+  const [octaveShift, setOctaveShift] = useState(loaded?.octaveShift ?? DEFAULT_OCTAVE_SHIFT)
   const [octaveShiftDisplay, setOctaveShiftDisplay] = useState<ParameterDisplay>('range')
-  const [voiceCount, setVoiceCount] = useState(DEFAULT_VOICE_COUNT)
+  const [voiceCount, setVoiceCount] = useState(loaded?.voiceCount ?? DEFAULT_VOICE_COUNT)
   const [voiceCountDisplay, setVoiceCountDisplay] = useState<ParameterDisplay>('range')
-  const [notePriority, setNotePriority] = useState(DEFAULT_NOTE_PRIORITY)
-  const [voiceOverflow, setVoiceOverflow] = useState(DEFAULT_VOICE_OVERFLOW)
-  const [isRetriggering, setIsRetriggering] = useState(true)
-  const [velocity, setVelocity] = useState(DEFAULT_VELOCITY)
+  const [notePriority, setNotePriority] = useState(loaded?.notePriority ?? DEFAULT_NOTE_PRIORITY)
+  const [voiceOverflow, setVoiceOverflow] = useState(loaded?.voiceOverflow ?? DEFAULT_VOICE_OVERFLOW)
+  const [isRetriggering, setIsRetriggering] = useState(loaded?.isRetriggering ?? true)
+  const [velocity, setVelocity] = useState(loaded?.velocity ?? DEFAULT_VELOCITY)
   const [velocityDisplay, setVelocityDisplay] = useState<ParameterDisplay>('range')
-  const [shortcuts, setShortcuts] = useState<KeyboardShortcut[]>([blankShortcut()])
-  const [temperament, setTemperament] = useState(DEFAULT_TEMPERAMENT)
-  const [rootPitchClass, setRootPitchClass] = useState(DEFAULT_ROOT_PITCH_CLASS)
-  const [referenceFrequency, setReferenceFrequency] = useState(DEFAULT_REFERENCE_FREQUENCY_HERTZ)
+  const [shortcuts, setShortcuts] = useState<KeyboardShortcut[]>(loaded?.shortcuts ?? [blankShortcut()])
+  const [temperament, setTemperament] = useState(loaded?.temperament ?? DEFAULT_TEMPERAMENT)
+  const [rootPitchClass, setRootPitchClass] = useState(loaded?.rootPitchClass ?? DEFAULT_ROOT_PITCH_CLASS)
+  const [referenceFrequency, setReferenceFrequency] = useState(loaded?.referenceFrequency ?? DEFAULT_REFERENCE_FREQUENCY_HERTZ)
   const [referenceFrequencyDisplay, setReferenceFrequencyDisplay] = useState<ParameterDisplay>('range')
   const [heldKeys, setHeldKeys] = useState<HeldKey[]>([])
   const [allocation, setAllocation] = useState<(HeldKey | null)[]>([])
@@ -404,6 +420,19 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   const heldNoteNames = [...heldKeys]
     .sort((firstKey, secondKey) => firstKey.noteNumber - secondKey.noteNumber)
     .map(heldKey => midiNoteNumberToName(heldKey.noteNumber))
+
+  useModuleSettingsReader<Settings>(frameProps.moduleId, {
+    octaveShift,
+    voiceCount,
+    notePriority,
+    voiceOverflow,
+    isRetriggering,
+    velocity,
+    shortcuts,
+    temperament,
+    rootPitchClass,
+    referenceFrequency
+  })
 
   return <SynthModule
     {...frameProps}

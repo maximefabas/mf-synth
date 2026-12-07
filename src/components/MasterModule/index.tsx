@@ -18,6 +18,7 @@ import {
   toggledParameterDisplay
 } from '../ParameterField/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import './styles.css'
 
 const c = clss('master-module')
@@ -28,18 +29,27 @@ const c = clss('master-module')
 // [WIP] The last brick before the speakers: this is the module that will hold
 // `Tone.getDestination()`, and the only one whose output leaves the patch. Nothing
 // reaches the destination yet.
+type Settings = {
+  volumeDecibels: number
+  balance: number
+  isMuted: boolean
+}
+
 export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
-  const [volumeDecibels, setVolumeDecibels] = useState(DEFAULT_STRIP_VOLUME_DECIBELS)
+  const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
+  const [volumeDecibels, setVolumeDecibels] = useState(loaded?.volumeDecibels ?? DEFAULT_STRIP_VOLUME_DECIBELS)
   const [volumeDisplay, setVolumeDisplay] = useState<ParameterDisplay>('range')
-  const [balance, setBalance] = useState(DEFAULT_BALANCE)
+  const [balance, setBalance] = useState(loaded?.balance ?? DEFAULT_BALANCE)
   const [balanceDisplay, setBalanceDisplay] = useState<ParameterDisplay>('range')
-  const [isMuted, setIsMuted] = useState(false)
+  const [isMuted, setIsMuted] = useState(loaded?.isMuted ?? false)
   const { channelDecibels, contextState } = useMasterStrip({
     moduleId: frameProps.moduleId,
     volumeDecibels,
     balance,
     isMuted
   })
+
+  useModuleSettingsReader<Settings>(frameProps.moduleId, { volumeDecibels, balance, isMuted })
 
   return <SynthModule
     {...frameProps}

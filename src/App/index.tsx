@@ -3,6 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { applyAudioConnections, startAudio } from '../audio/index.js'
 import { applyEventConnections } from '../events/index.js'
+import {
+  holdLoadedSettings,
+  parsePatch,
+  PATCH_FILE_NAME,
+  readPatch
+} from '../patch/index.js'
 import { ChannelModule } from '../components/ChannelModule/index.js'
 import { KeyboardModule } from '../components/KeyboardModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
@@ -137,8 +143,13 @@ function cableInto (
     && connection.destination.portId === destinationPort.portId)
 }
 
-function renderModule (placedModule: PlacedModule, frameProps: ModuleFrameProps): JSX.Element {
-  const { id, kind } = placedModule
+function renderModule (
+  placedModule: PlacedModule,
+  loadGeneration: number,
+  frameProps: ModuleFrameProps
+): JSX.Element {
+  const { kind } = placedModule
+  const id = `${placedModule.id}-${loadGeneration}`
   if (kind === 'master') return <MasterModule key={id} {...frameProps} />
   if (kind === 'keyboard') return <KeyboardModule key={id} {...frameProps} />
   if (kind === 'oscillator') return <OscillatorModule key={id} {...frameProps} />
@@ -155,6 +166,10 @@ export function App (): JSX.Element {
   const [connections, setConnections] = useState<Connection[]>([])
   const [pendingPlacement, setPendingPlacement] = useState<{ x: number, y: number } | null>(null)
   const [pendingConnection, setPendingConnection] = useState<PendingConnection | null>(null)
+  // Bumped on every load so the modules remount: each one reads its settings as it
+  // mounts, and a block that stayed alive would keep what it already had.
+  const [loadGeneration, setLoadGeneration] = useState(0)
+  const patchFileRef = useRef<HTMLInputElement>(null)
   const artboardRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -203,6 +218,42 @@ export function App (): JSX.Element {
       return true
     }))
   }, [])
+
+  /** The whole board as a file: what is on it, where, and how it is wired, plus what
+   * each block holds. Remounting every module is deliberate — a block is handed its
+   * settings once, at birth — so the keys change and nothing survives the load by
+   * accident. */
+  function savePatch (): void {
+    const patch = readPatch(placedModules, connections)
+    const url = URL.createObjectURL(new Blob(
+      [JSON.stringify(patch, null, 2)],
+      { type: 'application/json' }
+    ))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = PATCH_FILE_NAME
+    link.click()
+    URL.revokeObjectURL(url)
+  }
+
+  function loadPatch (file: File): void {
+    void file.text().then(text => {
+      const patch = parsePatch(text)
+      if (patch === null) {
+        window.alert(`${file.name} is not a patch this reads.`)
+        return
+      }
+      holdLoadedSettings(patch.settings)
+      setPendingConnection(null)
+      setPendingPlacement(null)
+      setConnections([])
+      setModuleHeights({})
+      setPortLayouts({})
+      setPlacedModules(patch.modules)
+      setLoadGeneration(current => current + 1)
+      setConnections(patch.connections)
+    })
+  }
 
   function artboardPositionOf (event: { clientX: number, clientY: number }): { x: number, y: number } | null {
     const artboard = artboardRef.current
@@ -427,7 +478,7 @@ export function App (): JSX.Element {
     onContextMenu={handleArtboardContextMenu}
     onPointerDown={() => { void startAudio() }}
     onPointerMove={handleArtboardPointerMove}>
-    {modulesInRenderOrder.map(placedModule => renderModule(placedModule, {
+    {modulesInRenderOrder.map(placedModule => renderModule(placedModule, loadGeneration, {
       moduleId: placedModule.id,
       stackingIndex: placedModules.indexOf(placedModule) + 1,
       x: placedModule.x,
@@ -506,6 +557,31 @@ export function App (): JSX.Element {
         y2={pendingConnection.pointerY}
       />}
     </svg>
+    <div className={c('toolbar')}>
+      <button
+        className={c('toolbar-button')}
+        type='button'
+        onClick={savePatch}>
+        save
+      </button>
+      <button
+        className={c('toolbar-button')}
+        type='button'
+        onClick={() => patchFileRef.current?.click()}>
+        load
+      </button>
+      <input
+        ref={patchFileRef}
+        className={c('patch-file')}
+        type='file'
+        accept='application/json,.json'
+        onChange={e => {
+          const file = e.currentTarget.files?.[0]
+          e.currentTarget.value = ''
+          if (file !== undefined) loadPatch(file)
+        }}
+      />
+    </div>
     {pendingPlacement !== null && <select
       className={c('placer')}
       style={{ '--PRV-x': `${pendingPlacement.x}px`, '--PRV-y': `${pendingPlacement.y}px` }}

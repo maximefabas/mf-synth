@@ -21,6 +21,7 @@ import {
   OSCILLATOR_TYPE_CHOICES,
   type OscillatorTypeChoice
 } from '../../synth/index.js'
+import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import './styles.css'
 
 const c = clss('oscillator-module')
@@ -72,15 +73,27 @@ function parsePartials (partials: string): number[] {
 // [WIP] Tone holds one `type` string where this holds two fields: the waveform and the
 // partial count are spelled into it together ("sine4"), and `custom` reads the shape off
 // `partials` instead. Composing the string belongs with building the node.
+type Settings = {
+  oscillatorType: OscillatorTypeChoice
+  partialCount: number
+  partials: string
+  phaseDegrees: number
+  volumeDecibels: number
+  isMuted: boolean
+  frequencyHertz: number | null
+  detuneCents: number | null
+}
+
 export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
-  const [oscillatorType, setOscillatorType] = useState(DEFAULT_OSCILLATOR_TYPE)
-  const [partialCount, setPartialCount] = useState(DEFAULT_PARTIAL_COUNT)
-  const [partials, setPartials] = useState(DEFAULT_PARTIALS)
-  const [phaseDegrees, setPhaseDegrees] = useState(DEFAULT_PHASE_DEGREES)
-  const [isMuted, setIsMuted] = useState(false)
-  const [frequencyHertz, setFrequencyHertz] = useState<number | null>(null)
-  const [detuneCents, setDetuneCents] = useState<number | null>(null)
-  const [volumeDecibels, setVolumeDecibels] = useState(DEFAULT_VOLUME_DECIBELS)
+  const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
+  const [oscillatorType, setOscillatorType] = useState(loaded?.oscillatorType ?? DEFAULT_OSCILLATOR_TYPE)
+  const [partialCount, setPartialCount] = useState(loaded?.partialCount ?? DEFAULT_PARTIAL_COUNT)
+  const [partials, setPartials] = useState(loaded?.partials ?? DEFAULT_PARTIALS)
+  const [phaseDegrees, setPhaseDegrees] = useState(loaded?.phaseDegrees ?? DEFAULT_PHASE_DEGREES)
+  const [isMuted, setIsMuted] = useState(loaded?.isMuted ?? false)
+  const [frequencyHertz, setFrequencyHertz] = useState<number | null>(loaded?.frequencyHertz ?? null)
+  const [detuneCents, setDetuneCents] = useState<number | null>(loaded?.detuneCents ?? null)
+  const [volumeDecibels, setVolumeDecibels] = useState(loaded?.volumeDecibels ?? DEFAULT_VOLUME_DECIBELS)
   const [volumeDisplay, setVolumeDisplay] = useState<ParameterDisplay>('range')
   const [portDisplays, setPortDisplays] = useState(DEFAULT_PORT_DISPLAYS)
   const oscillatorRef = useRef<Tone.Oscillator | null>(null)
@@ -128,6 +141,17 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
       [portId]: toggledParameterDisplay(current[portId])
     }))
   }
+
+  useModuleSettingsReader<Settings>(frameProps.moduleId, {
+    oscillatorType,
+    partialCount,
+    partials,
+    phaseDegrees,
+    volumeDecibels,
+    isMuted,
+    frequencyHertz,
+    detuneCents
+  })
 
   return <SynthModule
     {...frameProps}

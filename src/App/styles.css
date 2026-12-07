@@ -68,3 +68,29 @@
 .app__arrowhead.app__arrowhead--signal { fill: var(--cable-signal-color); }
 
 .app__arrowhead.app__arrowhead--event { fill: var(--cable-event-color); }
+
+/* Above everything, and pinned to the viewport rather than the artboard, so scrolling a
+   wide board never leaves it behind. */
+.app__toolbar {
+  position: fixed;
+  z-index: 1002;
+  right: 8px;
+  top: 8px;
+  display: flex;
+  column-gap: 4px;
+}
+
+.app__toolbar-button {
+  padding: 4px 8px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #000000;
+  background-color: #ffffff;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.app__patch-file { display: none; }
