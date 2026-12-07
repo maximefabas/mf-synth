@@ -152,19 +152,23 @@ that run edge to edge.
 
 ```
 +------------------------------------+
-| O main out            Oscillator  x |
+| O <- main out         Oscillator  x |
 +------------------------------------+
 |                                    |
 |       non-drivable controls        |
 |                                    |
 +------------------------------------+
-| O frequency : [ 440 ] Hz           |
+| O -> frequency : [    ] Hz         |
 +------------------------------------+
-| O detune : [ 0 ] cents             |
+| O -> detune : [    ] cents         |
 +------------------------------------+
-| O volume : [ 0 ] dB                |
+| O -> volume : [    ] dB            |
 +------------------------------------+
 ```
+
+Each port carries an arrow between its jack and its name, pointing the way the signal
+travels across the module's edge: `→` into it for an input, `←` away from it for an
+output.
 
 **A parameter band carries the control that sets its base value, and a cable takes it
 away.** The moment something reaches the port, its control is `disabled` and dimmed —

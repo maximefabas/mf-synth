@@ -61,20 +61,31 @@ export type ModuleFrameProps = {
   isPortDriven: (portId: string) => boolean
 }
 
+type PortDirection = 'in' | 'out'
+
+/** Pointing the way the signal travels across the module's edge: into it for an input,
+ * away from it for an output. */
+const PORT_ARROWS: Record<PortDirection, string> = {
+  in: '→',
+  out: '←'
+}
+
 type PortProps = {
   name: string
+  direction: PortDirection
   availability: PortAvailability
   onClicked: () => void
 }
 
 // Both the header and every in band are drag handles, so a port has to swallow the press
 // that would otherwise start a drag — clicking a port is how a connection gets made.
-function Port ({ name, availability, onClicked }: PortProps): JSX.Element {
+function Port ({ name, direction, availability, onClicked }: PortProps): JSX.Element {
   return <div
     className={c('port', availability)}
     onPointerDown={e => e.stopPropagation()}
     onClick={onClicked}>
     <span className={c('port-jack')} />
+    <span className={c('port-arrow')}>{PORT_ARROWS[direction]}</span>
     <span className={c('port-name')}>{name}</span>
   </div>
 }
@@ -165,6 +176,7 @@ export function SynthModule ({
     <div className={c('band', 'header')} {...bandHandlers}>
       <Port
         name={outPortName}
+        direction='out'
         availability='idle'
         onClicked={onOutPortClicked}
       />
@@ -187,6 +199,7 @@ export function SynthModule ({
       {...bandHandlers}>
       <Port
         name={inPort.name}
+        direction='in'
         availability={inPortAvailabilityOf(inPort.id)}
         onClicked={() => onInPortClicked(inPort.id)}
       />

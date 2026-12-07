@@ -108,7 +108,12 @@
 /* While a cable is being pulled, every in port says whether it will accept it. */
 .synth-module__port.synth-module__port--forbidden { cursor: not-allowed; }
 
-.synth-module__port.synth-module__port--available .synth-module__port-jack {
+.synth-module__port.synth-module__port--available .synth-module__port-arrow {
+  flex-grow: 0;
+  flex-shrink: 0;
+}
+
+.synth-module__port-jack {
   border-color: #0000ff;
   background-color: #0000ff;
 }
