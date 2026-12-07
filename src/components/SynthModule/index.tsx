@@ -42,7 +42,9 @@ export type PortAvailability = 'idle' | 'available' | 'forbidden'
 export type ModuleInPort = {
   id: string
   name: string
-  value: string
+  /** A parameter input carries the control that sets its base value. An audio input
+   * carries none — there is nothing to set on it, only something to plug into. */
+  control?: ComponentChildren
 }
 
 export type ModuleFrameProps = {
@@ -54,6 +56,9 @@ export type ModuleFrameProps = {
   onInPortClicked: (portId: string) => void
   onDeleted: () => void
   inPortAvailabilityOf: (portId: string) => PortAvailability
+  /** True once a cable reaches the port, which is what takes the parameter out of the
+   * control's hands and puts it in the cable's. */
+  isPortDriven: (portId: string) => boolean
 }
 
 type PortProps = {
@@ -93,6 +98,7 @@ export function SynthModule ({
   onInPortClicked,
   onDeleted,
   inPortAvailabilityOf,
+  isPortDriven,
   children
 }: Props): JSX.Element {
   const [isDragging, setIsDragging] = useState(false)
@@ -180,10 +186,18 @@ export function SynthModule ({
       className={c('band', 'input')}
       {...bandHandlers}>
       <Port
-        name={`${inPort.name} : ${inPort.value}`}
+        name={inPort.name}
         availability={inPortAvailabilityOf(inPort.id)}
         onClicked={() => onInPortClicked(inPort.id)}
       />
+      {inPort.control !== undefined && <>
+        <span className={c('in-separator')}>:</span>
+        <div
+          className={c('in-control', { driven: isPortDriven(inPort.id) })}
+          onPointerDown={e => e.stopPropagation()}>
+          {inPort.control}
+        </div>
+      </>}
     </div>)}
   </div>
 }

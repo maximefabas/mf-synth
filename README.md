@@ -157,13 +157,23 @@ that run edge to edge.
 |       non-drivable controls        |
 |                                    |
 +------------------------------------+
-| O frequency : 440 Hz               |
+| O frequency : [ 440 ] Hz           |
 +------------------------------------+
-| O detune : 0 cents                 |
+| O detune : [ 0 ] cents             |
 +------------------------------------+
-| O volume : 0 dB                    |
+| O volume : [ 0 ] dB                |
 +------------------------------------+
 ```
+
+**A parameter band carries the control that sets its base value, and a cable takes it
+away.** The moment something reaches the port, its control is `disabled` and dimmed —
+not hidden, since the value it held is still worth reading. That mirrors Web Audio,
+where an incoming signal *sums with* the param's own value rather than replacing it, so
+the control never stops meaning something.
+
+**An audio input carries no control at all** — there is nothing to set on it, only
+something to plug into. `Channel`'s `input` band is just a jack and a name, which is how
+the two kinds of input tell themselves apart on screen.
 
 **The split is Tone's own.** A parameter that is a `Signal` or a `Param` can be reached
 by a cable, so it gets a band with its live value beside it. A parameter that is a plain
@@ -210,14 +220,15 @@ blocks deliberately skipped.
 
 - **`KeyboardListenerModule`** lists the held notes, one per line, lowest first. **No in
   ports** — it is a pure source, and the only source of note events on the canvas.
-- **`OscillatorModule`** — `type` and `phase` as controls, `frequency` (Hz), `detune`
-  (cents) and `volume` (dB) as drivable ins. It has no audio input either, being a
-  source. `partials`/`partialCount` are deliberately absent: setting either forces
-  `type` to `"custom"` and Tone also spells a partial count into the type itself
-  (`"sine4"`), so the three are one control rather than three. The three live values are
-  read-only for now, with no base-value control under them.
+- **`OscillatorModule`** — `type` and `phase` as non-drivable controls, `frequency`
+  (Hz, 0-20000), `detune` (cents, ±1200) and `volume` (dB, -60..+6) as drivable ins,
+  each with a number input that goes disabled under a cable. It has no audio input
+  either, being a source. `partials`/`partialCount` are deliberately absent: setting
+  either forces `type` to `"custom"` and Tone also spells a partial count into the type
+  itself (`"sine4"`), so the three are one control rather than three.
 - **`ChannelModule`** — a volume slider in **decibels** (-60 to +6, unity at 0), a `mute`
-  checkbox and a meter, with one `input` in port. The reading carries a `+` only above
+  checkbox and a meter, with one `input` in port, which is an audio input and so carries
+  no control. The reading carries a `+` only above
   unity, and its label is fixed at `6ch` so the slider never resizes mid-drag. Its own
   volume is a `Param` and so ought to be drivable too; it is not yet.
 

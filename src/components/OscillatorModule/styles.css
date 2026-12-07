@@ -16,4 +16,15 @@
   width: 7ch;
 }
 
-.oscillator-module__control-field { width: 7ch; }
+.oscillator-module__control-field { width: 8ch; }
+
+.oscillator-module__port-field {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+.oscillator-module__port-unit {
+  flex-grow: 0;
+  flex-shrink: 0;
+}

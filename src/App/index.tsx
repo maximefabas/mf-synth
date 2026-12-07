@@ -148,6 +148,11 @@ export function App (): JSX.Element {
     setPendingConnection(null)
   }
 
+  function isPortDriven (moduleId: string, portId: string): boolean {
+    return connections.some(connection => connection.toModuleId === moduleId
+      && connection.toPortId === portId)
+  }
+
   function inPortAvailabilityOf (moduleId: string, portId: string): PortAvailability {
     if (pendingConnection === null) return 'idle'
     return canConnect(pendingConnection.fromModuleId, moduleId, portId, connections)
@@ -205,7 +210,8 @@ export function App (): JSX.Element {
       onOutPortClicked: () => startConnection(placedModule.id),
       onInPortClicked: portId => finishConnection(placedModule.id, portId),
       onDeleted: () => deleteModule(placedModule.id),
-      inPortAvailabilityOf: portId => inPortAvailabilityOf(placedModule.id, portId)
+      inPortAvailabilityOf: portId => inPortAvailabilityOf(placedModule.id, portId),
+      isPortDriven: portId => isPortDriven(placedModule.id, portId)
     }))}
     <svg className={c('cables')}>
       {connections.map(connection => {

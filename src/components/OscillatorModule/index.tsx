@@ -16,10 +16,10 @@ import './styles.css'
 const c = clss('oscillator-module')
 
 const DEFAULT_OSCILLATOR_TYPE: BasicOscillatorType = 'sine'
+const DEFAULT_PHASE_DEGREES = 0
 const DEFAULT_FREQUENCY_HERTZ = 440
 const DEFAULT_DETUNE_CENTS = 0
 const DEFAULT_VOLUME_DECIBELS = 0
-const DEFAULT_PHASE_DEGREES = 0
 
 // [WIP] `partials` and `partialCount` are left out: setting either forces `type` to
 // "custom", and Tone also spells a partial count into the type itself ("sine4"), so the
@@ -27,21 +27,66 @@ const DEFAULT_PHASE_DEGREES = 0
 export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   const [oscillatorType, setOscillatorType] = useState(DEFAULT_OSCILLATOR_TYPE)
   const [phaseDegrees, setPhaseDegrees] = useState(DEFAULT_PHASE_DEGREES)
-
-  // [WIP] Read-only until a cable or a base-value control sets them. They are Signals
-  // and Params on Tone's side, which is exactly what makes them drivable.
-  const frequencyHertz = DEFAULT_FREQUENCY_HERTZ
-  const detuneCents = DEFAULT_DETUNE_CENTS
-  const volumeDecibels = DEFAULT_VOLUME_DECIBELS
+  const [frequencyHertz, setFrequencyHertz] = useState(DEFAULT_FREQUENCY_HERTZ)
+  const [detuneCents, setDetuneCents] = useState(DEFAULT_DETUNE_CENTS)
+  const [volumeDecibels, setVolumeDecibels] = useState(DEFAULT_VOLUME_DECIBELS)
 
   return <SynthModule
     {...frameProps}
     title='Oscillator'
     outPortName={MAIN_OUT_PORT_NAME}
     inPorts={[
-      { id: 'frequency', name: 'frequency', value: `${frequencyHertz} Hz` },
-      { id: 'detune', name: 'detune', value: `${detuneCents} cents` },
-      { id: 'volume', name: 'volume', value: `${volumeDecibels} dB` }
+      {
+        id: 'frequency',
+        name: 'frequency',
+        control: <>
+          <input
+            className={c('port-field')}
+            type='number'
+            min={0}
+            max={20000}
+            step={1}
+            value={frequencyHertz}
+            disabled={frameProps.isPortDriven('frequency')}
+            onInput={e => setFrequencyHertz(Number(e.currentTarget.value))}
+          />
+          <span className={c('port-unit')}>Hz</span>
+        </>
+      },
+      {
+        id: 'detune',
+        name: 'detune',
+        control: <>
+          <input
+            className={c('port-field')}
+            type='number'
+            min={-1200}
+            max={1200}
+            step={1}
+            value={detuneCents}
+            disabled={frameProps.isPortDriven('detune')}
+            onInput={e => setDetuneCents(Number(e.currentTarget.value))}
+          />
+          <span className={c('port-unit')}>cents</span>
+        </>
+      },
+      {
+        id: 'volume',
+        name: 'volume',
+        control: <>
+          <input
+            className={c('port-field')}
+            type='number'
+            min={-60}
+            max={6}
+            step={1}
+            value={volumeDecibels}
+            disabled={frameProps.isPortDriven('volume')}
+            onInput={e => setVolumeDecibels(Number(e.currentTarget.value))}
+          />
+          <span className={c('port-unit')}>dB</span>
+        </>
+      }
     ]}>
     <div className={c()}>
       <label className={c('control')}>

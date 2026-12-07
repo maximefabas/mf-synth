@@ -35,7 +35,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
     {...frameProps}
     title='Channel'
     outPortName={MAIN_OUT_PORT_NAME}
-    inPorts={[{ id: 'input', name: 'input', value: formatDecibels(meterDecibels) }]}>
+    inPorts={[{ id: 'input', name: 'input' }]}>
     <div className={c()}>
       <div className={c('volume')}>
         <input

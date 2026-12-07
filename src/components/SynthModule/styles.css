@@ -42,10 +42,30 @@
 }
 
 .synth-module__band.synth-module__band--input {
+  justify-content: flex-start;
   border-top-width: var(--PRV-border-width);
   border-top-style: solid;
   border-top-color: #000000;
 }
+
+.synth-module__in-separator {
+  flex-grow: 0;
+  flex-shrink: 0;
+}
+
+.synth-module__in-control {
+  flex-grow: 1;
+  flex-shrink: 1;
+  display: flex;
+  align-items: center;
+  column-gap: 6px;
+  min-width: 0;
+  cursor: auto;
+}
+
+/* A driven parameter answers to its cable, not to the control, so the control steps
+   back rather than disappearing — the value it held is still worth reading. */
+.synth-module__in-control.synth-module__in-control--driven { opacity: 0.4; }
 
 .synth-module.synth-module--dragging .synth-module__band { cursor: grabbing; }
 
