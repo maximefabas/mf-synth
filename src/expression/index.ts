@@ -1,11 +1,14 @@
 import { useMemo, useState } from 'preact/hooks'
 
-/** A small arithmetic parser, so a numeric block is written rather than assembled. `i`
- * is what arrives at the input; everything else is ordinary arithmetic.
+/** A small arithmetic parser, so a numeric block is written rather than assembled.
  *
  * It is hand-written rather than handed to `eval` or `Function`: an expression typed
  * into a field is input, and input that becomes code is not something to ship even in a
- * toy. The grammar below is the whole of what it can say. */
+ * toy. The grammar below is the whole of what it can say.
+ *
+ * **Case is the whole of what tells a variable from a function.** Names in capitals are
+ * variables — `IN` for what the block is reading, and whatever a `Math` block has
+ * declared above — and lowercase names are the functions and constants below. */
 
 const FUNCTIONS_OF_ONE: Record<string, (value: number) => number> = {
   sin: Math.sin,
@@ -38,7 +41,7 @@ const CONSTANTS: Record<string, number> = {
   e: Math.E
 }
 
-export const INPUT_VARIABLE_NAME = 'i'
+export const INPUT_VARIABLE_NAME = 'IN'
 
 export const EXPRESSION_HELP = [
   Object.keys(FUNCTIONS_OF_ONE).join(' '),
@@ -46,7 +49,27 @@ export const EXPRESSION_HELP = [
   Object.keys(CONSTANTS).join(' ')
 ].join('  |  ')
 
-type Token = { kind: 'number', value: number } | { kind: 'name', value: string } | { kind: 'symbol', value: string }
+/** Capitals and digits, opening on a capital — spelled apart from the functions so the
+ * two can never be mistaken for one another. */
+const VARIABLE_NAME_PATTERN = /^[A-Z][A-Z0-9_]*$/
+
+export function isVariableName (text: string): boolean {
+  return VARIABLE_NAME_PATTERN.test(text)
+}
+
+export type ExpressionScope = Record<string, number>
+
+export type CompiledExpression = {
+  evaluate: (scope: ExpressionScope) => number
+  /** Every variable the expression reads, so a block can say which of them it has not
+   * been given rather than quietly reading a typo as zero. */
+  variables: string[]
+}
+
+type Token =
+  | { kind: 'number', value: number }
+  | { kind: 'name', value: string }
+  | { kind: 'symbol', value: string }
 
 function tokenize (text: string): Token[] | null {
   const tokens: Token[] = []
@@ -66,7 +89,7 @@ function tokenize (text: string): Token[] | null {
     if (/[a-zA-Z_]/.test(character)) {
       let end = index
       while (end < text.length && /[a-zA-Z_0-9]/.test(text[end] ?? '')) end += 1
-      tokens.push({ kind: 'name', value: text.slice(index, end).toLowerCase() })
+      tokens.push({ kind: 'name', value: text.slice(index, end) })
       index = end
       continue
     }
@@ -80,11 +103,12 @@ function tokenize (text: string): Token[] | null {
   return tokens
 }
 
-type Node = (input: number) => number
+type Node = (scope: ExpressionScope) => number
 
 class Parser {
   private readonly tokens: Token[]
   private position = 0
+  readonly variables = new Set<string>()
 
   constructor (tokens: Token[]) {
     this.tokens = tokens
@@ -118,8 +142,8 @@ class Parser {
       if (right === null) return null
       const previous: Node = left
       left = isPlus
-        ? input => previous(input) + right(input)
-        : input => previous(input) - right(input)
+        ? scope => previous(scope) + right(scope)
+        : scope => previous(scope) - right(scope)
     }
   }
 
@@ -134,9 +158,9 @@ class Parser {
       const right = this.parsePower()
       if (right === null) return null
       const previous: Node = left
-      if (isTimes) left = input => previous(input) * right(input)
-      else if (isOver) left = input => previous(input) / right(input)
-      else left = input => previous(input) % right(input)
+      if (isTimes) left = scope => previous(scope) * right(scope)
+      else if (isOver) left = scope => previous(scope) / right(scope)
+      else left = scope => previous(scope) % right(scope)
     }
   }
 
@@ -147,13 +171,13 @@ class Parser {
     if (!this.takeSymbol('^')) return base
     const exponent = this.parsePower()
     if (exponent === null) return null
-    return input => Math.pow(base(input), exponent(input))
+    return scope => Math.pow(base(scope), exponent(scope))
   }
 
   private parseUnary (): Node | null {
     if (this.takeSymbol('-')) {
       const operand = this.parseUnary()
-      return operand === null ? null : input => -operand(input)
+      return operand === null ? null : scope => -operand(scope)
     }
     if (this.takeSymbol('+')) return this.parseUnary()
     return this.parsePrimary()
@@ -175,39 +199,44 @@ class Parser {
     this.position += 1
     const name = token.value
     if (!this.takeSymbol('(')) {
-      if (name === INPUT_VARIABLE_NAME) return input => input
-      const constant = CONSTANTS[name]
+      if (isVariableName(name)) {
+        this.variables.add(name)
+        return scope => scope[name] ?? 0
+      }
+      const constant = CONSTANTS[name.toLowerCase()]
       return constant === undefined ? null : () => constant
     }
     const firstArgument = this.parseSum()
     if (firstArgument === null) return null
     if (this.takeSymbol(')')) {
-      const functionOfOne = FUNCTIONS_OF_ONE[name]
-      return functionOfOne === undefined ? null : input => functionOfOne(firstArgument(input))
+      const functionOfOne = FUNCTIONS_OF_ONE[name.toLowerCase()]
+      return functionOfOne === undefined ? null : scope => functionOfOne(firstArgument(scope))
     }
     if (!this.takeSymbol(',')) return null
     const secondArgument = this.parseSum()
     if (secondArgument === null || !this.takeSymbol(')')) return null
-    const functionOfTwo = FUNCTIONS_OF_TWO[name]
+    const functionOfTwo = FUNCTIONS_OF_TWO[name.toLowerCase()]
     return functionOfTwo === undefined
       ? null
-      : input => functionOfTwo(firstArgument(input), secondArgument(input))
+      : scope => functionOfTwo(firstArgument(scope), secondArgument(scope))
   }
 }
 
-/** The compiled expression, or `null` if it does not parse — which the field says so the
- * typing is never silently ignored. */
-export function parseExpression (text: string): Node | null {
+/** The compiled expression, or `null` if it does not parse — which the field says, so
+ * the typing is never silently ignored. */
+export function compileExpression (text: string): CompiledExpression | null {
   const tokens = tokenize(text)
   if (tokens === null || tokens.length === 0) return null
-  return new Parser(tokens).parse()
+  const parser = new Parser(tokens)
+  const node = parser.parse()
+  if (node === null) return null
+  return { evaluate: node, variables: [...parser.variables] }
 }
 
-/** The expression as a module holds it: the text, whether it parses, and the transform
- * to put a number through. An expression that does not parse passes its input straight
- * out rather than swallowing it — the field says so in red, and a chain half-typed keeps
- * working until it is finished. A result that is not finite comes out as zero, since
- * nothing downstream can use an infinity. */
+/** The expression as a converter holds it: one input, named `IN`. An expression that
+ * does not parse passes its input straight out rather than swallowing it — the field
+ * says so in red, and a chain half-typed keeps working until it is finished. A result
+ * that is not finite comes out as zero, since nothing downstream can use an infinity. */
 export function useExpression (initialExpression: string): {
   expression: string
   setExpression: (expression: string) => void
@@ -215,10 +244,10 @@ export function useExpression (initialExpression: string): {
   transform: (value: number) => number
 } {
   const [expression, setExpression] = useState(initialExpression)
-  const compiled = useMemo(() => parseExpression(expression), [expression])
+  const compiled = useMemo(() => compileExpression(expression), [expression])
   const transform = useMemo(() => (value: number): number => {
     if (compiled === null) return value
-    const result = compiled(value)
+    const result = compiled.evaluate({ [INPUT_VARIABLE_NAME]: value })
     return Number.isFinite(result) ? result : 0
   }, [compiled])
   return { expression, setExpression, isValid: compiled !== null, transform }

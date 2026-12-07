@@ -1,6 +1,6 @@
 import { type JSX } from 'preact'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
-import { EXPRESSION_HELP, INPUT_VARIABLE_NAME } from '../../expression/index.js'
+import { EXPRESSION_HELP } from '../../expression/index.js'
 import './styles.css'
 
 const c = clss('expression-field')
@@ -8,8 +8,8 @@ const c = clss('expression-field')
 type Props = {
   expression: string
   isValid: boolean
-  /** What `i` stands for here, since it is the sampled voltage in one block and the
-   * number arriving in another. */
+  /** What the expression may read here — the one input in a converter, or every name a
+   * `Math` block has declared above it. */
   inputDescription: string
   onChanged: (expression: string) => void
 }
@@ -29,7 +29,7 @@ export function ExpressionField ({
       onInput={e => onChanged(e.currentTarget.value)}
     />
     <div className={c('help')}>
-      {`${INPUT_VARIABLE_NAME} is ${inputDescription}  |  ${EXPRESSION_HELP}`}
+      {`reads ${inputDescription}  |  ${EXPRESSION_HELP}`}
     </div>
   </div>
 }

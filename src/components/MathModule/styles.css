@@ -26,3 +26,34 @@
 .math-module {
   row-gap: 4px;
 }
+
+.math-module__step {
+  display: flex;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.math-module__step-name {
+  flex-grow: 0;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 8ch;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.math-module__step-formula {
+  flex-grow: 1;
+  flex-shrink: 1;
+  box-sizing: border-box;
+  min-width: 0;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* A name that is not capitals, or a formula that reads something nothing has named. */
+.math-module__step-name.math-module__step-name--invalid,
+.math-module__step-formula.math-module__step-formula--invalid {
+  border-color: var(--cable-numeric-color);
+  color: var(--cable-numeric-color);
+}

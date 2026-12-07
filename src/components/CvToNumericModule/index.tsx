@@ -8,7 +8,7 @@ import {
   unregisterModuleNumeric,
   useNumericEmitter
 } from '../../numeric/index.js'
-import { useExpression } from '../../expression/index.js'
+import { INPUT_VARIABLE_NAME, useExpression } from '../../expression/index.js'
 import { ExpressionField } from '../ExpressionField/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
@@ -40,10 +40,11 @@ type Settings = {
 
 export function CvToNumericModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
-  const { expression, setExpression, isValid, transform } = useExpression(loaded?.expression ?? 'i')
+  const { expression, setExpression, isValid, transform } = useExpression(loaded?.expression ?? INPUT_VARIABLE_NAME)
   const transformRef = useRef(transform)
   transformRef.current = transform
   const [value, setValue] = useState(0)
+  const [sampledValue, setSampledValue] = useState(0)
   const emitter = useNumericEmitter(0)
   const analyserRef = useRef<Tone.Analyser | null>(null)
 
@@ -68,9 +69,11 @@ export function CvToNumericModule (frameProps: ModuleFrameProps): JSX.Element {
     let frameRequest = requestAnimationFrame(function read (): void {
       const analyser = analyserRef.current
       if (analyser !== null) {
-        const sampled = transformRef.current(meanOf(analyser.getValue() as Float32Array))
-        emitter.write(sampled)
-        setValue(previous => Math.abs(previous - sampled) < 0.0001 ? previous : sampled)
+        const raw = meanOf(analyser.getValue() as Float32Array)
+        const shaped = transformRef.current(raw)
+        emitter.write(shaped)
+        setSampledValue(previous => Math.abs(previous - raw) < 0.0001 ? previous : raw)
+        setValue(previous => Math.abs(previous - shaped) < 0.0001 ? previous : shaped)
       }
       frameRequest = requestAnimationFrame(read)
     })
@@ -88,12 +91,16 @@ export function CvToNumericModule (frameProps: ModuleFrameProps): JSX.Element {
       <ExpressionField
         expression={expression}
         isValid={isValid}
-        inputDescription='the sampled voltage, -1 to 1'
+        inputDescription='IN, the sampled voltage from -1 to 1'
         onChanged={setExpression}
       />
       <div className={c('reading')}>
-        <span className={c('reading-name')}>value</span>
+        <span className={c('reading-name')}>out</span>
         <span className={c('value')}>{value.toFixed(4)}</span>
+      </div>
+      <div className={c('reading')}>
+        <span className={c('reading-name')}>in</span>
+        <span className={c('value')}>{sampledValue.toFixed(4)}</span>
       </div>
     </div>
   </SynthModule>

@@ -16,7 +16,7 @@ import {
   ParameterField,
   toggledParameterDisplay
 } from '../ParameterField/index.js'
-import { useExpression } from '../../expression/index.js'
+import { INPUT_VARIABLE_NAME, useExpression } from '../../expression/index.js'
 import { ExpressionField } from '../ExpressionField/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID } from '../../synth/index.js'
@@ -43,7 +43,7 @@ type Settings = {
 export function NumericToGateModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [threshold, setThreshold] = useState(loaded?.threshold ?? DEFAULT_THRESHOLD)
-  const { expression, setExpression, isValid, transform } = useExpression(loaded?.expression ?? 'i')
+  const { expression, setExpression, isValid, transform } = useExpression(loaded?.expression ?? INPUT_VARIABLE_NAME)
   const [thresholdDisplay, setThresholdDisplay] = useState<ParameterDisplay>('range')
   const [isOpen, setIsOpen] = useState(false)
   const emitterRef = useRef(createPortEventEmitter())
@@ -84,12 +84,16 @@ export function NumericToGateModule (frameProps: ModuleFrameProps): JSX.Element 
       <ExpressionField
         expression={expression}
         isValid={isValid}
-        inputDescription='the number arriving'
+        inputDescription='IN, the number arriving'
         onChanged={setExpression}
       />
       <div className={c('reading')}>
-        <span className={c('reading-name')}>gate</span>
+        <span className={c('reading-name')}>out</span>
         <span className={c('value')}>{isOpen ? 'open' : 'closed'}</span>
+      </div>
+      <div className={c('reading')}>
+        <span className={c('reading-name')}>in</span>
+        <span className={c('value')}>{value === null ? '--' : value.toFixed(4)}</span>
       </div>
       <div className={c('reading')}>
         <button

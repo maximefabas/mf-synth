@@ -8,7 +8,7 @@ import {
   unregisterModuleNumeric,
   useNumericInput
 } from '../../numeric/index.js'
-import { useExpression } from '../../expression/index.js'
+import { INPUT_VARIABLE_NAME, useExpression } from '../../expression/index.js'
 import { ExpressionField } from '../ExpressionField/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
@@ -28,7 +28,7 @@ type Settings = {
 
 export function NumericToCvModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
-  const { expression, setExpression, isValid, transform } = useExpression(loaded?.expression ?? 'i')
+  const { expression, setExpression, isValid, transform } = useExpression(loaded?.expression ?? INPUT_VARIABLE_NAME)
   const signalRef = useRef<Tone.Signal<'number'> | null>(null)
   const { value, listener } = useNumericInput(frameProps.isPortDriven(INPUT_PORT_ID))
 
@@ -63,14 +63,18 @@ export function NumericToCvModule (frameProps: ModuleFrameProps): JSX.Element {
       <ExpressionField
         expression={expression}
         isValid={isValid}
-        inputDescription='the number arriving'
+        inputDescription='IN, the number arriving'
         onChanged={setExpression}
       />
       <div className={c('reading')}>
-        <span className={c('reading-name')}>value</span>
+        <span className={c('reading-name')}>out</span>
         <span className={c('value')}>
           {value === null ? '--' : transform(value).toFixed(4)}
         </span>
+      </div>
+      <div className={c('reading')}>
+        <span className={c('reading-name')}>in</span>
+        <span className={c('value')}>{value === null ? '--' : value.toFixed(4)}</span>
       </div>
     </div>
   </SynthModule>
