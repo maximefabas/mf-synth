@@ -32,3 +32,15 @@
   border-style: solid;
   border-color: #000000;
 }
+
+/* Short, because a gate is one bit: it needs height enough to be read at a glance and
+   no more. */
+.visualizer-module__gate-timeline {
+  box-sizing: border-box;
+  display: block;
+  width: 100%;
+  height: 20px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #000000;
+}

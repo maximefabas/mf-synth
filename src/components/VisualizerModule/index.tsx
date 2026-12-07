@@ -4,6 +4,12 @@ import * as Tone from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
 import {
+  createPortEventEmitter,
+  type PortEvent,
+  registerModuleEvents,
+  unregisterModuleEvents
+} from '../../events/index.js'
+import {
   MAX_STRIP_VOLUME_DECIBELS,
   METER_CHANNEL_COUNT,
   MIN_STRIP_VOLUME_DECIBELS
@@ -16,6 +22,13 @@ import './styles.css'
 const c = clss('visualizer-module')
 
 const INPUT_PORT_ID = 'input'
+const GATE_IN_PORT_ID = 'gate-in'
+const GATE_OUT_PORT_ID = 'gate-out'
+
+/** How many frames of gate state the timeline keeps, which at sixty a second is about
+ * six seconds of history — long enough to watch a voice be taken and given back. */
+const GATE_HISTORY_LENGTH = 360
+const GATE_OPEN_COLOR = '#ffaa00'
 
 const WAVEFORM_SAMPLE_COUNT = 1024
 const SCOPE_LINE_WIDTH = 2
@@ -37,6 +50,23 @@ function resizeScope (canvas: HTMLCanvasElement): void {
   if (canvas.width === width && canvas.height === height) return
   canvas.width = width
   canvas.height = height
+}
+
+/** A gate has no value to plot, only a history: the last few seconds drawn as a band,
+ * newest at the right. Open and closed as a word says nothing about a voice being
+ * stolen; this does. */
+function drawGateHistory (canvas: HTMLCanvasElement, history: boolean[]): void {
+  resizeScope(canvas)
+  const context = canvas.getContext('2d')
+  if (context === null) return
+  context.clearRect(0, 0, canvas.width, canvas.height)
+  context.fillStyle = GATE_OPEN_COLOR
+  const columnWidth = canvas.width / GATE_HISTORY_LENGTH
+  history.forEach((isOpen, historyIndex) => {
+    if (!isOpen) return
+    const x = (historyIndex + GATE_HISTORY_LENGTH - history.length) * columnWidth
+    context.fillRect(x, 0, Math.ceil(columnWidth), canvas.height)
+  })
 }
 
 function drawScope (canvas: HTMLCanvasElement, samples: Float32Array): void {
@@ -69,9 +99,23 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
   const [channelDecibels, setChannelDecibels] = useState<number[]>(
     Array.from({ length: METER_CHANNEL_COUNT }, () => MIN_STRIP_VOLUME_DECIBELS)
   )
+  const [isGateOpen, setIsGateOpen] = useState(false)
   const waveformRef = useRef<Tone.Waveform | null>(null)
   const meterRef = useRef<Tone.Meter | null>(null)
   const scopeRef = useRef<HTMLCanvasElement>(null)
+  const gateTimelineRef = useRef<HTMLCanvasElement>(null)
+  const gateStateRef = useRef(false)
+  const gateHistoryRef = useRef<boolean[]>([])
+
+  // Built once, because a subscription points at the listener it was made with. The gate
+  // out replicates the gate in exactly as the signal out replicates the signal in.
+  const gateEmitterRef = useRef(createPortEventEmitter())
+  const gateListenerRef = useRef((portEvent: PortEvent) => {
+    if (portEvent.kind !== 'gate') return
+    gateStateRef.current = portEvent.isOpen
+    setIsGateOpen(portEvent.isOpen)
+    gateEmitterRef.current.emit(portEvent)
+  })
 
   const { moduleId } = frameProps
   useEffect(() => {
@@ -86,8 +130,13 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
       outputs: { [MAIN_OUT_PORT_ID]: gain },
       inputs: { [INPUT_PORT_ID]: gain }
     })
+    registerModuleEvents(moduleId, {
+      emitters: { [GATE_OUT_PORT_ID]: gateEmitterRef.current },
+      listeners: { [GATE_IN_PORT_ID]: gateListenerRef.current }
+    })
     return () => {
       unregisterModuleAudio(moduleId)
+      unregisterModuleEvents(moduleId)
       gain.dispose()
       waveform.dispose()
       meter.dispose()
@@ -112,6 +161,10 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
         setValue(meanOf(samples))
         if (scopeRef.current !== null) drawScope(scopeRef.current, samples)
       }
+      const history = gateHistoryRef.current
+      history.push(gateStateRef.current)
+      if (history.length > GATE_HISTORY_LENGTH) history.shift()
+      if (gateTimelineRef.current !== null) drawGateHistory(gateTimelineRef.current, history)
       frameRequest = requestAnimationFrame(read)
     })
     return () => cancelAnimationFrame(frameRequest)
@@ -120,8 +173,14 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
   return <SynthModule
     {...frameProps}
     title='Visualizer'
-    outBands={[{ ports: [{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }] }]}
-    inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] }]}>
+    outBands={[
+      { ports: [{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }] },
+      { ports: [{ id: GATE_OUT_PORT_ID, name: 'gate', signalKind: 'gate' }] }
+    ]}
+    inPorts={[
+      { id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] },
+      { id: GATE_IN_PORT_ID, name: 'gate', accepts: ['gate'] }
+    ]}>
     <div className={c()}>
       <div className={c('reading')}>
         <span className={c('reading-name')}>value</span>
@@ -130,6 +189,14 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
       <canvas
         ref={scopeRef}
         className={c('scope')}
+      />
+      <div className={c('reading')}>
+        <span className={c('reading-name')}>gate</span>
+        <span className={c('value')}>{isGateOpen ? 'open' : 'closed'}</span>
+      </div>
+      <canvas
+        ref={gateTimelineRef}
+        className={c('gate-timeline')}
       />
       <div className={c('reading')}>
         <span className={c('reading-name')}>level</span>
