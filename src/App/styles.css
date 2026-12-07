@@ -1,5 +1,10 @@
-.app__canvas {
+/* As wide and as tall as what it holds, so it overflows the body rather than clipping
+   — the viewport is only its floor. */
+.app__artboard {
   position: relative;
+  width: var(--PRV-width);
+  height: var(--PRV-height);
+  min-width: 100%;
   min-height: 100vh;
   cursor: cell;
 }

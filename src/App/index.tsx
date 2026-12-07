@@ -8,6 +8,7 @@ import {
   type ModuleFrameProps,
   moduleInPortPosition,
   moduleOutPortPosition,
+  MODULE_WIDTH,
   type PortAvailability
 } from '../components/SynthModule/index.js'
 import {
@@ -47,11 +48,31 @@ type PendingConnection = {
   pointerY: number
 }
 
+/** The empty band the artboard keeps around what it holds: nothing is dragged closer
+ * than this to the top or left edge, and the artboard grows to keep this much past the
+ * module furthest right and furthest down. */
+const ARTBOARD_MARGIN = 40
+
 const INITIAL_MODULES: PlacedModule[] = [
-  { id: 'initial-keyboard', kind: 'keyboard', x: 20, y: 20 },
-  { id: 'initial-oscillator', kind: 'oscillator', x: 440, y: 20 },
-  { id: 'initial-channel', kind: 'channel', x: 860, y: 20 }
+  { id: 'initial-keyboard', kind: 'keyboard', x: ARTBOARD_MARGIN, y: ARTBOARD_MARGIN },
+  { id: 'initial-oscillator', kind: 'oscillator', x: 460, y: ARTBOARD_MARGIN },
+  { id: 'initial-channel', kind: 'channel', x: 880, y: ARTBOARD_MARGIN }
 ]
+
+/** Big enough to hold every module plus the margin. The viewport is the floor, and the
+ * stylesheet sets it — `min-width` and `min-height` beat these two whenever they are
+ * the smaller of the pair. */
+function artboardSize (
+  placedModules: PlacedModule[],
+  moduleHeights: Record<string, number>
+): { width: number, height: number } {
+  const rightEdges = placedModules.map(placedModule => placedModule.x + MODULE_WIDTH)
+  const bottomEdges = placedModules.map(placedModule => placedModule.y + (moduleHeights[placedModule.id] ?? 0))
+  return {
+    width: Math.max(0, ...rightEdges) + ARTBOARD_MARGIN,
+    height: Math.max(0, ...bottomEdges) + ARTBOARD_MARGIN
+  }
+}
 
 function outPortDescriptionOf (layout: ModulePortLayout, portId: string): OutPortDescription | undefined {
   return layout.outPortBands
@@ -96,7 +117,7 @@ export function App (): JSX.Element {
   const [contextMenuPosition, setContextMenuPosition] = useState<{ x: number, y: number } | null>(null)
   const [pendingPlacement, setPendingPlacement] = useState<{ x: number, y: number } | null>(null)
   const [pendingConnection, setPendingConnection] = useState<PendingConnection | null>(null)
-  const canvasRef = useRef<HTMLDivElement>(null)
+  const artboardRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     function handleKeyDown (event: KeyboardEvent): void {
@@ -128,10 +149,10 @@ export function App (): JSX.Element {
     }))
   }, [])
 
-  function canvasPositionOf (event: { clientX: number, clientY: number }): { x: number, y: number } | null {
-    const canvas = canvasRef.current
-    if (canvas === null) return null
-    const bounds = canvas.getBoundingClientRect()
+  function artboardPositionOf (event: { clientX: number, clientY: number }): { x: number, y: number } | null {
+    const artboard = artboardRef.current
+    if (artboard === null) return null
+    const bounds = artboard.getBoundingClientRect()
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
   }
 
@@ -162,7 +183,11 @@ export function App (): JSX.Element {
 
   function moveModule (id: string, position: { x: number, y: number }): void {
     setPlacedModules(current => current.map(placedModule => placedModule.id === id
-      ? { ...placedModule, x: position.x, y: position.y }
+      ? {
+          ...placedModule,
+          x: Math.max(ARTBOARD_MARGIN, position.x),
+          y: Math.max(ARTBOARD_MARGIN, position.y)
+        }
       : placedModule))
   }
 
@@ -208,19 +233,19 @@ export function App (): JSX.Element {
       : 'forbidden'
   }
 
-  // Only a press on the canvas itself opens the menu — a press that landed on a module
+  // Only a press on the artboard itself opens the menu — a press that landed on a module
   // bubbles up here too, and must not offer to add one.
-  function handleCanvasContextMenu (event: JSX.TargetedMouseEvent<HTMLDivElement>): void {
+  function handleArtboardContextMenu (event: JSX.TargetedMouseEvent<HTMLDivElement>): void {
     if (event.target !== event.currentTarget) return
     event.preventDefault()
-    const position = canvasPositionOf(event)
+    const position = artboardPositionOf(event)
     if (position === null) return
     setPendingConnection(null)
     setPendingPlacement(null)
     setContextMenuPosition(position)
   }
 
-  function handleCanvasClick (event: JSX.TargetedMouseEvent<HTMLDivElement>): void {
+  function handleArtboardClick (event: JSX.TargetedMouseEvent<HTMLDivElement>): void {
     if (event.target !== event.currentTarget) return
     setContextMenuPosition(null)
     setPendingConnection(null)
@@ -231,9 +256,9 @@ export function App (): JSX.Element {
     setContextMenuPosition(null)
   }
 
-  function handleCanvasPointerMove (event: JSX.TargetedEvent<HTMLDivElement, PointerEvent>): void {
+  function handleArtboardPointerMove (event: JSX.TargetedEvent<HTMLDivElement, PointerEvent>): void {
     if (pendingConnection === null) return
-    const position = canvasPositionOf(event)
+    const position = artboardPositionOf(event)
     if (position === null) return
     setPendingConnection({
       source: pendingConnection.source,
@@ -248,8 +273,8 @@ export function App (): JSX.Element {
     const placed: PlacedModule = {
       id: crypto.randomUUID(),
       kind,
-      x: pendingPlacement.x,
-      y: pendingPlacement.y
+      x: Math.max(ARTBOARD_MARGIN, pendingPlacement.x),
+      y: Math.max(ARTBOARD_MARGIN, pendingPlacement.y)
     }
     setPlacedModules(current => [...current, placed])
     setPendingPlacement(null)
@@ -258,13 +283,15 @@ export function App (): JSX.Element {
   const pendingCableStart = pendingConnection === null
     ? null
     : outPortPositionOf(pendingConnection.source)
+  const { width, height } = artboardSize(placedModules, moduleHeights)
 
   return <div
-    ref={canvasRef}
-    className={c('canvas')}
-    onClick={handleCanvasClick}
-    onContextMenu={handleCanvasContextMenu}
-    onPointerMove={handleCanvasPointerMove}>
+    ref={artboardRef}
+    className={c('artboard')}
+    style={{ '--PRV-width': `${width}px`, '--PRV-height': `${height}px` }}
+    onClick={handleArtboardClick}
+    onContextMenu={handleArtboardContextMenu}
+    onPointerMove={handleArtboardPointerMove}>
     {placedModules.map(placedModule => renderModule(placedModule.kind, {
       x: placedModule.x,
       y: placedModule.y,
