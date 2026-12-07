@@ -29,6 +29,12 @@ rm -rf node_modules/@mxfb/tools
 ln -s ../../../mf-tools/lib node_modules/@mxfb/tools
 ```
 
+Linking orphans the transitive dependencies npm installed for the published package, and
+npm marks them `extraneous` in the lockfile on its next run, then repairs the tree by
+reinstalling `@mxfb/tools` — which silently undoes the link. So the lockfile is committed
+**after** npm has pruned those orphans, with no `extraneous` entry left in it; a lockfile
+carrying any is a tree npm has not finished settling, and the link will not survive.
+
 That symlink points at **built** output, so a change in `mf-tools` is not visible here
 until it has rebuilt. For the stylesheet alone:
 
