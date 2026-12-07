@@ -173,10 +173,13 @@ feedback loop holding no delay, so that one needs deciding; parked as a `[WIP]` 
 `canConnect`. Deleting a module takes its cables with it.
 
 A settled cable drops to `opacity: 0.2`; the one being pulled stays at full strength,
-since that is the one being looked at.
+since that is the one being looked at. **Hovering a settled cable brings it back to
+full, with `cursor: pointer`, and clicking it cuts the connection.**
 
-Cables are an SVG overlay above the blocks, `pointer-events: none` so they never
-intercept a press. Their endpoints are computed, not measured: `SynthModule` declares
+Cables are an SVG overlay above the blocks, inert by default so they never intercept a
+press — a settled one opts back in with `pointer-events: stroke`. Two pixels of stroke
+is not a target anyone can hit, so each settled cable is two lines: a transparent 14px
+one carrying the hit area, and the visible one over it. Their endpoints are computed, not measured: `SynthModule` declares
 its geometry once — size, border, band height, band padding, jack size — hands it to its
 own stylesheet as custom properties, and exports `moduleOutPortPosition` /
 `moduleInPortPosition` from the same constants. The drawing and the layout cannot

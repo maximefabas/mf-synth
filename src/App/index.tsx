@@ -77,7 +77,7 @@ function renderPendingCable (
   if (fromModule === undefined) return null
   const outPort = moduleOutPortPosition(fromModule.x, fromModule.y)
   return <line
-    className={c('cable')}
+    className={c('cable-line')}
     x1={outPort.x}
     y1={outPort.y}
     x2={pendingConnection.pointerX}
@@ -161,6 +161,10 @@ export function App (): JSX.Element {
     }
     setConnections(current => [...current, connection])
     setPendingConnection(null)
+  }
+
+  function deleteConnection (id: string): void {
+    setConnections(current => current.filter(connection => connection.id !== id))
   }
 
   function inPortAvailabilityOf (moduleId: string): PortAvailability {
@@ -315,14 +319,25 @@ export function App (): JSX.Element {
           if (fromModule === undefined || toModule === undefined) return null
           const outPort = moduleOutPortPosition(fromModule.x, fromModule.y)
           const inPort = moduleInPortPosition(toModule.x, toModule.y)
-          return <line
+          return <g
             key={connection.id}
-            className={c('cable', 'connected')}
-            x1={outPort.x}
-            y1={outPort.y}
-            x2={inPort.x}
-            y2={inPort.y}
-          />
+            className={c('cable')}
+            onClick={() => deleteConnection(connection.id)}>
+            <line
+              className={c('cable-hit-area')}
+              x1={outPort.x}
+              y1={outPort.y}
+              x2={inPort.x}
+              y2={inPort.y}
+            />
+            <line
+              className={c('cable-line', 'connected')}
+              x1={outPort.x}
+              y1={outPort.y}
+              x2={inPort.x}
+              y2={inPort.y}
+            />
+          </g>
         })}
         {pendingConnection !== null && renderPendingCable(pendingConnection, placedModules)}
       </svg>

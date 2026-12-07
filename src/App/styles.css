@@ -6,7 +6,7 @@
 }
 
 /* Above the modules, so a cable crossing a block stays visible, and inert, so it never
-   intercepts a press meant for what is underneath. */
+   intercepts a press meant for what is underneath. A settled cable opts back in. */
 .app__cables {
   position: absolute;
   z-index: 2;
@@ -18,13 +18,28 @@
 }
 
 .app__cable {
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+/* Two pixels of stroke is not a target anyone can hit, so the hit area is its own
+   transparent line. `pointer-events: stroke` tests the geometry, not the paint. */
+.app__cable-hit-area {
+  stroke: transparent;
+  stroke-width: 14;
+}
+
+.app__cable-line {
   stroke: #0000ff;
   stroke-width: 2;
   filter: drop-shadow(0 0 3px #0000ff);
 }
 
-/* A cable being pulled is the one being looked at; a settled one recedes. */
-.app__cable.app__cable--connected { opacity: 0.2; }
+/* A cable being pulled is the one being looked at; a settled one recedes, and comes
+   back to full strength under the pointer that is about to cut it. */
+.app__cable-line.app__cable-line--connected { opacity: 0.2; }
+
+.app__cable:hover .app__cable-line.app__cable-line--connected { opacity: 1; }
 
 .app__placer {
   position: absolute;
