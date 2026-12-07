@@ -38,3 +38,7 @@
   text-decoration-style: dotted;
   cursor: pointer;
 }
+
+.numeric-to-gate-module {
+  row-gap: 4px;
+}

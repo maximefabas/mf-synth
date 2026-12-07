@@ -16,6 +16,8 @@ import {
   ParameterField,
   toggledParameterDisplay
 } from '../ParameterField/index.js'
+import { useExpression } from '../../expression/index.js'
+import { ExpressionField } from '../ExpressionField/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
@@ -32,6 +34,7 @@ const DEFAULT_THRESHOLD = 0.5
 
 type Settings = {
   threshold: number
+  expression: string
 }
 
 /** A number becomes an edge by crossing a line. The gate fires on the crossing and not
@@ -40,6 +43,7 @@ type Settings = {
 export function NumericToGateModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [threshold, setThreshold] = useState(loaded?.threshold ?? DEFAULT_THRESHOLD)
+  const { expression, setExpression, isValid, transform } = useExpression(loaded?.expression ?? 'i')
   const [thresholdDisplay, setThresholdDisplay] = useState<ParameterDisplay>('range')
   const [isOpen, setIsOpen] = useState(false)
   const emitterRef = useRef(createPortEventEmitter())
@@ -60,14 +64,16 @@ export function NumericToGateModule (frameProps: ModuleFrameProps): JSX.Element 
   }, [moduleId, listener])
 
   useEffect(() => {
-    const shouldBeOpen = value !== null && value >= threshold
+    // Shaped first, then compared: the expression says what the number means, the
+    // threshold says where the edge is.
+    const shouldBeOpen = value !== null && transform(value) >= threshold
     if (shouldBeOpen === isOpenRef.current) return
     isOpenRef.current = shouldBeOpen
     setIsOpen(shouldBeOpen)
     emitterRef.current.emit({ kind: 'gate', isOpen: shouldBeOpen })
-  }, [value, threshold])
+  }, [value, threshold, transform])
 
-  useModuleSettingsReader<Settings>(moduleId, { threshold })
+  useModuleSettingsReader<Settings>(moduleId, { threshold, expression })
 
   return <SynthModule
     {...frameProps}
@@ -75,6 +81,12 @@ export function NumericToGateModule (frameProps: ModuleFrameProps): JSX.Element 
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: 'gate', signalKind: 'gate' }] }]}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['numeric'] }]}>
     <div className={c()}>
+      <ExpressionField
+        expression={expression}
+        isValid={isValid}
+        inputDescription='the number arriving'
+        onChanged={setExpression}
+      />
       <div className={c('reading')}>
         <button
           className={c('reading-name', 'toggle')}

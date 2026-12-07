@@ -8,7 +8,10 @@ import {
   unregisterModuleNumeric,
   useNumericInput
 } from '../../numeric/index.js'
+import { useExpression } from '../../expression/index.js'
+import { ExpressionField } from '../ExpressionField/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import './styles.css'
 
@@ -19,7 +22,13 @@ const INPUT_PORT_ID = 'input'
 /** The way back into Web Audio: a number becomes a constant signal, which is what a
  * control voltage is between two changes. It moves at the rate numbers move — once a
  * frame — so it drives a parameter rather than shaping a sound. */
+type Settings = {
+  expression: string
+}
+
 export function NumericToCvModule (frameProps: ModuleFrameProps): JSX.Element {
+  const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
+  const { expression, setExpression, isValid, transform } = useExpression(loaded?.expression ?? 'i')
   const signalRef = useRef<Tone.Signal<'number'> | null>(null)
   const { value, listener } = useNumericInput(frameProps.isPortDriven(INPUT_PORT_ID))
 
@@ -40,8 +49,10 @@ export function NumericToCvModule (frameProps: ModuleFrameProps): JSX.Element {
   useEffect(() => {
     const signal = signalRef.current
     if (signal === null) return
-    signal.value = value ?? 0
-  }, [value])
+    signal.value = value === null ? 0 : transform(value)
+  }, [value, transform])
+
+  useModuleSettingsReader<Settings>(moduleId, { expression })
 
   return <SynthModule
     {...frameProps}
@@ -49,9 +60,17 @@ export function NumericToCvModule (frameProps: ModuleFrameProps): JSX.Element {
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] }]}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['numeric'] }]}>
     <div className={c()}>
+      <ExpressionField
+        expression={expression}
+        isValid={isValid}
+        inputDescription='the number arriving'
+        onChanged={setExpression}
+      />
       <div className={c('reading')}>
         <span className={c('reading-name')}>value</span>
-        <span className={c('value')}>{value === null ? '--' : value.toFixed(4)}</span>
+        <span className={c('value')}>
+          {value === null ? '--' : transform(value).toFixed(4)}
+        </span>
       </div>
     </div>
   </SynthModule>

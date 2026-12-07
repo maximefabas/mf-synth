@@ -1,0 +1,25 @@
+.expression-field {
+  display: flex;
+  flex-direction: column;
+  row-gap: 2px;
+}
+
+.expression-field__input {
+  box-sizing: border-box;
+  width: 100%;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* An expression that does not parse says so rather than being quietly ignored. */
+.expression-field__input.expression-field__input--invalid {
+  border-color: var(--cable-numeric-color);
+  color: var(--cable-numeric-color);
+}
+
+.expression-field__help {
+  overflow-wrap: anywhere;
+  font-size: 10px;
+  line-height: 1.3;
+  opacity: 0.5;
+}

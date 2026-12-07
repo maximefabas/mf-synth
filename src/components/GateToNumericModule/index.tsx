@@ -11,7 +11,10 @@ import {
   unregisterModuleNumeric,
   useNumericEmitter
 } from '../../numeric/index.js'
+import { useExpression } from '../../expression/index.js'
+import { ExpressionField } from '../ExpressionField/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { OUTPUT_PORT_ID } from '../../synth/index.js'
 import './styles.css'
 
@@ -25,13 +28,21 @@ const CLOSED_VALUE = 0
 /** An edge becomes a number: one while the gate is open, zero while it is shut. A note
  * stream reaching it counts as open for as long as anything is held, which is the only
  * reading of a whole keyboard that a single number can carry. */
+type Settings = {
+  expression: string
+}
+
 export function GateToNumericModule (frameProps: ModuleFrameProps): JSX.Element {
+  const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
+  const { expression, setExpression, isValid, transform } = useExpression(loaded?.expression ?? 'i')
+  const transformRef = useRef(transform)
+  transformRef.current = transform
   const [value, setValue] = useState(CLOSED_VALUE)
   const emitter = useNumericEmitter(CLOSED_VALUE)
   const heldNoteNumbersRef = useRef<number[]>([])
   const listenerRef = useRef((portEvent: PortEvent) => {
     if (portEvent.kind === 'gate') {
-      const next = portEvent.isOpen ? OPEN_VALUE : CLOSED_VALUE
+      const next = transformRef.current(portEvent.isOpen ? OPEN_VALUE : CLOSED_VALUE)
       setValue(next)
       emitter.write(next)
       return
@@ -39,7 +50,9 @@ export function GateToNumericModule (frameProps: ModuleFrameProps): JSX.Element 
     heldNoteNumbersRef.current = portEvent.note.type === 'note-on'
       ? [...heldNoteNumbersRef.current, portEvent.note.noteNumber]
       : heldNoteNumbersRef.current.filter(noteNumber => noteNumber !== portEvent.note.noteNumber)
-    const next = heldNoteNumbersRef.current.length > 0 ? OPEN_VALUE : CLOSED_VALUE
+    const next = transformRef.current(
+      heldNoteNumbersRef.current.length > 0 ? OPEN_VALUE : CLOSED_VALUE
+    )
     setValue(next)
     emitter.write(next)
   })
@@ -54,15 +67,23 @@ export function GateToNumericModule (frameProps: ModuleFrameProps): JSX.Element 
     }
   }, [moduleId, emitter])
 
+  useModuleSettingsReader<Settings>(moduleId, { expression })
+
   return <SynthModule
     {...frameProps}
     title='Gate -> Numeric'
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: 'value', signalKind: 'numeric' }] }]}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['gate', 'note-stream'] }]}>
     <div className={c()}>
+      <ExpressionField
+        expression={expression}
+        isValid={isValid}
+        inputDescription='1 while open, 0 while shut'
+        onChanged={setExpression}
+      />
       <div className={c('reading')}>
         <span className={c('reading-name')}>value</span>
-        <span className={c('value')}>{value.toFixed(0)}</span>
+        <span className={c('value')}>{value.toFixed(4)}</span>
       </div>
     </div>
   </SynthModule>

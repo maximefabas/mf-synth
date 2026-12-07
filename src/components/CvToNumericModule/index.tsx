@@ -8,7 +8,10 @@ import {
   unregisterModuleNumeric,
   useNumericEmitter
 } from '../../numeric/index.js'
+import { useExpression } from '../../expression/index.js'
+import { ExpressionField } from '../ExpressionField/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { OUTPUT_PORT_ID } from '../../synth/index.js'
 import './styles.css'
 
@@ -31,7 +34,15 @@ function meanOf (samples: Float32Array): number {
  *
  * It reads the signal as it finds it, ±1 being what a full-scale control voltage comes
  * to. Scaling it to whatever a destination wants is the next block's business. */
+type Settings = {
+  expression: string
+}
+
 export function CvToNumericModule (frameProps: ModuleFrameProps): JSX.Element {
+  const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
+  const { expression, setExpression, isValid, transform } = useExpression(loaded?.expression ?? 'i')
+  const transformRef = useRef(transform)
+  transformRef.current = transform
   const [value, setValue] = useState(0)
   const emitter = useNumericEmitter(0)
   const analyserRef = useRef<Tone.Analyser | null>(null)
@@ -57,7 +68,7 @@ export function CvToNumericModule (frameProps: ModuleFrameProps): JSX.Element {
     let frameRequest = requestAnimationFrame(function read (): void {
       const analyser = analyserRef.current
       if (analyser !== null) {
-        const sampled = meanOf(analyser.getValue() as Float32Array)
+        const sampled = transformRef.current(meanOf(analyser.getValue() as Float32Array))
         emitter.write(sampled)
         setValue(previous => Math.abs(previous - sampled) < 0.0001 ? previous : sampled)
       }
@@ -66,12 +77,20 @@ export function CvToNumericModule (frameProps: ModuleFrameProps): JSX.Element {
     return () => cancelAnimationFrame(frameRequest)
   }, [emitter])
 
+  useModuleSettingsReader<Settings>(moduleId, { expression })
+
   return <SynthModule
     {...frameProps}
     title='CV -> Numeric'
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: 'value', signalKind: 'numeric' }] }]}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] }]}>
     <div className={c()}>
+      <ExpressionField
+        expression={expression}
+        isValid={isValid}
+        inputDescription='the sampled voltage, -1 to 1'
+        onChanged={setExpression}
+      />
       <div className={c('reading')}>
         <span className={c('reading-name')}>value</span>
         <span className={c('value')}>{value.toFixed(4)}</span>

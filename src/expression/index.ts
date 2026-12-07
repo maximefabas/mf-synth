@@ -1,3 +1,5 @@
+import { useMemo, useState } from 'preact/hooks'
+
 /** A small arithmetic parser, so a numeric block is written rather than assembled. `i`
  * is what arrives at the input; everything else is ordinary arithmetic.
  *
@@ -199,4 +201,25 @@ export function parseExpression (text: string): Node | null {
   const tokens = tokenize(text)
   if (tokens === null || tokens.length === 0) return null
   return new Parser(tokens).parse()
+}
+
+/** The expression as a module holds it: the text, whether it parses, and the transform
+ * to put a number through. An expression that does not parse passes its input straight
+ * out rather than swallowing it — the field says so in red, and a chain half-typed keeps
+ * working until it is finished. A result that is not finite comes out as zero, since
+ * nothing downstream can use an infinity. */
+export function useExpression (initialExpression: string): {
+  expression: string
+  setExpression: (expression: string) => void
+  isValid: boolean
+  transform: (value: number) => number
+} {
+  const [expression, setExpression] = useState(initialExpression)
+  const compiled = useMemo(() => parseExpression(expression), [expression])
+  const transform = useMemo(() => (value: number): number => {
+    if (compiled === null) return value
+    const result = compiled(value)
+    return Number.isFinite(result) ? result : 0
+  }, [compiled])
+  return { expression, setExpression, isValid: compiled !== null, transform }
 }

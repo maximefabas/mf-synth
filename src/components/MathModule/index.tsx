@@ -1,11 +1,8 @@
 import { type JSX } from 'preact'
-import { useEffect, useMemo, useState } from 'preact/hooks'
+import { useEffect } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
-import {
-  EXPRESSION_HELP,
-  INPUT_VARIABLE_NAME,
-  parseExpression
-} from '../../expression/index.js'
+import { INPUT_VARIABLE_NAME, useExpression } from '../../expression/index.js'
+import { ExpressionField } from '../ExpressionField/index.js'
 import {
   registerModuleNumeric,
   unregisterModuleNumeric,
@@ -35,11 +32,11 @@ type Settings = {
  * input, and input that becomes code is not something to ship. */
 export function MathModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
-  const [expression, setExpression] = useState(loaded?.expression ?? DEFAULT_EXPRESSION)
+  const { expression, setExpression, isValid, transform } = useExpression(
+    loaded?.expression ?? DEFAULT_EXPRESSION
+  )
   const emitter = useNumericEmitter(0)
   const { value, listener } = useNumericInput(frameProps.isPortDriven(INPUT_PORT_ID))
-
-  const compiled = useMemo(() => parseExpression(expression), [expression])
 
   const { moduleId } = frameProps
   useEffect(() => {
@@ -50,10 +47,10 @@ export function MathModule (frameProps: ModuleFrameProps): JSX.Element {
     return () => { unregisterModuleNumeric(moduleId) }
   }, [moduleId, emitter, listener])
 
-  const result = value === null || compiled === null ? null : compiled(value)
+  const result = value === null ? null : transform(value)
 
   useEffect(() => {
-    emitter.write(result === null || !Number.isFinite(result) ? 0 : result)
+    emitter.write(result ?? 0)
   }, [emitter, result])
 
   useModuleSettingsReader<Settings>(moduleId, { expression })
@@ -64,14 +61,12 @@ export function MathModule (frameProps: ModuleFrameProps): JSX.Element {
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: 'value', signalKind: 'numeric' }] }]}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['numeric'] }]}>
     <div className={c()}>
-      <input
-        className={c('expression', { invalid: compiled === null })}
-        type='text'
-        value={expression}
-        spellcheck={false}
-        onInput={e => setExpression(e.currentTarget.value)}
+      <ExpressionField
+        expression={expression}
+        isValid={isValid}
+        inputDescription='the number arriving'
+        onChanged={setExpression}
       />
-      <div className={c('help')}>{`${INPUT_VARIABLE_NAME} is the input  |  ${EXPRESSION_HELP}`}</div>
       <div className={c('reading')}>
         <span className={c('reading-name')}>in</span>
         <span className={c('value')}>{value === null ? '--' : value.toFixed(4)}</span>
@@ -79,7 +74,7 @@ export function MathModule (frameProps: ModuleFrameProps): JSX.Element {
       <div className={c('reading')}>
         <span className={c('reading-name')}>out</span>
         <span className={c('value')}>
-          {compiled === null ? 'does not parse' : result === null ? '--' : result.toFixed(4)}
+          {!isValid ? 'does not parse' : result === null ? '--' : result.toFixed(4)}
         </span>
       </div>
     </div>
