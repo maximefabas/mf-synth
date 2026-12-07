@@ -1,0 +1,47 @@
+.expression-editor {
+  display: flex;
+  flex-direction: column;
+  row-gap: 2px;
+}
+
+.expression-editor__step {
+  display: flex;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.expression-editor__step-name {
+  flex-grow: 0;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 8ch;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+.expression-editor__step-formula,
+.expression-editor__result {
+  flex-grow: 1;
+  flex-shrink: 1;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  font-family: inherit;
+  font-size: inherit;
+}
+
+/* A name that is not capitals, a formula that does not parse, or one reading something
+   nothing above it has named. */
+.expression-editor__step-name.expression-editor__step-name--invalid,
+.expression-editor__step-formula.expression-editor__step-formula--invalid,
+.expression-editor__result.expression-editor__result--invalid {
+  border-color: var(--cable-numeric-color);
+  color: var(--cable-numeric-color);
+}
+
+.expression-editor__help {
+  overflow-wrap: anywhere;
+  font-size: 10px;
+  line-height: 1.3;
+  opacity: 0.5;
+}

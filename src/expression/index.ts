@@ -233,22 +233,125 @@ export function compileExpression (text: string): CompiledExpression | null {
   return { evaluate: node, variables: [...parser.variables] }
 }
 
-/** The expression as a converter holds it: one input, named `IN`. An expression that
- * does not parse passes its input straight out rather than swallowing it — the field
- * says so in red, and a chain half-typed keeps working until it is finished. A result
- * that is not finite comes out as zero, since nothing downstream can use an infinity. */
-export function useExpression (initialExpression: string): {
-  expression: string
-  setExpression: (expression: string) => void
-  isValid: boolean
+export type NamedStep = {
+  name: string
+  formula: string
+}
+
+/** A whole expression as a block holds it: a few named steps and the result that reads
+ * them. One shape for every block that computes, so none of them can drift from the
+ * others by growing a feature the rest did not. */
+export type ExpressionProgram = {
+  steps: NamedStep[]
+  result: string
+}
+
+export const IDENTITY_EXPRESSION_PROGRAM: ExpressionProgram = {
+  steps: [],
+  result: INPUT_VARIABLE_NAME
+}
+
+function blankStep (): NamedStep {
+  return { name: '', formula: '' }
+}
+
+export function isBlankStep (step: NamedStep): boolean {
+  return step.name === '' && step.formula === ''
+}
+
+function isFilledStep (step: NamedStep): boolean {
+  return isVariableName(step.name) && step.formula !== ''
+}
+
+/** One blank line past the last one in use, as a merger's inputs are. */
+function withTrailingBlankStep (steps: NamedStep[]): NamedStep[] {
+  const kept = [...steps]
+  while (kept.length > 0 && isBlankStep(kept[kept.length - 1] ?? blankStep())) kept.pop()
+  return [...kept, blankStep()]
+}
+
+export type StepIssue = {
+  isNameInvalid: boolean
+  isFormulaInvalid: boolean
+  /** Names the formula reads that nothing above it has declared. Said out loud rather
+   * than read as zero, since a mistyped name is otherwise invisible. */
+  unknownVariables: string[]
+}
+
+export type ExpressionProgramState = {
+  program: ExpressionProgram
+  setStep: (stepIndex: number, step: NamedStep) => void
+  setResult: (result: string) => void
   transform: (value: number) => number
-} {
-  const [expression, setExpression] = useState(initialExpression)
-  const compiled = useMemo(() => compileExpression(expression), [expression])
+  isResultValid: boolean
+  declaredNames: string[]
+  stepIssueOf: (stepIndex: number) => StepIssue
+}
+
+/** The one place a block's arithmetic lives, whatever the block. A result that does not
+ * parse passes its input straight out rather than swallowing it — the field says so in
+ * red, and a chain half-typed keeps working until it is finished. A value that is not
+ * finite comes out as zero, since nothing downstream can use an infinity. */
+export function useExpressionProgram (initialProgram: ExpressionProgram): ExpressionProgramState {
+  const [steps, setSteps] = useState(() => withTrailingBlankStep(initialProgram.steps))
+  const [result, setResult] = useState(initialProgram.result)
+
+  const stepsKey = steps.map(step => `${step.name}=${step.formula}`).join('\n')
+  const compiledSteps = useMemo(
+    () => steps.map(step => isFilledStep(step)
+      ? { name: step.name, compiled: compileExpression(step.formula) }
+      : null),
+    [stepsKey]
+  )
+  const compiledResult = useMemo(() => compileExpression(result), [result])
+
+  const declaredNames = compiledSteps
+    .filter((step): step is { name: string, compiled: CompiledExpression | null } => step !== null)
+    .map(step => step.name)
+
   const transform = useMemo(() => (value: number): number => {
-    if (compiled === null) return value
-    const result = compiled.evaluate({ [INPUT_VARIABLE_NAME]: value })
-    return Number.isFinite(result) ? result : 0
-  }, [compiled])
-  return { expression, setExpression, isValid: compiled !== null, transform }
+    if (compiledResult === null) return value
+    // Built top down, so a step reads what the steps above it named and nothing below.
+    const scope: ExpressionScope = { [INPUT_VARIABLE_NAME]: value }
+    compiledSteps.forEach(step => {
+      if (step === null || step.compiled === null) return
+      const stepValue = step.compiled.evaluate(scope)
+      scope[step.name] = Number.isFinite(stepValue) ? stepValue : 0
+    })
+    const computed = compiledResult.evaluate(scope)
+    return Number.isFinite(computed) ? computed : 0
+  }, [compiledSteps, compiledResult])
+
+  function availableNamesAt (stepIndex: number): string[] {
+    return [INPUT_VARIABLE_NAME, ...declaredNames.slice(0, stepIndex)]
+  }
+
+  function unknownVariablesIn (formula: string, availableNames: string[]): string[] {
+    const compiled = compileExpression(formula)
+    if (compiled === null) return []
+    return compiled.variables.filter(variable => !availableNames.includes(variable))
+  }
+
+  return {
+    program: { steps, result },
+    setStep: (stepIndex, step) => setSteps(current => withTrailingBlankStep(
+      current.map((candidate, candidateIndex) => candidateIndex === stepIndex ? step : candidate)
+    )),
+    setResult,
+    transform,
+    isResultValid: compiledResult !== null,
+    declaredNames,
+    stepIssueOf: stepIndex => {
+      const step = steps[stepIndex] ?? blankStep()
+      const unknownVariables = step.formula === ''
+        ? []
+        : unknownVariablesIn(step.formula, availableNamesAt(stepIndex))
+      return {
+        isNameInvalid: step.name !== '' && !isVariableName(step.name),
+        isFormulaInvalid: step.formula !== ''
+          && (compileExpression(step.formula) === null || unknownVariables.length > 0),
+        unknownVariables
+      }
+    }
+  }
 }

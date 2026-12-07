@@ -8,8 +8,13 @@ import {
   unregisterModuleNumeric,
   useNumericEmitter
 } from '../../numeric/index.js'
-import { INPUT_VARIABLE_NAME, useExpression } from '../../expression/index.js'
-import { ExpressionField } from '../ExpressionField/index.js'
+import {
+  type ExpressionProgram,
+  IDENTITY_EXPRESSION_PROGRAM,
+  isBlankStep,
+  useExpressionProgram
+} from '../../expression/index.js'
+import { ExpressionEditor } from '../ExpressionEditor/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { OUTPUT_PORT_ID } from '../../synth/index.js'
@@ -35,12 +40,13 @@ function meanOf (samples: Float32Array): number {
  * It reads the signal as it finds it, ±1 being what a full-scale control voltage comes
  * to. Scaling it to whatever a destination wants is the next block's business. */
 type Settings = {
-  expression: string
+  program: ExpressionProgram
 }
 
 export function CvToNumericModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
-  const { expression, setExpression, isValid, transform } = useExpression(loaded?.expression ?? INPUT_VARIABLE_NAME)
+  const expressionProgram = useExpressionProgram(loaded?.program ?? IDENTITY_EXPRESSION_PROGRAM)
+  const { transform } = expressionProgram
   const transformRef = useRef(transform)
   transformRef.current = transform
   const [value, setValue] = useState(0)
@@ -80,7 +86,12 @@ export function CvToNumericModule (frameProps: ModuleFrameProps): JSX.Element {
     return () => cancelAnimationFrame(frameRequest)
   }, [emitter])
 
-  useModuleSettingsReader<Settings>(moduleId, { expression })
+  useModuleSettingsReader<Settings>(moduleId, {
+    program: {
+      steps: expressionProgram.program.steps.filter(step => !isBlankStep(step)),
+      result: expressionProgram.program.result
+    }
+  })
 
   return <SynthModule
     {...frameProps}
@@ -88,11 +99,9 @@ export function CvToNumericModule (frameProps: ModuleFrameProps): JSX.Element {
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: 'value', signalKind: 'numeric' }] }]}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] }]}>
     <div className={c()}>
-      <ExpressionField
-        expression={expression}
-        isValid={isValid}
-        inputDescription='IN, the sampled voltage from -1 to 1'
-        onChanged={setExpression}
+      <ExpressionEditor
+        state={expressionProgram}
+        inputDescription='the sampled voltage, -1 to 1'
       />
       <div className={c('reading')}>
         <span className={c('reading-name')}>out</span>

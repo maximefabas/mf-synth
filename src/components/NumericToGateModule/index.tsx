@@ -16,8 +16,13 @@ import {
   ParameterField,
   toggledParameterDisplay
 } from '../ParameterField/index.js'
-import { INPUT_VARIABLE_NAME, useExpression } from '../../expression/index.js'
-import { ExpressionField } from '../ExpressionField/index.js'
+import {
+  type ExpressionProgram,
+  IDENTITY_EXPRESSION_PROGRAM,
+  isBlankStep,
+  useExpressionProgram
+} from '../../expression/index.js'
+import { ExpressionEditor } from '../ExpressionEditor/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
@@ -34,7 +39,7 @@ const DEFAULT_THRESHOLD = 0.5
 
 type Settings = {
   threshold: number
-  expression: string
+  program: ExpressionProgram
 }
 
 /** A number becomes an edge by crossing a line. The gate fires on the crossing and not
@@ -43,7 +48,8 @@ type Settings = {
 export function NumericToGateModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [threshold, setThreshold] = useState(loaded?.threshold ?? DEFAULT_THRESHOLD)
-  const { expression, setExpression, isValid, transform } = useExpression(loaded?.expression ?? INPUT_VARIABLE_NAME)
+  const expressionProgram = useExpressionProgram(loaded?.program ?? IDENTITY_EXPRESSION_PROGRAM)
+  const { transform } = expressionProgram
   const [thresholdDisplay, setThresholdDisplay] = useState<ParameterDisplay>('range')
   const [isOpen, setIsOpen] = useState(false)
   const emitterRef = useRef(createPortEventEmitter())
@@ -73,7 +79,13 @@ export function NumericToGateModule (frameProps: ModuleFrameProps): JSX.Element 
     emitterRef.current.emit({ kind: 'gate', isOpen: shouldBeOpen })
   }, [value, threshold, transform])
 
-  useModuleSettingsReader<Settings>(moduleId, { threshold, expression })
+  useModuleSettingsReader<Settings>(moduleId, {
+    threshold,
+    program: {
+      steps: expressionProgram.program.steps.filter(step => !isBlankStep(step)),
+      result: expressionProgram.program.result
+    }
+  })
 
   return <SynthModule
     {...frameProps}
@@ -81,11 +93,9 @@ export function NumericToGateModule (frameProps: ModuleFrameProps): JSX.Element 
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: 'gate', signalKind: 'gate' }] }]}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['numeric'] }]}>
     <div className={c()}>
-      <ExpressionField
-        expression={expression}
-        isValid={isValid}
-        inputDescription='IN, the number arriving'
-        onChanged={setExpression}
+      <ExpressionEditor
+        state={expressionProgram}
+        inputDescription='the number arriving'
       />
       <div className={c('reading')}>
         <span className={c('reading-name')}>out</span>

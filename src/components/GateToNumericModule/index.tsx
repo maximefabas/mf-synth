@@ -11,8 +11,13 @@ import {
   unregisterModuleNumeric,
   useNumericEmitter
 } from '../../numeric/index.js'
-import { INPUT_VARIABLE_NAME, useExpression } from '../../expression/index.js'
-import { ExpressionField } from '../ExpressionField/index.js'
+import {
+  type ExpressionProgram,
+  IDENTITY_EXPRESSION_PROGRAM,
+  isBlankStep,
+  useExpressionProgram
+} from '../../expression/index.js'
+import { ExpressionEditor } from '../ExpressionEditor/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { OUTPUT_PORT_ID } from '../../synth/index.js'
@@ -29,12 +34,13 @@ const CLOSED_VALUE = 0
  * stream reaching it counts as open for as long as anything is held, which is the only
  * reading of a whole keyboard that a single number can carry. */
 type Settings = {
-  expression: string
+  program: ExpressionProgram
 }
 
 export function GateToNumericModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
-  const { expression, setExpression, isValid, transform } = useExpression(loaded?.expression ?? INPUT_VARIABLE_NAME)
+  const expressionProgram = useExpressionProgram(loaded?.program ?? IDENTITY_EXPRESSION_PROGRAM)
+  const { transform } = expressionProgram
   const transformRef = useRef(transform)
   transformRef.current = transform
   const [value, setValue] = useState(CLOSED_VALUE)
@@ -70,7 +76,12 @@ export function GateToNumericModule (frameProps: ModuleFrameProps): JSX.Element 
     }
   }, [moduleId, emitter])
 
-  useModuleSettingsReader<Settings>(moduleId, { expression })
+  useModuleSettingsReader<Settings>(moduleId, {
+    program: {
+      steps: expressionProgram.program.steps.filter(step => !isBlankStep(step)),
+      result: expressionProgram.program.result
+    }
+  })
 
   return <SynthModule
     {...frameProps}
@@ -78,11 +89,9 @@ export function GateToNumericModule (frameProps: ModuleFrameProps): JSX.Element 
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: 'value', signalKind: 'numeric' }] }]}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['gate', 'note-stream'] }]}>
     <div className={c()}>
-      <ExpressionField
-        expression={expression}
-        isValid={isValid}
-        inputDescription='IN, 1 while open and 0 while shut'
-        onChanged={setExpression}
+      <ExpressionEditor
+        state={expressionProgram}
+        inputDescription='1 while open and 0 while shut'
       />
       <div className={c('reading')}>
         <span className={c('reading-name')}>out</span>

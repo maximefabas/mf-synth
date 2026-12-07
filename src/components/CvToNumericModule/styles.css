@@ -1,6 +1,7 @@
 .cv-to-numeric-module {
   display: flex;
   flex-direction: column;
+  row-gap: 4px;
 }
 
 .cv-to-numeric-module__reading {
@@ -20,8 +21,4 @@
   flex-shrink: 1;
   min-width: 0;
   text-align: right;
-}
-
-.cv-to-numeric-module {
-  row-gap: 4px;
 }
