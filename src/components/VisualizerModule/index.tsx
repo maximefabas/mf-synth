@@ -17,14 +17,6 @@ const c = clss('visualizer-module')
 
 const INPUT_PORT_ID = 'input'
 
-export const VISUALIZER_MODES = ['value', 'scope', 'meter'] as const
-
-export type VisualizerMode = (typeof VISUALIZER_MODES)[number]
-
-function isVisualizerMode (value: string): value is VisualizerMode {
-  return (VISUALIZER_MODES as readonly string[]).includes(value)
-}
-
 const WAVEFORM_SAMPLE_COUNT = 1024
 const SCOPE_LINE_WIDTH = 2
 const SCOPE_LINE_COLOR = '#0000ff'
@@ -64,15 +56,15 @@ function drawScope (canvas: HTMLCanvasElement, samples: Float32Array): void {
   context.stroke()
 }
 
-/** What its in port carries, read back and shown. Its out replicates its in exactly —
- * a unity gain with an analyser tapped off it — so it reads a patch without altering
- * it, the way a scope's thru does.
+/** What its in port carries, read back three ways at once. Its out replicates its in
+ * exactly — a unity gain with an analyser tapped off it — so it reads a patch without
+ * altering it, the way a scope's thru does.
  *
- * `value` is the only reading that means anything on a control signal, where the whole
- * buffer holds one number; on an audio signal it averages to nothing, which is itself
- * the answer, and `scope` is what to look at instead. */
+ * The three readings answer different signals, which is why they are shown together
+ * rather than chosen between: `value` is the whole of a control signal, where the buffer
+ * holds one number, and averages to nothing on an audio one; the scope is what to read
+ * an audio signal by; the meter says how loud it is. */
 export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
-  const [mode, setMode] = useState<VisualizerMode>('value')
   const [value, setValue] = useState(0)
   const [channelDecibels, setChannelDecibels] = useState<number[]>(
     Array.from({ length: METER_CHANNEL_COUNT }, () => MIN_STRIP_VOLUME_DECIBELS)
@@ -104,25 +96,26 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
     }
   }, [moduleId])
 
-  // Web Audio analysis is pull-based, so a reading is taken once a frame. `scope` draws
-  // straight to its canvas rather than through state: sixty renders a second to move a
-  // line is work nobody needs done.
+  // Web Audio analysis is pull-based, so every reading is taken once a frame. The scope
+  // draws straight to its canvas rather than through state: sixty renders a second to
+  // move a line is work nobody needs done.
   useEffect(() => {
     let frameRequest = requestAnimationFrame(function read (): void {
       const waveform = waveformRef.current
       const meter = meterRef.current
-      if (mode === 'meter' && meter !== null) {
+      if (meter !== null) {
         const level = meter.getValue()
         setChannelDecibels(typeof level === 'number' ? [level] : level)
       }
-      if (mode === 'value' && waveform !== null) setValue(meanOf(waveform.getValue()))
-      if (mode === 'scope' && waveform !== null && scopeRef.current !== null) {
-        drawScope(scopeRef.current, waveform.getValue())
+      if (waveform !== null) {
+        const samples = waveform.getValue()
+        setValue(meanOf(samples))
+        if (scopeRef.current !== null) drawScope(scopeRef.current, samples)
       }
       frameRequest = requestAnimationFrame(read)
     })
     return () => cancelAnimationFrame(frameRequest)
-  }, [mode])
+  }, [])
 
   return <SynthModule
     {...frameProps}
@@ -130,31 +123,22 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
     outBands={[{ ports: [{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }] }]}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] }]}>
     <div className={c()}>
-      <label className={c('control')}>
-        <span className={c('control-name')}>mode</span>
-        <select
-          value={mode}
-          onChange={e => {
-            const chosen = e.currentTarget.value
-            if (isVisualizerMode(chosen)) setMode(chosen)
-          }}>
-          {VISUALIZER_MODES.map(candidate => <option
-            key={candidate}
-            value={candidate}>
-            {candidate}
-          </option>)}
-        </select>
-      </label>
-      {mode === 'value' && <div className={c('value')}>{value.toFixed(4)}</div>}
-      {mode === 'scope' && <canvas
+      <div className={c('reading')}>
+        <span className={c('reading-name')}>value</span>
+        <span className={c('value')}>{value.toFixed(4)}</span>
+      </div>
+      <canvas
         ref={scopeRef}
         className={c('scope')}
-      />}
-      {mode === 'meter' && <LevelMeter
-        channelDecibels={channelDecibels}
-        minDecibels={MIN_STRIP_VOLUME_DECIBELS}
-        maxDecibels={MAX_STRIP_VOLUME_DECIBELS}
-      />}
+      />
+      <div className={c('reading')}>
+        <span className={c('reading-name')}>level</span>
+        <LevelMeter
+          channelDecibels={channelDecibels}
+          minDecibels={MIN_STRIP_VOLUME_DECIBELS}
+          maxDecibels={MAX_STRIP_VOLUME_DECIBELS}
+        />
+      </div>
     </div>
   </SynthModule>
 }
