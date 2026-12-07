@@ -1,6 +1,8 @@
 import { type JSX } from 'preact'
-import { useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import * as Tone from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
+import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
 import {
   type ParameterDisplay,
   ParameterField,
@@ -10,6 +12,7 @@ import {
   type ModuleFrameProps,
   SynthModule
 } from '../SynthModule/index.js'
+import type { ToneOscillatorType } from 'tone'
 import {
   isOscillatorTypeChoice,
   MAIN_OUT_PORT_ID,
@@ -45,6 +48,23 @@ const DEFAULT_PORT_DISPLAYS: Record<PortId, ParameterDisplay> = {
   detune: 'range'
 }
 
+/** Tone spells the waveform and its partial count into one string — `sine4` — and reads
+ * `custom` off the `partials` array instead of a named curve. */
+function composeOscillatorType (
+  oscillatorType: OscillatorTypeChoice,
+  partialCount: number
+): ToneOscillatorType {
+  if (oscillatorType === 'custom') return 'custom'
+  return (partialCount === 0 ? oscillatorType : `${oscillatorType}${partialCount}`) as ToneOscillatorType
+}
+
+function parsePartials (partials: string): number[] {
+  return partials
+    .split(',')
+    .map(amplitude => Number(amplitude.trim()))
+    .filter(amplitude => Number.isFinite(amplitude))
+}
+
 // [WIP] `volume` is a control rather than a drivable in, and the reason is a unit
 // mismatch: Tone's is a `Param<"decibels">` whose underlying AudioParam is a gain node's
 // linear gain, so a cable would add linear where the control sets decibels. Amplitude
@@ -63,6 +83,42 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   const [volumeDecibels, setVolumeDecibels] = useState(DEFAULT_VOLUME_DECIBELS)
   const [volumeDisplay, setVolumeDisplay] = useState<ParameterDisplay>('range')
   const [portDisplays, setPortDisplays] = useState(DEFAULT_PORT_DISPLAYS)
+  const oscillatorRef = useRef<Tone.Oscillator | null>(null)
+
+  const { moduleId } = frameProps
+  useEffect(() => {
+    const oscillator = new Tone.Oscillator({ frequency: 0, type: DEFAULT_OSCILLATOR_TYPE })
+    oscillator.start()
+    oscillatorRef.current = oscillator
+    registerModuleAudio(moduleId, {
+      outputs: { [MAIN_OUT_PORT_ID]: oscillator },
+      inputs: { frequency: oscillator.frequency, detune: oscillator.detune }
+    })
+    return () => {
+      unregisterModuleAudio(moduleId)
+      oscillator.dispose()
+      oscillatorRef.current = null
+    }
+  }, [moduleId])
+
+  // An unset drivable parameter is zero, not a default nobody picked — and zero is the
+  // right base under a cable, since Web Audio sums the two.
+  useEffect(() => {
+    const oscillator = oscillatorRef.current
+    if (oscillator === null) return
+    oscillator.frequency.value = frequencyHertz ?? 0
+    oscillator.detune.value = detuneCents ?? 0
+  }, [frequencyHertz, detuneCents])
+
+  useEffect(() => {
+    const oscillator = oscillatorRef.current
+    if (oscillator === null) return
+    if (oscillatorType === 'custom') oscillator.partials = parsePartials(partials)
+    else oscillator.type = composeOscillatorType(oscillatorType, partialCount)
+    oscillator.phase = phaseDegrees
+    oscillator.volume.value = volumeDecibels
+    oscillator.mute = isMuted
+  }, [oscillatorType, partialCount, partials, phaseDegrees, volumeDecibels, isMuted])
   const [partialCountDisplay, setPartialCountDisplay] = useState<ParameterDisplay>('range')
   const [phaseDisplay, setPhaseDisplay] = useState<ParameterDisplay>('range')
 

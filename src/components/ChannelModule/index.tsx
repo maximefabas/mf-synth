@@ -1,6 +1,15 @@
 import { type JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
+import {
+  DEFAULT_STRIP_VOLUME_DECIBELS,
+  MAX_STRIP_PAN,
+  MAX_STRIP_VOLUME_DECIBELS,
+  MIN_STRIP_PAN,
+  MIN_STRIP_VOLUME_DECIBELS,
+  STRIP_PAN_STEP,
+  useChannelStrip
+} from '../../audio/strip.js'
 import { LevelMeter } from '../LevelMeter/index.js'
 import {
   type ParameterDisplay,
@@ -13,30 +22,25 @@ import './styles.css'
 
 const c = clss('channel-module')
 
-const MIN_VOLUME_DECIBELS = -60
-const MAX_VOLUME_DECIBELS = 6
-const DEFAULT_VOLUME_DECIBELS = 0
-
-const MIN_PAN = -1
-const MAX_PAN = 1
-const PAN_STEP = 0.01
-
-// [WIP] The meter reads silence until something upstream produces a signal. What will
-// drive it is a Tone.Meter the channel's own gain feeds, polled on requestAnimationFrame
-// — Web Audio analysis is pull-based, so there is no event to subscribe to.
-const SILENT_METER_DECIBELS = MIN_VOLUME_DECIBELS
 
 // [WIP] `volume` is a control and not a drivable in, where `pan` is the reverse: Tone's
 // volume is a `Param<"decibels">` whose underlying AudioParam is a linear gain, so a
 // cable and the control would not sum in the same units, where `pan` is a
 // `Param<"audioRange">` and means the same -1..1 on both sides.
 export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
-  const [volumeDecibels, setVolumeDecibels] = useState(DEFAULT_VOLUME_DECIBELS)
+  const [volumeDecibels, setVolumeDecibels] = useState(DEFAULT_STRIP_VOLUME_DECIBELS)
   const [volumeDisplay, setVolumeDisplay] = useState<ParameterDisplay>('range')
   const [pan, setPan] = useState<number | null>(null)
   const [panDisplay, setPanDisplay] = useState<ParameterDisplay>('range')
   const [isMuted, setIsMuted] = useState(false)
-  const meterDecibels = SILENT_METER_DECIBELS
+  const { meterDecibels, contextState } = useChannelStrip({
+    moduleId: frameProps.moduleId,
+    reachesDestination: false,
+    outPortId: MAIN_OUT_PORT_ID,
+    volumeDecibels,
+    pan,
+    isMuted
+  })
 
   return <SynthModule
     {...frameProps}
@@ -45,8 +49,8 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
       ports: [{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }],
       reading: <LevelMeter
         decibels={meterDecibels}
-        minDecibels={MIN_VOLUME_DECIBELS}
-        maxDecibels={MAX_VOLUME_DECIBELS}
+        minDecibels={MIN_STRIP_VOLUME_DECIBELS}
+        maxDecibels={MAX_STRIP_VOLUME_DECIBELS}
       />
     }]}
     inPorts={[
@@ -57,9 +61,9 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
         onNameClicked: () => setPanDisplay(toggledParameterDisplay(panDisplay)),
         control: <ParameterField
           value={pan}
-          min={MIN_PAN}
-          max={MAX_PAN}
-          step={PAN_STEP}
+          min={MIN_STRIP_PAN}
+          max={MAX_STRIP_PAN}
+          step={STRIP_PAN_STEP}
           unit='L..R'
           showsPositiveSign
           display={panDisplay}
@@ -80,14 +84,14 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
         </button>
         <ParameterField
           value={volumeDecibels}
-          min={MIN_VOLUME_DECIBELS}
-          max={MAX_VOLUME_DECIBELS}
+          min={MIN_STRIP_VOLUME_DECIBELS}
+          max={MAX_STRIP_VOLUME_DECIBELS}
           step={1}
           unit='dB'
           showsPositiveSign
           display={volumeDisplay}
-          unsetSliderValue={DEFAULT_VOLUME_DECIBELS}
-          onChanged={value => setVolumeDecibels(value ?? DEFAULT_VOLUME_DECIBELS)}
+          unsetSliderValue={DEFAULT_STRIP_VOLUME_DECIBELS}
+          onChanged={value => setVolumeDecibels(value ?? DEFAULT_STRIP_VOLUME_DECIBELS)}
         />
       </div>
       <label className={c('control')}>

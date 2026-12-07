@@ -91,6 +91,9 @@ export type ModuleInPort = {
 }
 
 export type ModuleFrameProps = {
+  /** What a module registers its Tone nodes under, so the artboard's cables can find
+   * them. The frame itself has no use for it. */
+  moduleId: string
   x: number
   y: number
   onMoved: (position: { x: number, y: number }) => void
@@ -174,6 +177,7 @@ export function SynthModule ({
   title,
   outBands,
   inPorts,
+  moduleId: unusedModuleId,
   x,
   y,
   onMoved,

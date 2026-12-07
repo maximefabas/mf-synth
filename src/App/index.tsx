@@ -1,6 +1,7 @@
 import { type JSX } from 'preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
+import { applyAudioConnections, startAudio } from '../audio/index.js'
 import { ChannelModule } from '../components/ChannelModule/index.js'
 import { KeyboardModule } from '../components/KeyboardModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
@@ -149,6 +150,15 @@ export function App (): JSX.Element {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
+
+  // The patch becomes a real graph here, and nowhere else: every other piece of this
+  // file deals in state, and this one line is where that state reaches Web Audio.
+  useEffect(() => {
+    applyAudioConnections(Object.fromEntries(connections.map(connection => [
+      connection.id,
+      { source: connection.source, destination: connection.destination }
+    ])))
+  }, [connections])
 
   const resizeModule = useCallback((id: string, size: { height: number }): void => {
     setModuleHeights(current => current[id] === size.height
@@ -383,8 +393,10 @@ export function App (): JSX.Element {
     style={{ '--PRV-width': `${width}px`, '--PRV-height': `${height}px` }}
     onClick={handleArtboardClick}
     onContextMenu={handleArtboardContextMenu}
+    onPointerDown={() => { void startAudio() }}
     onPointerMove={handleArtboardPointerMove}>
     {modulesInRenderOrder.map(placedModule => renderModule(placedModule, {
+      moduleId: placedModule.id,
       stackingIndex: placedModules.indexOf(placedModule) + 1,
       x: placedModule.x,
       y: placedModule.y,

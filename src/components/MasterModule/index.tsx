@@ -1,6 +1,15 @@
 import { type JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
+import {
+  DEFAULT_STRIP_VOLUME_DECIBELS,
+  MAX_STRIP_PAN,
+  MAX_STRIP_VOLUME_DECIBELS,
+  MIN_STRIP_PAN,
+  MIN_STRIP_VOLUME_DECIBELS,
+  STRIP_PAN_STEP,
+  useChannelStrip
+} from '../../audio/strip.js'
 import { LevelMeter } from '../LevelMeter/index.js'
 import {
   type ParameterDisplay,
@@ -12,27 +21,24 @@ import './styles.css'
 
 const c = clss('master-module')
 
-const MIN_VOLUME_DECIBELS = -60
-const MAX_VOLUME_DECIBELS = 6
-const DEFAULT_VOLUME_DECIBELS = 0
-
-const MIN_PAN = -1
-const MAX_PAN = 1
-const PAN_STEP = 0.01
-
-// [WIP] Reads silence until something upstream produces a signal, like the channel's.
-const SILENT_METER_DECIBELS = MIN_VOLUME_DECIBELS
 
 // [WIP] The last brick before the speakers: this is the module that will hold
 // `Tone.getDestination()`, and the only one whose output leaves the patch. Nothing
 // reaches the destination yet.
 export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
-  const [volumeDecibels, setVolumeDecibels] = useState(DEFAULT_VOLUME_DECIBELS)
+  const [volumeDecibels, setVolumeDecibels] = useState(DEFAULT_STRIP_VOLUME_DECIBELS)
   const [volumeDisplay, setVolumeDisplay] = useState<ParameterDisplay>('range')
   const [pan, setPan] = useState<number | null>(null)
   const [panDisplay, setPanDisplay] = useState<ParameterDisplay>('range')
   const [isMuted, setIsMuted] = useState(false)
-  const meterDecibels = SILENT_METER_DECIBELS
+  const { meterDecibels, contextState } = useChannelStrip({
+    moduleId: frameProps.moduleId,
+    reachesDestination: true,
+    outPortId: undefined,
+    volumeDecibels,
+    pan,
+    isMuted
+  })
 
   return <SynthModule
     {...frameProps}
@@ -46,9 +52,9 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
         onNameClicked: () => setPanDisplay(toggledParameterDisplay(panDisplay)),
         control: <ParameterField
           value={pan}
-          min={MIN_PAN}
-          max={MAX_PAN}
-          step={PAN_STEP}
+          min={MIN_STRIP_PAN}
+          max={MAX_STRIP_PAN}
+          step={STRIP_PAN_STEP}
           unit='L..R'
           showsPositiveSign
           display={panDisplay}
@@ -69,14 +75,14 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
         </button>
         <ParameterField
           value={volumeDecibels}
-          min={MIN_VOLUME_DECIBELS}
-          max={MAX_VOLUME_DECIBELS}
+          min={MIN_STRIP_VOLUME_DECIBELS}
+          max={MAX_STRIP_VOLUME_DECIBELS}
           step={1}
           unit='dB'
           showsPositiveSign
           display={volumeDisplay}
-          unsetSliderValue={DEFAULT_VOLUME_DECIBELS}
-          onChanged={value => setVolumeDecibels(value ?? DEFAULT_VOLUME_DECIBELS)}
+          unsetSliderValue={DEFAULT_STRIP_VOLUME_DECIBELS}
+          onChanged={value => setVolumeDecibels(value ?? DEFAULT_STRIP_VOLUME_DECIBELS)}
         />
       </div>
       <label className={c('control')}>
@@ -87,13 +93,19 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
           onInput={e => setIsMuted(e.currentTarget.checked)}
         />
       </label>
+      {/* A browser keeps a page silent until someone has touched it, so this reads
+          `suspended` until the first press anywhere on the artboard. */}
+      <label className={c('control')}>
+        <span className={c('control-name')}>audio</span>
+        <span>{contextState}</span>
+      </label>
       {/* The master has no out band to hang a meter from, so its own goes here. */}
       <div className={c('control')}>
         <span className={c('control-name')}>out</span>
         <LevelMeter
           decibels={meterDecibels}
-          minDecibels={MIN_VOLUME_DECIBELS}
-          maxDecibels={MAX_VOLUME_DECIBELS}
+          minDecibels={MIN_STRIP_VOLUME_DECIBELS}
+          maxDecibels={MAX_STRIP_VOLUME_DECIBELS}
         />
       </div>
     </div>

@@ -1,6 +1,8 @@
 import { type JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
+import * as Tone from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
+import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
 import {
   type ParameterDisplay,
   ParameterField,
@@ -63,6 +65,27 @@ const DEFAULT_VOICE_OVERFLOW: VoiceOverflow = 'steal'
 
 const IDLE_VOICE_READING = '--'
 
+/** MIDI counts velocity to 127 and a cable carries nothing of the sort, so the jack puts
+ * out the same 0..1 a rack would — a full-scale control voltage. */
+const MAX_VELOCITY = 127
+
+type VoiceSignals = {
+  pitch: Tone.Signal<'frequency'>
+  velocity: Tone.Signal<'number'>
+}
+
+function voicePitchPortId (voiceIndex: number): string {
+  return `voice-${voiceIndex}-pitch`
+}
+
+function voiceGatePortId (voiceIndex: number): string {
+  return `voice-${voiceIndex}-gate`
+}
+
+function voiceVelocityPortId (voiceIndex: number): string {
+  return `voice-${voiceIndex}-velocity`
+}
+
 /** A held key keeps the note it was pressed with, so shifting octave mid-press cannot
  * leave a note-on without its matching note-off. */
 type HeldKey = HeldNote & { keyboardCode: string }
@@ -73,9 +96,9 @@ function voiceOutBands (voiceCount: number): ModuleOutBand[] {
   for (let voiceIndex = 0; voiceIndex < voiceCount; voiceIndex += 1) {
     bands.push({
       ports: [
-        { id: `voice-${voiceIndex}-pitch`, name: 'pitch', signalKind: 'signal' },
-        { id: `voice-${voiceIndex}-gate`, name: 'gate', signalKind: 'gate' },
-        { id: `voice-${voiceIndex}-velocity`, name: 'velocity', signalKind: 'signal' }
+        { id: voicePitchPortId(voiceIndex), name: 'pitch', signalKind: 'signal' },
+        { id: voiceGatePortId(voiceIndex), name: 'gate', signalKind: 'gate' },
+        { id: voiceVelocityPortId(voiceIndex), name: 'velocity', signalKind: 'signal' }
       ]
     })
   }
@@ -106,6 +129,30 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   // on an octave change, and a Map keyed by physical key is what a keyup can look in.
   const heldKeysByCode = useRef(new Map<string, HeldKey>())
   const nextPressOrder = useRef(0)
+  const voiceSignalsRef = useRef<VoiceSignals[]>([])
+
+  const { moduleId } = frameProps
+  useEffect(() => {
+    const voiceSignals: VoiceSignals[] = Array.from({ length: voiceCount }, () => ({
+      pitch: new Tone.Signal({ value: 0, units: 'frequency' }),
+      velocity: new Tone.Signal({ value: 0, units: 'number' })
+    }))
+    voiceSignalsRef.current = voiceSignals
+    const outputs: Record<string, Tone.Signal<'frequency'> | Tone.Signal<'number'>> = {}
+    voiceSignals.forEach((signals, voiceIndex) => {
+      outputs[voicePitchPortId(voiceIndex)] = signals.pitch
+      outputs[voiceVelocityPortId(voiceIndex)] = signals.velocity
+    })
+    registerModuleAudio(moduleId, { outputs, inputs: {} })
+    return () => {
+      unregisterModuleAudio(moduleId)
+      voiceSignals.forEach(signals => {
+        signals.pitch.dispose()
+        signals.velocity.dispose()
+      })
+      voiceSignalsRef.current = []
+    }
+  }, [moduleId, voiceCount])
 
   // The listeners below bind once and read what moves through this ref. Listing any of
   // it as a dependency would rebind them, and they release everything held when they
@@ -127,6 +174,18 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   useEffect(() => {
     setAllocation(current => allocateVoices(heldKeys, voiceCount, notePriority, voiceOverflow, current))
   }, [heldKeys, voiceCount, notePriority, voiceOverflow])
+
+  // A released voice keeps the pitch it was last given, as a keyboard's CV out does: it
+  // is the gate that says a note has ended, not the pitch going anywhere. Until an
+  // envelope exists to be closed by that gate, a patched oscillator drones.
+  useEffect(() => {
+    voiceSignalsRef.current.forEach((signals, voiceIndex) => {
+      const heldKey = allocation[voiceIndex] ?? null
+      if (heldKey === null) return
+      signals.pitch.value = frequencyOf(heldKey.noteNumber)
+      signals.velocity.value = heldKey.velocity / MAX_VELOCITY
+    })
+  }, [allocation, temperament, rootPitchClass, referenceFrequency])
 
   useEffect(() => {
     function refreshHeldKeys (): void {

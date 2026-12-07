@@ -1,6 +1,8 @@
 import { type JSX } from 'preact'
-import { useEffect, useState } from 'preact/hooks'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import * as Tone from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
+import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
 import {
   type ModuleFrameProps,
   type ModuleInPort,
@@ -22,6 +24,18 @@ function inputPortId (inputIndex: number): string {
  * never shifts the ones below it onto other bands. */
 export function MergerModule (frameProps: ModuleFrameProps): JSX.Element {
   const [inputCount, setInputCount] = useState(1)
+  const gainRef = useRef<Tone.Gain | null>(null)
+
+  const { moduleId } = frameProps
+  useEffect(() => {
+    const gain = new Tone.Gain(1)
+    gainRef.current = gain
+    return () => {
+      unregisterModuleAudio(moduleId)
+      gain.dispose()
+      gainRef.current = null
+    }
+  }, [moduleId])
 
   const drivenInputs = Array.from(
     { length: inputCount },
@@ -32,6 +46,18 @@ export function MergerModule (frameProps: ModuleFrameProps): JSX.Element {
   useEffect(() => {
     if (requiredInputCount !== inputCount) setInputCount(requiredInputCount)
   }, [requiredInputCount, inputCount])
+
+  // Every input is the same gain node: Web Audio sums what reaches one input, which is
+  // the whole of what a passive merge does.
+  useEffect(() => {
+    const gain = gainRef.current
+    if (gain === null) return
+    const inputs: Record<string, Tone.Gain> = {}
+    for (let inputIndex = 0; inputIndex < inputCount; inputIndex += 1) {
+      inputs[inputPortId(inputIndex)] = gain
+    }
+    registerModuleAudio(moduleId, { outputs: { [MAIN_OUT_PORT_ID]: gain }, inputs })
+  }, [moduleId, inputCount])
 
   const inPorts: ModuleInPort[] = drivenInputs.map((unusedValue, inputIndex) => ({
     id: inputPortId(inputIndex),
