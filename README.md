@@ -184,7 +184,10 @@ otherwise reach for a cable, so the jack beside it keeps its own meaning. In sli
 form, the reading sits between the slider and the unit, fixed at the width of the
 longest figure the bounds can produce so the slider never resizes mid-drag.
 `components/ParameterField/` is that control, and it is the same one in a parameter band
-and in a controls band.
+and in a controls band — `frequency`, `detune` and `volume` on the oscillator, its
+`phase` and its `partials` count, and the channel's `volume`. It takes no unit where the
+figure stands on its own, or where what follows it belongs to the module: `partials`
+reads `all` at 0, which is a meaning rather than a unit.
 
 **A slider has no position for « unset ».** A drivable parameter starts without a value,
 so the slider borrows a position — 440 Hz, 0 cents, 0 dB — and the reading beside it
@@ -256,7 +259,7 @@ blocks deliberately skipped.
   | | | |
   | --- | --- | --- |
   | `type` | `sine`/`square`/`sawtooth`/`triangle`/`custom` | decides the two below |
-  | `partials` | 0-32, 0 reading as `all` | **only when type is not `custom`** |
+  | `partials` | 0-32, a slider, 0 reading as `all` | **only when type is not `custom`** |
   | `partials` | comma-separated amplitudes | **only when type is `custom`** |
   | `phase` | 0-360 degrees, a slider | always |
   | `mute` | boolean | always |

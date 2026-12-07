@@ -57,6 +57,7 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   const [detuneCents, setDetuneCents] = useState<number | null>(null)
   const [volumeDecibels, setVolumeDecibels] = useState<number | null>(null)
   const [portDisplays, setPortDisplays] = useState(DEFAULT_PORT_DISPLAYS)
+  const [partialCountDisplay, setPartialCountDisplay] = useState<ParameterDisplay>('range')
 
   function togglePortDisplay (portId: PortId): void {
     setPortDisplays(current => ({
@@ -138,19 +139,24 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
           </option>)}
         </select>
       </label>
-      {oscillatorType !== 'custom' && <label className={c('control')}>
-        <span className={c('control-name')}>partials</span>
-        <input
-          className={c('control-field')}
-          type='number'
+      {oscillatorType !== 'custom' && <div className={c('control')}>
+        <button
+          className={c('control-name', 'toggle')}
+          type='button'
+          onClick={() => setPartialCountDisplay(toggledParameterDisplay(partialCountDisplay))}>
+          partials
+        </button>
+        <ParameterField
+          value={partialCount}
           min={0}
           max={MAX_PARTIAL_COUNT}
           step={1}
-          value={partialCount}
-          onInput={e => setPartialCount(Number(e.currentTarget.value))}
+          display={partialCountDisplay}
+          unsetSliderValue={DEFAULT_PARTIAL_COUNT}
+          onChanged={value => setPartialCount(value ?? DEFAULT_PARTIAL_COUNT)}
         />
         <span className={c('control-hint')}>{partialCount === 0 ? 'all' : ''}</span>
-      </label>}
+      </div>}
       {oscillatorType === 'custom' && <label className={c('control')}>
         <span className={c('control-name')}>partials</span>
         <input

@@ -43,7 +43,9 @@ type Props = {
   min: number
   max: number
   step: number
-  unit: string
+  /** Left out where the figure stands on its own, or where what follows it is the
+   * module's own business rather than a unit. */
+  unit?: string
   display: ParameterDisplay
   scale?: ParameterScale
   showsPositiveSign?: boolean
@@ -107,6 +109,6 @@ export function ParameterField ({
         {value === null ? UNSET_VALUE_READING : formatValue(value, showsPositiveSign)}
       </span>
     </>}
-    <span className={c('unit')}>{unit}</span>
+    {unit !== undefined && <span className={c('unit')}>{unit}</span>}
   </div>
 }

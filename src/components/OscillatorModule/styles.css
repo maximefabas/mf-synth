@@ -19,10 +19,21 @@
   min-width: 8ch;
 }
 
-.oscillator-module__control-field {
-  flex-grow: 0;
-  flex-shrink: 0;
-  width: 8ch;
+/* The name of a control that reads two ways. The dotted underline is the only thing
+   that says so, since nothing else distinguishes it from a plain name. */
+.oscillator-module__control-name.oscillator-module__control-name--toggle {
+  padding: 0;
+  border-width: 0;
+  border-style: none;
+  background-color: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: left;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  cursor: pointer;
 }
 
 .oscillator-module__control-wide-field {
