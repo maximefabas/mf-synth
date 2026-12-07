@@ -78,7 +78,7 @@ would break the moment the link does.
 | 3 | mixer | **The `Mixer` block that should sit between the channels and `Master`.** Ignored while there is a single channel, and a gap to fill the moment there is a second |
 | 4 | master | **The `Master` block, the last brick before the speakers.** Ignored for now and treated as always unmuted at +0 dB, so `Channel` talks straight to the destination |
 | 5 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
-| 6 | polyphony | Voice allocation. One chain is one voice, as in hardware, and `Tone.PolySynth` only wraps *instruments* — not a graph assembled by hand. Separate question from several instruments at once, which is also not asked yet |
+| 6 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of oscillator + envelope + gain, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
 
 ## No Tone.js shorthands
 
@@ -96,9 +96,9 @@ successive `connect()` calls rather than `chain()`.
 
 ## The keyboard
 
-**There is no on-screen piano.** A `Keyboard listener` module does the listening: it
-binds the computer keyboard while it is on the canvas, emits `note-on` / `note-off`, and
-lists the notes currently held, lowest first.
+**There is no on-screen piano.** A `Keyboard` module does the listening: it binds the
+computer keyboard while it is on the canvas, emits `note-on` / `note-off`, allocates the
+held notes across its voices, and lists what each voice carries.
 
 - `computer-keyboard/` holds the mapping, 20 keys, `C3` to `G4`. Each entry carries the
   AZERTY character the key prints *and* the physical `event.code` that character sits
@@ -113,22 +113,28 @@ A held key keeps the note it was pressed with, so shifting octave mid-press cann
 a `note-on` without its `note-off`; losing window focus, or deleting the module, releases
 everything held, for the same reason.
 
-**Each listener module binds the keyboard itself**, so two of them both answer the same
-key — which is the modular reading, two devices listening to one input, rather than a
-bug.
+**Each keyboard module binds the computer keyboard itself**, so two of them both answer
+the same key — which is the modular reading, two devices listening to one input, rather
+than a bug.
 
 ### Two kinds of cable
 
 Tone carries **signals** through `connect()` and **note events** through method calls —
 `triggerAttack` / `triggerRelease`. They are not the same substance, and there is no
-`connect()` for the second. So a keyboard listener's `out` is an event wire, not an
-audio one, and the patchboard will have to tell them apart. Nothing does yet: the
-`[WIP]` on `canConnect` carries it.
+`connect()` for the second. `SignalKind` is where the patchboard tells them apart, and
+`canConnect` refuses the crossings.
 
 In hardware the distinction does not exist — a keyboard emits CV and Gate as real
-voltages, and the cable to a VCO's 1V/oct input is a genuine patch. The purist route
-here is possible too: a `Tone.Signal` of frequency into `oscillator.frequency` plus a
-gate into a gain. It buys fidelity and costs polyphony.
+voltages, and the cable to a VCO's 1V/oct input is a genuine patch. **The keyboard takes
+the purist route**: its `pitch` is a frequency in hertz and connects into
+`oscillator.frequency` as any signal would, its `gate` is an event and waits for an
+envelope. Both halves of one voice, patched separately, which is also what makes
+polyphony N copies of the whole chain rather than one box.
+
+A pitch cable reads nicely against the rule that a cable **sums** with the parameter's
+base value: the cable sets the note, and the control beside it becomes a tuning offset
+in hertz, which is what the knob does on a hardware oscillator. The sensible base under
+a pitch cable is therefore 0.
 
 ## The rack
 
@@ -147,28 +153,50 @@ click and deleted from their own header.
   removes it.
 
 `components/SynthModule/` is the block every module is drawn in: 1px black border, a
-header band, a controls band, then **one band per drivable input**, all divided by rules
+header band carrying only the name and the `x`, then **out bands stacked under it**, a
+controls band, and **in bands stacked against the bottom edge**, all divided by rules
 that run edge to edge.
 
 ```
-+------------------------------------+
-| O <- main out         Oscillator  x |
-+------------------------------------+
-|                                    |
-|       non-drivable controls        |
-|                                    |
-+------------------------------------+
-| O -> frequency : [--O-----] 440 Hz |
-+------------------------------------+
-| O -> detune : [---O---] +0 cents   |
-+------------------------------------+
-| O -> volume : [-----O-] +0 dB      |
-+------------------------------------+
++--------------------------------------+
+|                         Oscillator x |
++--------------------------------------+
+| O <- main out                        |
++--------------------------------------+
+|                                      |
+|         non-drivable controls        |
+|                                      |
++--------------------------------------+
+| O -> frequency : [--O-----] 440 Hz   |
++--------------------------------------+
+| O -> detune : [---O---] +0 cents     |
++--------------------------------------+
+| O -> volume : [-----O-] +0 dB        |
++--------------------------------------+
 ```
 
 Each port carries an arrow between its jack and its name, pointing the way the signal
 travels across the module's edge: `→` into it for an input, `←` away from it for an
 output.
+
+**An out band holds one port or several; an in band holds exactly one.** That asymmetry
+is the one the module already lives by: an in carries the control that sets its base
+value, and a control needs the rest of the row, where an out has nothing to set and so
+nothing competing for the width. A band with several ports divides its width into
+**equal columns**, one per port, so a jack's place stays something the canvas computes
+rather than measures. Three columns fit at 380px with about a character to spare, which
+is what sets the ceiling — four would not.
+
+```
++--------------------------------------+
+| O <- pitch   O <- gate  O <- velocity |
++--------------------------------------+
+```
+
+**A port list is not fixed per kind.** A keyboard's voice count rewrites its own outs,
+so a module reports its ports to the canvas — `ModulePortLayout`, out bands and in ports
+with what each carries — rather than the canvas declaring them. A cable whose port
+disappears is cut with it.
 
 **A parameter band carries the control that sets its base value, and a cable takes it
 away.** The moment something reaches the port, its control is `disabled` and dimmed —
@@ -199,13 +227,27 @@ the two kinds of input tell themselves apart on screen.
 
 **The split is Tone's own.** A parameter that is a `Signal` or a `Param` can be reached
 by a cable, so it gets a band with its live value beside it. A parameter that is a plain
-JS value cannot, so it stays a control in the middle. `synth/`'s
-`SYNTH_MODULE_IN_PORT_IDS` declares the drivable set per kind, in band order — the canvas
-needs that order to know where a cable lands, the module needs it to label the bands.
+JS value cannot, so it stays a control in the middle.
+
+**Three things travel down a cable, and a port says which.** `synth/`'s `SignalKind` is
+the whole of what makes two ports compatible:
+
+| kind | what it is | who connects |
+| --- | --- | --- |
+| `signal` | a Web Audio stream `connect()` reaches, audio or control rate | an oscillator's out, a keyboard's pitch and velocity → any parameter in |
+| `note-stream` | a whole keyboard's worth of notes, left for the receiver to allocate | a keyboard's `notes` → a future `PolySynth` |
+| `gate` | one voice going down and up | a keyboard's `gate` → a future envelope |
+
+The last two are JS events, not signals: Tone's `Envelope` is driven by
+`triggerAttack()` / `triggerRelease()`, and no `connect()` call carries a method call.
+So **nothing accepts them yet** — a `gate` or `notes` jack refuses every in port on the
+canvas today, and opens the moment an envelope and a `PolySynth` exist. An in port
+declares what it `accepts`, and that's the only check.
 
 **Both bands and header are drag handles.** Hovering gives `cursor: grab`, `grabbing`
 while held. The controls band is not a handle, so a slider is still a slider. A dragged
-block paints above its neighbours.
+block paints above its neighbours. In an out band a port takes the width of its own
+content rather than its column's, which is what leaves the rest of the column grabbable.
 
 **The ports are not handles.** A port — circle and name together — swallows the press
 that would otherwise start a drag, and carries `cursor: pointer`. The `x` button does
@@ -225,8 +267,8 @@ A settled cable drops to `opacity: 0.2`; hovering it brings it back to full with
 inert by default — a settled one opts back in with `pointer-events: stroke`, and carries
 a transparent 14px line for the hit area, since two pixels of stroke is not a target.
 
-**Two refusals today** — a module cannot feed itself, and the same port cannot be fed
-twice by the same source. Several *different* sources into one port is allowed, because
+**Three refusals today** — a module cannot feed itself, an in port refuses a kind it
+does not accept, and the same pair of ports cannot be cabled twice. Several *different* sources into one port is allowed, because
 Web Audio sums them. A longer cycle, A into B into A, is still allowed, and Web Audio
 drops a feedback loop holding no delay, so that one needs deciding. Deleting a module
 takes its cables with it.
@@ -241,8 +283,40 @@ Sources feed a **`Channel`**, which would feed a `Mixer`, which would feed **`Ma
 which reaches the speakers. Only the first is drawn: roadmap rows 3 and 4 hold the two
 blocks deliberately skipped.
 
-- **`KeyboardListenerModule`** lists the held notes, one per line, lowest first. **No in
-  ports** — it is a pure source, and the only source of note events on the canvas.
+- **`KeyboardModule`** — the only source of note events on the canvas, and the only
+  module with more than one out. **No in ports at all**: every control it carries is a
+  plain JS value, so nothing Tone would expose as a `Param`, so nothing a cable reaches.
+
+  | out | kind | |
+  | --- | --- | --- |
+  | `notes` | `note-stream` | the raw, unallocated stream, for whatever allocates its own voices |
+  | `pitch` | `signal` | one band per voice, three columns | 
+  | `gate` | `gate` | |
+  | `velocity` | `signal` | constant at 100 until a real MIDI keyboard exists to vary it |
+
+  Out bands come to `1 + voices`, and turning `voices` rewrites them — cables on a band
+  that goes away are cut.
+
+  | control | | |
+  | --- | --- | --- |
+  | `voices` | 1-8 | how many voice bands exist |
+  | `priority` | `last` / `low` / `high` | the ranking over held notes: newest press, the Moog rule, the ARP one |
+  | `overflow` | `steal` / `ignore` | what a note arriving on a full keyboard does |
+  | `octave` | −4 … +5 | a reading, still driven by `W` and `X` |
+  | `retrigger` | boolean | read by whatever receives a gate, so by nothing yet |
+
+  **`voices/` holds the allocation**, as one pure function over the held notes rather
+  than as keyboard internals — the arpeggiator, the sequencer and `mf-cli`'s transport
+  will all want the same rule, and a `VoiceAllocator` module should be able to take it
+  over as a move rather than a rewrite. A note that already owns a voice keeps it, so a
+  chord does not rearrange itself under the fingers. `steal` ranks every held note and
+  keeps the best `voices` of them; `ignore` leaves a sounding note alone and fills only
+  what is free, so the newcomer comes in when a voice is released.
+
+  **The voice jacks carry no reading** — three to a band leaves no room — so what each
+  voice holds is listed in the controls area, in the bands' own order, which shows the
+  whole allocation at once. `midi/`'s `midiNoteNumberToFrequency` is the absolute anchor
+  `mf-tools/music` deliberately does not hold: A4 at 440 Hz, twelve equal divisions.
 - **`OscillatorModule`** — `frequency` (Hz, 1-20000), `detune` (cents, ±1200) and
   `volume` (dB, -60..+6) as drivable ins, each a slider that clicking its name turns into
   a number field, and that goes disabled under a cable. **Frequency's slider is
@@ -280,6 +354,6 @@ drives it then is a `Tone.Meter` fed by the channel's own gain and polled on
 `requestAnimationFrame` — Web Audio analysis is pull-based, so there is no event to
 subscribe to.
 
-The canvas opens with a keyboard listener, an oscillator and a channel already placed,
+The canvas opens with a keyboard, an oscillator and a channel already placed,
 which is a convenience rather than a decision — `INITIAL_MODULES` in `App` is one line
 to empty.
