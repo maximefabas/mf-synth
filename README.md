@@ -73,7 +73,7 @@ would break the moment the link does.
 
 | | scope | what to do |
 | --- | --- | --- |
-| 1 | modules | **`Gain` and `AmplitudeEnvelope`, in that order** — the two that turn a drone into notes, and the two that give the `gate` jacks somewhere to go. Until they exist a patched oscillator sounds continuously and the keyboard only changes its pitch |
+| 1 | modules | **`Gain` and `AmplitudeEnvelope`, in that order** — the two that turn a drone into notes. The transport they need exists: `events/` carries gates, the keyboard fires them per voice, and the envelope has only to listen. Until they exist a patched oscillator sounds continuously and the keyboard only changes its pitch |
 | 2 | modules | **Go up the chain** — filter, LFO, noise — built from Tone's *components* tier rather than `Tone.Synth`, so the modular metaphor is literal. Each designed when it is wanted, not ahead of it |
 | 3 | mult | **A `Mult` block, and one cable per out jack.** An in port takes a single cable, as a jack does; an out still feeds as many destinations as it likes, which a rack cannot do without a passive splitter. Closing that asymmetry means a `Mult` first, or the board gets unusable |
 | 4 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
@@ -189,6 +189,10 @@ and nothing else in the application touches Web Audio.
 - **A browser keeps a page silent until someone has touched it**, so `Tone.start()` is
   called from the first press on the artboard rather than on load. The master reads the
   context's state so the silence is never a mystery.
+- **An emitter and a listener outlive their registration.** A module re-registers
+  whenever its port list moves — a keyboard's voice count does it — and a subscription
+  already made points at the object it was made on, not at whatever the record holds now.
+  So a module builds them once, keyed by port, and hands the same ones back.
 
 **An unset drivable parameter is zero**, not a default nobody picked — and zero is also
 the right base under a cable, since Web Audio sums the two. So an oscillator nobody has
@@ -302,6 +306,10 @@ the whole of what makes two ports compatible:
 
 The last two are JS events, not signals: Tone's `Envelope` is driven by
 `triggerAttack()` / `triggerRelease()`, and no `connect()` call carries a method call.
+**`events/` carries them**, and it is deliberately the same shape as `audio/`: a module
+registers an emitter per event out and a listener per event in, the artboard subscribes
+by difference, and one effect in `App` sends each cable to one half or the other by what
+its out port carries.
 
 **Three signal kinds, two cable kinds.** `CableKind` is the coarser of the two — what is
 in the wire rather than what may be plugged in — and it is what gets drawn: **blue for a
@@ -394,6 +402,7 @@ is the symmetric piece, a `Mult` — roadmap row 3.
   | `overflow` | `steal` / `ignore` | what a note arriving on a full keyboard does |
   | `octave` | −4 … +5 | a field like the others, and `W` / `X` still move it |
   | `velocity` | 1-127 | what every note is pressed at, since a computer keyboard senses nothing |
+  | `retrigger` | boolean | whether a voice handed a different note is closed and reopened |
   | `retrigger` | boolean | read by whatever receives a gate, so by nothing yet |
   | `temperament` | seven tables | how a note number becomes hertz |
   | `root` | `C` … `B` | the note the temperament is built from; inert under `equal` |
@@ -466,6 +475,13 @@ is the symmetric piece, a `Mult` — roadmap row 3.
   material. Written here because here is where it is needed; owed upstream once settled,
   the way the pitch anchor is.
 
+  **A gate is an edge, not a state.** It fires when a voice takes a note and when it
+  gives one up, and nothing in between — and **`retrigger` is what it means for a voice
+  to be handed a different note without being released**: closing and reopening says a
+  new note started, leaving it open says the same note bent to a new pitch, which is what
+  legato is. The `notes` jack carries the whole stream, unallocated, and the console
+  still gets a copy until `mf-cli` has a transport to send it to instead.
+
   **The voice jacks carry no reading** — three to a band leaves no room — so what each
   voice holds is listed in the controls area, in the bands' own order, which shows the
   whole allocation at once — and under a temperament it doubles as a tuning readout,
@@ -513,7 +529,12 @@ is the symmetric piece, a `Mult` — roadmap row 3.
 
 - **`VisualizerModule`** — **its out replicates its in exactly**, a unity gain with an
   analyser tapped off it, so it reads a patch without altering it the way a scope's thru
-  does. Three readings, **shown together rather than chosen between**, because they
+  does. It carries **two pairs**, a signal in and out and a gate in and out, rather than
+  one pair whose kind follows whatever is plugged into it — which would have been the
+  first polymorphic port in the design, and is a trigger jack of its own on real
+  hardware. A gate has no value to plot, only a history, so it reads as the **last six
+  seconds drawn as a band**, newest at the right: open and closed as a word says nothing
+  about a voice being stolen, and this does. Three readings, **shown together rather than chosen between**, because they
   answer different signals: `value`, the mean of the waveform buffer, is the whole of a
   control signal where the buffer holds one number and averages to nothing on an audio
   one; the `scope` is what to read an audio signal by; the meter says how loud it is.
