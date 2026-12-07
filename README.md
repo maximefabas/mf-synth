@@ -73,7 +73,7 @@ would break the moment the link does.
 
 | | scope | what to do |
 | --- | --- | --- |
-| 1 | synth | **Make it sound.** `tone` is not a dependency yet and every module is inert. This is where the real Tone.js graph gets built, and where the MIDI events stop being logged and start playing |
+| 1 | synth | **Make it sound.** `tone` is installed and nothing calls it yet: the modules are inert and the patching is state, not a graph. This is where the connections become real `connect()` calls and the MIDI events stop being logged and start playing |
 | 2 | modules | **Go up the chain** — oscillator, envelope, filter, LFO — built from Tone's *components* tier rather than `Tone.Synth`, so the modular metaphor is literal. Each designed when it is wanted, not ahead of it |
 | 3 | mixer | **The `Mixer` block that should sit between the channels and `Master`.** Ignored while there is a single channel, and a gap to fill the moment there is a second |
 | 4 | master | **The `Master` block, the last brick before the speakers.** Ignored for now and treated as always unmuted at +0 dB, so `Channel` talks straight to the destination |
@@ -159,6 +159,26 @@ Both ports are drawn on every block, as the layout asks. A source has no input a
 master has no output, so which ports a block owns becomes a prop the day that matters;
 parked as a `[WIP]` on the component.
 
+### Patching
+
+**Clicking a module's `out` port pulls a cable.** It is drawn blue with a slight glow,
+from that port to the pointer, and follows it until the gesture ends. While it is out,
+every `in` port on the canvas says whether it will accept the cable: an available one
+fills its jack blue, a refusing one shows `cursor: not-allowed`. Clicking an available
+one fixes the connection; clicking the background, or pressing Escape, drops it.
+
+**Two refusals today** — a module cannot feed itself, and the same pair cannot be
+patched twice. A longer cycle, A into B into A, is still allowed, and Web Audio drops a
+feedback loop holding no delay, so that one needs deciding; parked as a `[WIP]` on
+`canConnect`. Deleting a module takes its cables with it.
+
+Cables are an SVG overlay above the blocks, `pointer-events: none` so they never
+intercept a press. Their endpoints are computed, not measured: `SynthModule` declares
+its geometry once — size, border, band height, band padding, jack size — hands it to its
+own stylesheet as custom properties, and exports `moduleOutPortPosition` /
+`moduleInPortPosition` from the same constants. The drawing and the layout cannot
+disagree.
+
 ### What the blocks hold
 
 `SynthModule` owns the chrome — position, size, drag, ports, title, deletion. Each kind
@@ -172,8 +192,8 @@ blocks deliberately skipped, since one channel has nothing to mix and the master
 assumed open at +0 dB.
 
 - `OscillatorControls` is a native `<select>` over Tone's four basic oscillator types.
-  `synth/`'s `BASIC_OSCILLATOR_TYPES` restates Tone's `BasicOscillatorType` until `tone`
-  is actually a dependency.
+  `synth/`'s `BasicOscillatorType` is `Extract`ed from Tone's own `ToneOscillatorType`,
+  so dropping a shape on its side breaks the build here rather than drifting quietly.
 - `ChannelControls` carries the three a channel owes: a volume slider in **decibels**
   (-60 to +6, unity at 0, because Tone's units are musical and `Volume`/`Destination`
   both take dB), a `mute` checkbox, and a meter. The reading carries a `+` only above

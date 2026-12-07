@@ -32,6 +32,7 @@
   "dependencies": {
     "@design-edito/tools": "^0.11.0",
     "@mxfb/tools": "^1.1.1",
-    "preact": "^10.29.8"
+    "preact": "^10.29.8",
+    "tone": "^15.1.22"
   }
 }

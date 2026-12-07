@@ -1,6 +1,14 @@
-/** Tone.js' `BasicOscillatorType`, restated here until `tone` is a dependency — the
- * four shapes it exposes before any partial count, fat/am/fm prefix or pulse variant. */
-export const BASIC_OSCILLATOR_TYPES = ['sine', 'square', 'sawtooth', 'triangle']
+import type { ToneOscillatorType } from 'tone'
+
+/** The four basic shapes, before any partial count, fat/am/fm prefix or pulse variant.
+ * Narrowed out of Tone's own union, so dropping one on its side breaks the build here. */
+export type BasicOscillatorType = Extract<ToneOscillatorType, 'sine' | 'square' | 'sawtooth' | 'triangle'>
+
+export const BASIC_OSCILLATOR_TYPES: BasicOscillatorType[] = ['sine', 'square', 'sawtooth', 'triangle']
+
+export function isBasicOscillatorType (value: string): value is BasicOscillatorType {
+  return BASIC_OSCILLATOR_TYPES.includes(value as BasicOscillatorType)
+}
 
 export const SYNTH_MODULE_KINDS = ['oscillator', 'channel'] as const
 

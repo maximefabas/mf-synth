@@ -7,9 +7,9 @@
   top: var(--PRV-y);
   display: flex;
   flex-direction: column;
-  width: 200px;
-  height: 200px;
-  border-width: 1px;
+  width: var(--PRV-size);
+  height: var(--PRV-size);
+  border-width: var(--PRV-border-width);
   border-style: solid;
   border-color: #000000;
   background-color: #ffffff;
@@ -22,9 +22,12 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
+  box-sizing: border-box;
   column-gap: 8px;
-  padding: 4px 8px;
-  border-bottom-width: 1px;
+  height: var(--PRV-band-height);
+  padding-right: var(--PRV-band-padding);
+  padding-left: var(--PRV-band-padding);
+  border-bottom-width: var(--PRV-border-width);
   border-bottom-style: solid;
   border-bottom-color: #000000;
   cursor: grab;
@@ -33,7 +36,7 @@
 
 .synth-module__band.synth-module__band--footer {
   border-bottom-width: 0;
-  border-top-width: 1px;
+  border-top-width: var(--PRV-border-width);
   border-top-style: solid;
   border-top-color: #000000;
 }
@@ -84,11 +87,19 @@
   cursor: pointer;
 }
 
+/* While a cable is being pulled, every in port says whether it will accept it. */
+.synth-module__port.synth-module__port--forbidden { cursor: not-allowed; }
+
+.synth-module__port.synth-module__port--available .synth-module__port-jack {
+  border-color: #0000ff;
+  background-color: #0000ff;
+}
+
 .synth-module__port-jack {
   box-sizing: border-box;
-  width: 12px;
-  height: 12px;
-  border-width: 1px;
+  width: var(--PRV-jack-size);
+  height: var(--PRV-jack-size);
+  border-width: var(--PRV-border-width);
   border-style: solid;
   border-color: #000000;
   border-radius: 50%;

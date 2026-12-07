@@ -5,8 +5,27 @@
   cursor: cell;
 }
 
+/* Above the modules, so a cable crossing a block stays visible, and inert, so it never
+   intercepts a press meant for what is underneath. */
+.app__cables {
+  position: absolute;
+  z-index: 2;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.app__cable {
+  stroke: #0000ff;
+  stroke-width: 2;
+  filter: drop-shadow(0 0 3px #0000ff);
+}
+
 .app__placer {
   position: absolute;
+  z-index: 3;
   left: var(--PRV-x);
   top: var(--PRV-y);
 }
