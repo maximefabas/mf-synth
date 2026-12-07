@@ -75,7 +75,7 @@ would break the moment the link does.
 | --- | --- | --- |
 | 1 | synth | **Make it sound.** `tone` is installed and nothing calls it yet: the modules are inert and the patching is state, not a graph. This is where the connections become real `connect()` calls and the MIDI events stop being logged and start playing |
 | 2 | modules | **Go up the chain** — oscillator, envelope, filter, LFO — built from Tone's *components* tier rather than `Tone.Synth`, so the modular metaphor is literal. Each designed when it is wanted, not ahead of it |
-| 3 | mixer | **The `Mixer` block that should sit between the channels and `Master`.** Ignored while there is a single channel, and a gap to fill the moment there is a second |
+| 3 | mult | **A `Mult` block, and one cable per out jack.** An in port takes a single cable, as a jack does; an out still feeds as many destinations as it likes, which a rack cannot do without a passive splitter. Closing that asymmetry means a `Mult` first, or the board gets unusable |
 | 4 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
 | 5 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of oscillator + envelope + gain, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
 
@@ -309,10 +309,15 @@ inert by default — a settled one opts back in with `pointer-events: stroke`, a
 a transparent 14px line for the hit area, since two pixels of stroke is not a target.
 
 **Three refusals today** — a module cannot feed itself, an in port refuses a kind it
-does not accept, and the same pair of ports cannot be cabled twice. Several *different* sources into one port is allowed, because
-Web Audio sums them. A longer cycle, A into B into A, is still allowed, and Web Audio
-drops a feedback loop holding no delay, so that one needs deciding. Deleting a module
-takes its cables with it.
+does not accept, and **an in port already cabled takes nothing more**. Web Audio would
+happily sum several cables into one input, but no jack anywhere takes two plugs, and
+summing is what a `Merger` is for. A longer cycle, A into B into A, is still allowed,
+and Web Audio drops a feedback loop holding no delay, so that one needs deciding.
+Deleting a module takes its cables with it.
+
+**An out still feeds as many destinations as it likes**, which is the one place this
+patchboard is looser than a rack — a rack needs a mult for that, and there is no `Mult`
+block yet.
 
 Cable endpoints are computed, not measured, from the geometry `SynthModule` declares
 once — border, band height, band padding, jack size — and hands to its own stylesheet as
@@ -320,9 +325,9 @@ custom properties. Only the module's total height is measured, since it is free.
 
 ### What the blocks hold
 
-Sources feed a **`Channel`**, which would feed a `Mixer`, which would feed **`Master`**,
-which reaches the speakers. Only the first is drawn: roadmap rows 3 and 4 hold the two
-blocks deliberately skipped.
+Sources feed a **`Channel`**, several channels meet in a **`Merger`**, and that reaches
+**`Master`**, which reaches the speakers. All of them are drawn. What is still missing
+is the symmetric piece, a `Mult` — roadmap row 3.
 
 - **`KeyboardModule`** — the only source of note events on the artboard, and the only
   module with more than one out. **No in ports at all**: every control it carries is a
@@ -439,6 +444,13 @@ blocks deliberately skipped.
   equivalent is a gain going to zero, which is an envelope's or a `Gain`'s job rather
   than a checkbox's.
 
+- **`MergerModule`** — one jack, one cable, so summing is a module rather than a
+  property of a port. It carries **one free input past the last one in use**: a cable
+  landing on the last free input grows another, cutting one takes back the free inputs
+  behind it, and a gap left in the middle stays a gap — so cutting a cable never shifts
+  the ones below it onto other bands. Its input count is derived rather than held: the
+  last input in use, plus one. No controls, since a passive sum has no knobs — the levels
+  are on the `Channel` strips feeding it, which is where a desk puts them.
 - **`MasterModule`** — the same strip as a channel, and the last brick before the
   speakers: it is the module that will hold `Tone.getDestination()`, so it has **no out
   port at all**, and its meter sits with its controls for want of an out band to hang it

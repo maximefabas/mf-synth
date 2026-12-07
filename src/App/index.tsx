@@ -4,6 +4,7 @@ import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { ChannelModule } from '../components/ChannelModule/index.js'
 import { KeyboardModule } from '../components/KeyboardModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
+import { MergerModule } from '../components/MergerModule/index.js'
 import { OscillatorModule } from '../components/OscillatorModule/index.js'
 import {
   type ModuleFrameProps,
@@ -95,10 +96,13 @@ function outPortDescriptionOf (layout: ModulePortLayout, portId: string): OutPor
     .find(outPort => outPort.id === portId)
 }
 
-// [WIP] Three refusals: a module cannot feed itself, a port cannot accept what the out
-// carries, and the same pair cannot be cabled twice. Web Audio sums several cables into
-// one input, so a port taking more than one source is correct. A longer cycle — A into
-// B into A — is still allowed.
+// [WIP] A longer cycle — A into B into A — is still allowed, and Web Audio drops a
+// feedback loop holding no delay.
+/** Three refusals: a module cannot feed itself, an in port cannot accept what the out
+ * carries, and **an in port already cabled takes nothing more**. Web Audio would happily
+ * sum several cables into one input, but no jack anywhere takes two plugs, and summing
+ * is what a `Merger` is for. An out feeds as many destinations as it likes, which is the
+ * one place a patchboard is still looser than a rack — a rack needs a mult for that. */
 function canConnect (
   sourcePort: PortReference,
   destinationPort: PortReference,
@@ -112,9 +116,7 @@ function canConnect (
   const inPort = destinationLayout.inPorts.find(candidate => candidate.id === destinationPort.portId)
   if (outPort === undefined || inPort === undefined) return false
   if (!inPort.accepts.includes(outPort.signalKind)) return false
-  return !connections.some(connection => connection.source.moduleId === sourcePort.moduleId
-    && connection.source.portId === sourcePort.portId
-    && connection.destination.moduleId === destinationPort.moduleId
+  return !connections.some(connection => connection.destination.moduleId === destinationPort.moduleId
     && connection.destination.portId === destinationPort.portId)
 }
 
@@ -122,6 +124,7 @@ function renderModule (kind: SynthModuleKind, frameProps: ModuleFrameProps): JSX
   if (kind === 'master') return <MasterModule {...frameProps} />
   if (kind === 'keyboard') return <KeyboardModule {...frameProps} />
   if (kind === 'oscillator') return <OscillatorModule {...frameProps} />
+  if (kind === 'merger') return <MergerModule {...frameProps} />
   return <ChannelModule {...frameProps} />
 }
 
