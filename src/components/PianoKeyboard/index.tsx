@@ -5,6 +5,7 @@ import {
   computerKeyNoteToMidiNoteNumber,
   isAccidentalNote
 } from '../../computer-keyboard/index.js'
+import { midiNoteNumberToName } from '../../midi/index.js'
 import './styles.css'
 
 const c = clss('piano-keyboard')
@@ -46,7 +47,8 @@ export function PianoKeyboard ({
         onPointerDown={() => onNotePressed(noteNumber)}
         onPointerUp={() => onNoteReleased(noteNumber)}
         onPointerLeave={() => onNoteReleased(noteNumber)}>
-        {keyNote.keyboardLabel}
+        <span className={c('key-label')}>{keyNote.keyboardLabel}</span>
+        <span className={c('note-name')}>{midiNoteNumberToName(noteNumber)}</span>
       </button>
     })}
   </div>

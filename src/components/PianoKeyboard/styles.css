@@ -9,8 +9,9 @@
 .piano-keyboard__white-key,
 .piano-keyboard__accidental-key {
   display: flex;
-  align-items: flex-end;
-  justify-content: center;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
   padding-bottom: 8px;
   border-width: 1px;
   border-style: solid;
@@ -18,6 +19,8 @@
   font-family: inherit;
   font-size: inherit;
 }
+
+.piano-keyboard__note-name { font-weight: bold; }
 
 .piano-keyboard__white-key {
   flex-grow: 1;

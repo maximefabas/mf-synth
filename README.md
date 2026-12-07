@@ -90,8 +90,10 @@ A computer key maps to an absolute MIDI note number, and pressing it emits `note
   shifts that keep every note inside MIDI 0-127, which works out to -4..+5.
 - `midi/` holds the event type, the note-number-to-name conversion (scientific pitch
   notation, MIDI 60 being C4) and the logging that stands in for a transport.
-- `components/PianoKeyboard/` draws the 20 keys across the full width, 200px tall,
-  marking whichever are held and emitting the same events on click and release.
+- `components/PianoKeyboard/` draws the 20 keys across the full width, 200px tall, each
+  carrying its AZERTY character and, in bold, the note it currently plays — which is how
+  the octave shift is read. It marks whichever keys are held and emits the same events on
+  click and release.
 
 A held key keeps the note it was pressed with, so shifting octave mid-press cannot leave
 a `note-on` without its `note-off`; losing window focus releases everything held, for
