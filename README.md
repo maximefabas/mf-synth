@@ -241,6 +241,15 @@ the two kinds of input tell themselves apart on screen.
 by a cable, so it gets a band with its live value beside it. A parameter that is a plain
 JS value cannot, so it stays a control in the middle.
 
+**Being a `Param` is necessary and not sufficient: the cable and the control have to
+mean the same thing.** A cable reaches the native `AudioParam` underneath, where setting
+`.value` goes through Tone's unit conversion first — so on a `Param<"decibels">` the
+control sets decibels while the cable adds linear gain, and the two do not sum in the
+same space. That breaks the rule every in band rests on, so **a `volume` is a control
+here, never a port**, on the oscillator as on the channel. Amplitude modulation belongs
+on a `Gain`, whose gain is linear on both sides. A `Param<"audioRange">` like the
+channel's `pan` has no conversion in the way, and is a port.
+
 **Three things travel down a cable, and a port says which.** `synth/`'s `SignalKind` is
 the whole of what makes two ports compatible:
 
@@ -369,15 +378,15 @@ blocks deliberately skipped.
   voice holds is listed in the controls area, in the bands' own order, which shows the
   whole allocation at once — and under a temperament it doubles as a tuning readout,
   C3 at 130.81 in equal against 130.65 in meantone being visible.
-- **`OscillatorModule`** — `frequency` (Hz, 1-20000), `detune` (cents, ±1200) and
-  `volume` (dB, -60..+6) as drivable ins, each a slider that clicking its name turns into
-  a number field, and that goes disabled under a cable. **Frequency's slider is
+- **`OscillatorModule`** — `frequency` (Hz, 1-20000) and `detune` (cents, ±1200) as
+  drivable ins, each a slider that clicking its name turns into a number field, and that
+  goes disabled under a cable. **Frequency's slider is
   logarithmic**, 1 Hz to 20 kHz: a linear one spends four fifths of its travel above
   4 kHz and leaves the octaves anyone plays in a few pixels wide. It runs on the unit
   interval and converts on the way out, since its own step is a distance in hertz while
   the slider travels in decades. **All three start unset**, not at a default: nothing has
   chosen a base value and no cable drives them, so an empty field says more than a number
-  nobody picked. Tone will still need a number when the node is built — its own constructor
+  nobody picked. `volume` sits with the controls instead, for the unit reason above. Tone will still need a number when the node is built — its own constructor
   defaults are 440 Hz, 0 cents, 0 dB — but that is the audio layer's business, not the
   interface's. It has no audio input either, being a source. Its non-drivable controls
   are ordered by how much they decide, and two of them exclude each other:
@@ -388,6 +397,7 @@ blocks deliberately skipped.
   | `partials` | 0-32, a slider, 0 reading as `all` | **only when type is not `custom`** |
   | `partials` | comma-separated amplitudes | **only when type is `custom`** |
   | `phase` | 0-360 degrees, a slider | always |
+  | `volume` | dB, -60..+6 | always |
   | `mute` | boolean | always |
 
   **Tone holds one string where this holds two fields.** A partial count is spelled into
@@ -396,10 +406,16 @@ blocks deliberately skipped.
   `custom` and makes the count read-only. Composing Tone's string back out of the two
   belongs with building the node; parked as a `[WIP]`.
 - **`ChannelModule`** — a `volume` in **decibels** (-60 to +6, unity at 0), a `mute`
-  checkbox and a meter, with one `input` in port, which is an audio input and so carries
-  no control. The volume reads two ways like the oscillator's parameters, its name being
-  the switch, and its reading carries a `+` only above unity, where the channel genuinely
-  adds gain. Its own volume is a `Param` and so ought to be drivable too; it is not yet.
+  checkbox and a meter as controls, and two in ports: `input`, an audio input carrying no
+  control, and **`pan`** (−1 hard left to +1 hard right, in hundredths), which is
+  drivable and carries its own field. The volume reads two ways like the oscillator's
+  parameters, its name being the switch, and its reading carries a `+` only above unity,
+  where the channel genuinely adds gain.
+
+  **`mute` is not drivable and cannot be made so** — Tone's is a plain boolean accessor,
+  with no `Param` for a cable to reach, on the channel as on the oscillator. Its drivable
+  equivalent is a gain going to zero, which is an envelope's or a `Gain`'s job rather
+  than a checkbox's.
 
 **The meter reads silence**, and will until something upstream produces a signal. What
 drives it then is a `Tone.Meter` fed by the channel's own gain and polled on

@@ -36,15 +36,19 @@ const MAX_DETUNE_CENTS = 1200
 
 const MIN_VOLUME_DECIBELS = -60
 const MAX_VOLUME_DECIBELS = 6
+const DEFAULT_VOLUME_DECIBELS = 0
 
-type PortId = 'frequency' | 'detune' | 'volume'
+type PortId = 'frequency' | 'detune'
 
 const DEFAULT_PORT_DISPLAYS: Record<PortId, ParameterDisplay> = {
   frequency: 'range',
-  detune: 'range',
-  volume: 'range'
+  detune: 'range'
 }
 
+// [WIP] `volume` is a control rather than a drivable in, and the reason is a unit
+// mismatch: Tone's is a `Param<"decibels">` whose underlying AudioParam is a gain node's
+// linear gain, so a cable would add linear where the control sets decibels. Amplitude
+// modulation belongs on a `Gain` module, whose gain is linear on both sides.
 // [WIP] Tone holds one `type` string where this holds two fields: the waveform and the
 // partial count are spelled into it together ("sine4"), and `custom` reads the shape off
 // `partials` instead. Composing the string belongs with building the node.
@@ -56,7 +60,8 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   const [isMuted, setIsMuted] = useState(false)
   const [frequencyHertz, setFrequencyHertz] = useState<number | null>(null)
   const [detuneCents, setDetuneCents] = useState<number | null>(null)
-  const [volumeDecibels, setVolumeDecibels] = useState<number | null>(null)
+  const [volumeDecibels, setVolumeDecibels] = useState(DEFAULT_VOLUME_DECIBELS)
+  const [volumeDisplay, setVolumeDisplay] = useState<ParameterDisplay>('range')
   const [portDisplays, setPortDisplays] = useState(DEFAULT_PORT_DISPLAYS)
   const [partialCountDisplay, setPartialCountDisplay] = useState<ParameterDisplay>('range')
   const [phaseDisplay, setPhaseDisplay] = useState<ParameterDisplay>('range')
@@ -107,24 +112,6 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
           isDisabled={frameProps.isPortDriven('detune')}
           unsetSliderValue={0}
           onChanged={setDetuneCents}
-        />
-      },
-      {
-        id: 'volume',
-        name: 'volume',
-        accepts: ['signal'],
-        onNameClicked: () => togglePortDisplay('volume'),
-        control: <ParameterField
-          value={volumeDecibels}
-          min={MIN_VOLUME_DECIBELS}
-          max={MAX_VOLUME_DECIBELS}
-          step={1}
-          unit='dB'
-          showsPositiveSign
-          display={portDisplays.volume}
-          isDisabled={frameProps.isPortDriven('volume')}
-          unsetSliderValue={0}
-          onChanged={setVolumeDecibels}
         />
       }
     ]}>
@@ -187,6 +174,25 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
           display={phaseDisplay}
           unsetSliderValue={DEFAULT_PHASE_DEGREES}
           onChanged={value => setPhaseDegrees(value ?? DEFAULT_PHASE_DEGREES)}
+        />
+      </div>
+      <div className={c('control')}>
+        <button
+          className={c('control-name', 'toggle')}
+          type='button'
+          onClick={() => setVolumeDisplay(toggledParameterDisplay(volumeDisplay))}>
+          volume
+        </button>
+        <ParameterField
+          value={volumeDecibels}
+          min={MIN_VOLUME_DECIBELS}
+          max={MAX_VOLUME_DECIBELS}
+          step={1}
+          unit='dB'
+          showsPositiveSign
+          display={volumeDisplay}
+          unsetSliderValue={DEFAULT_VOLUME_DECIBELS}
+          onChanged={value => setVolumeDecibels(value ?? DEFAULT_VOLUME_DECIBELS)}
         />
       </div>
       <label className={c('control')}>
