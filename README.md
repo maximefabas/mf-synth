@@ -115,6 +115,11 @@ A held key keeps the note it was pressed with, so shifting octave mid-press cann
 a `note-on` without its `note-off`; losing window focus, or deleting the module, releases
 everything held, for the same reason.
 
+**The key listeners bind once and read what moves through a ref.** Listing the octave or
+the tuning as a dependency would rebind them, and rebinding runs the release above — so
+dragging the octave slider would have cut the chord under the fingers, one step at a
+time.
+
 **Each keyboard module binds the computer keyboard itself**, so two of them both answer
 the same key — which is the modular reading, two devices listening to one input, rather
 than a bug.
@@ -148,6 +153,11 @@ click and deleted from their own header.
   picking one drops a module there. Left-clicking the background dismisses whatever is
   open. Only a press on the artboard itself counts — a press that landed on a module
   bubbles up here too and is ignored.
+- **The artboard sizes itself around what it holds**, and overflows the body rather
+  than clipping — the viewport is only its floor. It keeps a **40px margin**: nothing is
+  dragged closer than that to the top or left edge, and it grows to leave that much past
+  the module furthest right and furthest down. So there is always somewhere to drop the
+  next module, and never a module half off the edge.
 - **A module is 380px wide, and as tall as its contents.** Height is measured with a
   `ResizeObserver` rather than assumed, because the artboard needs it to place the in
   bands — and a module with nothing in it really does collapse.
@@ -304,7 +314,7 @@ blocks deliberately skipped.
   | `voices` | 1-8 | how many voice bands exist |
   | `priority` | `last` / `low` / `high` | the ranking over held notes: newest press, the Moog rule, the ARP one |
   | `overflow` | `steal` / `ignore` | what a note arriving on a full keyboard does |
-  | `octave` | −4 … +5 | a reading, still driven by `W` and `X` |
+  | `octave` | −4 … +5 | a field like the others, and `W` / `X` still move it |
   | `retrigger` | boolean | read by whatever receives a gate, so by nothing yet |
   | `temperament` | seven tables | how a note number becomes hertz |
   | `root` | `C` … `B` | the note the temperament is built from; inert under `equal` |
