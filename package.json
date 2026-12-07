@@ -1,0 +1,37 @@
+{
+  "name": "test-synth",
+  "private": true,
+  "description": "",
+  "type": "module",
+  "author": "Maxime Fabas",
+  "license": "ISC",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/maximefabas/test-synth"
+  },
+  "scripts": {
+    "start": "npm run build && npx concurrently -n watch,serve \"npm run watch:src\" \"npm run serve:dist\"",
+    "build": "npm run clean:dist && npm run build:src",
+    "typecheck": "npm run check:scripts && npm run check:src",
+    "check:scripts": "npx tsc -p .",
+    "check:src": "npx tsc -p src",
+    "clean:scripts": "find scripts -name '*.js' -delete",
+    "clean:dist": "rm -rf dist",
+    "build:scripts": "npm run clean:scripts && npx tsc -p scripts",
+    "build:src": "npm run build:scripts && node scripts/build-src/index.js",
+    "watch:src": "ESBUILD_WATCH=true node scripts/build-src/index.js",
+    "serve:dist": "npx http-server dist --port ${PORT:-3000} -c-1 --ext html"
+  },
+  "devDependencies": {
+    "@types/node": "^25.0.3",
+    "concurrently": "^10.0.6",
+    "esbuild": "^0.28.2",
+    "http-server": "^14.1.1",
+    "typescript": "^5.9.3"
+  },
+  "dependencies": {
+    "@design-edito/tools": "^0.11.0",
+    "@mxfb/tools": "^1.1.1",
+    "preact": "^10.29.8"
+  }
+}
