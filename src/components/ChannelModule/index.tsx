@@ -17,6 +17,7 @@ import {
   toggledParameterDisplay
 } from '../ParameterField/index.js'
 import { useDrivenPortValue } from '../../audio/index.js'
+import { ToggleField } from '../ToggleField/index.js'
 import { ControlPort, type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useNumericControls } from '../../numeric/index.js'
@@ -49,7 +50,8 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
       max: MAX_STRIP_VOLUME_DECIBELS,
       step: 1,
       apply: setVolumeDecibels
-    }
+    },
+    mute: { min: 0, max: 1, step: 1, apply: value => setIsMuted(value >= 1) }
   })
   const drivenPan = useDrivenPortValue(frameProps.moduleId, 'pan', frameProps.isPortDriven('pan'))
   const { channelDecibels } = useChannelStrip({
@@ -117,14 +119,15 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
           onChanged={value => setVolumeDecibels(value ?? DEFAULT_STRIP_VOLUME_DECIBELS)}
         />
       </div>
-      <label className={c('control')}>
+      <div className={c('control')}>
+        <ControlPort portId='mute' accepts={['numeric']} />
         <span className={c('control-name')}>mute</span>
-        <input
-          type='checkbox'
-          checked={isMuted}
-          onInput={e => setIsMuted(e.currentTarget.checked)}
+        <ToggleField
+          isOn={isMuted}
+          isDriven={frameProps.isPortDriven('mute')}
+          onChanged={setIsMuted}
         />
-      </label>
+      </div>
     </div>
   </SynthModule>
 }

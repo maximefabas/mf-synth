@@ -14,6 +14,8 @@ import {
   ParameterField,
   toggledParameterDisplay
 } from '../ParameterField/index.js'
+import { ChoiceField } from '../ChoiceField/index.js'
+import { ToggleField } from '../ToggleField/index.js'
 import {
   ControlPort,
   type ModuleFrameProps,
@@ -236,7 +238,36 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   const numericValues = useNumericControls(moduleId, {
     voices: { min: MIN_VOICE_COUNT, max: MAX_VOICE_COUNT, step: 1, apply: setVoiceCount },
     octave: { min: MIN_OCTAVE_SHIFT, max: MAX_OCTAVE_SHIFT, step: 1, apply: setOctaveShift },
-    velocity: { min: MIN_VELOCITY, max: MAX_VELOCITY, step: 1, apply: setVelocity }
+    velocity: { min: MIN_VELOCITY, max: MAX_VELOCITY, step: 1, apply: setVelocity },
+    priority: {
+      min: 0,
+      max: NOTE_PRIORITIES.length - 1,
+      step: 1,
+      apply: index => {
+        const chosen = NOTE_PRIORITIES[index]
+        if (chosen !== undefined) setNotePriority(chosen)
+      }
+    },
+    overflow: {
+      min: 0,
+      max: VOICE_OVERFLOWS.length - 1,
+      step: 1,
+      apply: index => {
+        const chosen = VOICE_OVERFLOWS[index]
+        if (chosen !== undefined) setVoiceOverflow(chosen)
+      }
+    },
+    retrigger: { min: 0, max: 1, step: 1, apply: value => setIsRetriggering(value >= 1) },
+    temperament: {
+      min: 0,
+      max: TEMPERAMENTS.length - 1,
+      step: 1,
+      apply: index => {
+        const chosen = TEMPERAMENTS[index]
+        if (chosen !== undefined) setTemperament(chosen)
+      }
+    },
+    root: { min: 0, max: PITCH_CLASS_NAMES.length - 1, step: 1, apply: setRootPitchClass }
   })
 
   useEffect(() => {
@@ -470,36 +501,26 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           onChanged={value => setVoiceCount(value ?? DEFAULT_VOICE_COUNT)}
         />
       </div>
-      <label className={c('control')}>
+      <div className={c('control')}>
+        <ControlPort portId='priority' accepts={['numeric']} />
         <span className={c('control-name')}>priority</span>
-        <select
+        <ChoiceField
           value={notePriority}
-          onChange={e => {
-            const chosen = e.currentTarget.value
-            if (isNotePriority(chosen)) setNotePriority(chosen)
-          }}>
-          {NOTE_PRIORITIES.map(candidate => <option
-            key={candidate}
-            value={candidate}>
-            {candidate}
-          </option>)}
-        </select>
-      </label>
-      <label className={c('control')}>
+          options={NOTE_PRIORITIES}
+          isDriven={frameProps.isPortDriven('priority')}
+          onChanged={chosen => { if (isNotePriority(chosen)) setNotePriority(chosen) }}
+        />
+      </div>
+      <div className={c('control')}>
+        <ControlPort portId='overflow' accepts={['numeric']} />
         <span className={c('control-name')}>overflow</span>
-        <select
+        <ChoiceField
           value={voiceOverflow}
-          onChange={e => {
-            const chosen = e.currentTarget.value
-            if (isVoiceOverflow(chosen)) setVoiceOverflow(chosen)
-          }}>
-          {VOICE_OVERFLOWS.map(candidate => <option
-            key={candidate}
-            value={candidate}>
-            {candidate}
-          </option>)}
-        </select>
-      </label>
+          options={VOICE_OVERFLOWS}
+          isDriven={frameProps.isPortDriven('overflow')}
+          onChanged={chosen => { if (isVoiceOverflow(chosen)) setVoiceOverflow(chosen) }}
+        />
+      </div>
       <div className={c('control')}>
         <ControlPort portId='octave' accepts={['numeric']} />
         <button
@@ -539,42 +560,36 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           onChanged={value => setVelocity(value ?? DEFAULT_VELOCITY)}
         />
       </div>
-      <label className={c('control')}>
+      <div className={c('control')}>
+        <ControlPort portId='retrigger' accepts={['numeric']} />
         <span className={c('control-name')}>retrigger</span>
-        <input
-          type='checkbox'
-          checked={isRetriggering}
-          onInput={e => setIsRetriggering(e.currentTarget.checked)}
+        <ToggleField
+          isOn={isRetriggering}
+          isDriven={frameProps.isPortDriven('retrigger')}
+          onChanged={setIsRetriggering}
         />
-      </label>
-      <label className={c('control')}>
+      </div>
+      <div className={c('control')}>
+        <ControlPort portId='temperament' accepts={['numeric']} />
         <span className={c('control-name')}>temperament</span>
-        <select
+        <ChoiceField
           value={temperament}
-          onChange={e => {
-            const chosen = e.currentTarget.value
-            if (isTemperament(chosen)) setTemperament(chosen)
-          }}>
-          {TEMPERAMENTS.map(candidate => <option
-            key={candidate}
-            value={candidate}>
-            {candidate}
-          </option>)}
-        </select>
-      </label>
-      <label className={c('control')}>
+          options={TEMPERAMENTS}
+          isDriven={frameProps.isPortDriven('temperament')}
+          onChanged={chosen => { if (isTemperament(chosen)) setTemperament(chosen) }}
+        />
+      </div>
+      <div className={c('control')}>
+        <ControlPort portId='root' accepts={['numeric']} />
         <span className={c('control-name')}>root</span>
-        <select
-          value={rootPitchClass}
-          disabled={!TEMPERAMENTS_NEEDING_A_ROOT.includes(temperament)}
-          onChange={e => setRootPitchClass(Number(e.currentTarget.value))}>
-          {PITCH_CLASS_NAMES.map((pitchClassName, pitchClass) => <option
-            key={pitchClassName}
-            value={pitchClass}>
-            {pitchClassName}
-          </option>)}
-        </select>
-      </label>
+        <ChoiceField
+          value={PITCH_CLASS_NAMES[rootPitchClass] ?? ''}
+          options={PITCH_CLASS_NAMES}
+          isDriven={frameProps.isPortDriven('root')
+            || !TEMPERAMENTS_NEEDING_A_ROOT.includes(temperament)}
+          onChanged={chosen => setRootPitchClass(PITCH_CLASS_NAMES.indexOf(chosen))}
+        />
+      </div>
       <div className={c('control')}>
         <button
           className={c('control-name', 'toggle')}

@@ -12,6 +12,8 @@ import {
   ParameterField,
   toggledParameterDisplay
 } from '../ParameterField/index.js'
+import { ChoiceField } from '../ChoiceField/index.js'
+import { ToggleField } from '../ToggleField/index.js'
 import {
   ControlPort,
   type ModuleFrameProps,
@@ -108,7 +110,17 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   const numericValues = useNumericControls(moduleId, {
     partials: { min: 0, max: MAX_PARTIAL_COUNT, step: 1, apply: setPartialCount },
     phase: { min: 0, max: 360, step: 1, apply: setPhaseDegrees },
-    volume: { min: MIN_VOLUME_DECIBELS, max: MAX_VOLUME_DECIBELS, step: 1, apply: setVolumeDecibels }
+    volume: { min: MIN_VOLUME_DECIBELS, max: MAX_VOLUME_DECIBELS, step: 1, apply: setVolumeDecibels },
+    type: {
+      min: 0,
+      max: OSCILLATOR_TYPE_CHOICES.length - 1,
+      step: 1,
+      apply: index => {
+        const chosen = OSCILLATOR_TYPE_CHOICES[index]
+        if (chosen !== undefined) setOscillatorType(chosen)
+      }
+    },
+    mute: { min: 0, max: 1, step: 1, apply: value => setIsMuted(value >= 1) }
   })
   const drivenFrequency = useDrivenPortValue(moduleId, 'frequency', frameProps.isPortDriven('frequency'))
   const drivenDetune = useDrivenPortValue(moduleId, 'detune', frameProps.isPortDriven('detune'))
@@ -210,21 +222,16 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
       }
     ]}>
     <div className={c()}>
-      <label className={c('control')}>
+      <div className={c('control')}>
+        <ControlPort portId='type' accepts={['numeric']} />
         <span className={c('control-name')}>type</span>
-        <select
+        <ChoiceField
           value={oscillatorType}
-          onChange={e => {
-            const chosen = e.currentTarget.value
-            if (isOscillatorTypeChoice(chosen)) setOscillatorType(chosen)
-          }}>
-          {OSCILLATOR_TYPE_CHOICES.map(candidateType => <option
-            key={candidateType}
-            value={candidateType}>
-            {candidateType}
-          </option>)}
-        </select>
-      </label>
+          options={OSCILLATOR_TYPE_CHOICES}
+          isDriven={frameProps.isPortDriven('type')}
+          onChanged={chosen => { if (isOscillatorTypeChoice(chosen)) setOscillatorType(chosen) }}
+        />
+      </div>
       {oscillatorType !== 'custom' && <div className={c('control')}>
         <ControlPort portId='partials' accepts={['numeric']} />
         <button
@@ -295,14 +302,15 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
           onChanged={value => setVolumeDecibels(value ?? DEFAULT_VOLUME_DECIBELS)}
         />
       </div>
-      <label className={c('control')}>
+      <div className={c('control')}>
+        <ControlPort portId='mute' accepts={['numeric']} />
         <span className={c('control-name')}>mute</span>
-        <input
-          type='checkbox'
-          checked={isMuted}
-          onInput={e => setIsMuted(e.currentTarget.checked)}
+        <ToggleField
+          isOn={isMuted}
+          isDriven={frameProps.isPortDriven('mute')}
+          onChanged={setIsMuted}
         />
-      </label>
+      </div>
     </div>
   </SynthModule>
 }

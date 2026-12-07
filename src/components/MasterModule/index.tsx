@@ -17,7 +17,9 @@ import {
   ParameterField,
   toggledParameterDisplay
 } from '../ParameterField/index.js'
-import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import { ToggleField } from '../ToggleField/index.js'
+import { ControlPort, type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import './styles.css'
 
@@ -42,6 +44,16 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
   const [balance, setBalance] = useState(loaded?.balance ?? DEFAULT_BALANCE)
   const [balanceDisplay, setBalanceDisplay] = useState<ParameterDisplay>('range')
   const [isMuted, setIsMuted] = useState(loaded?.isMuted ?? false)
+  const numericValues = useNumericControls(frameProps.moduleId, {
+    volume: {
+      min: MIN_STRIP_VOLUME_DECIBELS,
+      max: MAX_STRIP_VOLUME_DECIBELS,
+      step: 1,
+      apply: setVolumeDecibels
+    },
+    balance: { min: MIN_BALANCE, max: MAX_BALANCE, step: BALANCE_STEP, apply: setBalance },
+    mute: { min: 0, max: 1, step: 1, apply: value => setIsMuted(value >= 1) }
+  })
   const { channelDecibels, contextState } = useMasterStrip({
     moduleId: frameProps.moduleId,
     volumeDecibels,
@@ -58,6 +70,7 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
     inPorts={[{ id: 'input', name: 'input', accepts: ['signal'] }]}>
     <div className={c()}>
       <div className={c('control')}>
+        <ControlPort portId='volume' accepts={['numeric']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -72,11 +85,13 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
           unit='dB'
           showsPositiveSign
           display={volumeDisplay}
+          drivenValue={numericValues.volume ?? null}
           unsetSliderValue={DEFAULT_STRIP_VOLUME_DECIBELS}
           onChanged={value => setVolumeDecibels(value ?? DEFAULT_STRIP_VOLUME_DECIBELS)}
         />
       </div>
       <div className={c('control')}>
+        <ControlPort portId='balance' accepts={['numeric']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -91,18 +106,20 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
           unit='L..R'
           showsPositiveSign
           display={balanceDisplay}
+          drivenValue={numericValues.balance ?? null}
           unsetSliderValue={DEFAULT_BALANCE}
           onChanged={value => setBalance(value ?? DEFAULT_BALANCE)}
         />
       </div>
-      <label className={c('control')}>
+      <div className={c('control')}>
+        <ControlPort portId='mute' accepts={['numeric']} />
         <span className={c('control-name')}>mute</span>
-        <input
-          type='checkbox'
-          checked={isMuted}
-          onInput={e => setIsMuted(e.currentTarget.checked)}
+        <ToggleField
+          isOn={isMuted}
+          isDriven={frameProps.isPortDriven('mute')}
+          onChanged={setIsMuted}
         />
-      </label>
+      </div>
       {/* A browser keeps a page silent until someone has touched it, so this reads
           `suspended` until the first press anywhere on the artboard. */}
       <label className={c('control')}>

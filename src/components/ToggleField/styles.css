@@ -1,0 +1,10 @@
+.toggle-field {
+  flex-grow: 0;
+  flex-shrink: 0;
+}
+
+.toggle-field__reading {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+}
