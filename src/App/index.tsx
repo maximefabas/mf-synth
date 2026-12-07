@@ -2,6 +2,7 @@ import { type JSX } from 'preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { applyAudioConnections, startAudio } from '../audio/index.js'
+import { applyEventConnections } from '../events/index.js'
 import { ChannelModule } from '../components/ChannelModule/index.js'
 import { KeyboardModule } from '../components/KeyboardModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
@@ -151,14 +152,23 @@ export function App (): JSX.Element {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
-  // The patch becomes a real graph here, and nowhere else: every other piece of this
-  // file deals in state, and this one line is where that state reaches Web Audio.
+  // The patch becomes real here, and nowhere else: every other piece of this file deals
+  // in state. A cable goes to one half or the other by what its out port carries —
+  // `connect()` for a signal, a subscription for an event.
   useEffect(() => {
-    applyAudioConnections(Object.fromEntries(connections.map(connection => [
-      connection.id,
-      { source: connection.source, destination: connection.destination }
-    ])))
-  }, [connections])
+    const byKind = { signal: {}, event: {} } as Record<
+      CableKind,
+      Record<string, { source: PortReference, destination: PortReference }>
+    >
+    connections.forEach(connection => {
+      byKind[cableKindAt(connection.source, 'out')][connection.id] = {
+        source: connection.source,
+        destination: connection.destination
+      }
+    })
+    applyAudioConnections(byKind.signal)
+    applyEventConnections(byKind.event)
+  }, [connections, portLayouts])
 
   const resizeModule = useCallback((id: string, size: { height: number }): void => {
     setModuleHeights(current => current[id] === size.height
