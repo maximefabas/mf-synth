@@ -73,8 +73,8 @@ would break the moment the link does.
 
 | | scope | what to do |
 | --- | --- | --- |
-| 1 | synth | **Make it sound.** `tone` is installed and nothing calls it yet: the modules are inert and the patching is state, not a graph. This is where the connections become real `connect()` calls and the MIDI events stop being logged and start playing |
-| 2 | modules | **Go up the chain** — oscillator, envelope, filter, LFO — built from Tone's *components* tier rather than `Tone.Synth`, so the modular metaphor is literal. Each designed when it is wanted, not ahead of it |
+| 1 | modules | **`Gain` and `AmplitudeEnvelope`, in that order** — the two that turn a drone into notes, and the two that give the `gate` jacks somewhere to go. Until they exist a patched oscillator sounds continuously and the keyboard only changes its pitch |
+| 2 | modules | **Go up the chain** — filter, LFO, noise — built from Tone's *components* tier rather than `Tone.Synth`, so the modular metaphor is literal. Each designed when it is wanted, not ahead of it |
 | 3 | mult | **A `Mult` block, and one cable per out jack.** An in port takes a single cable, as a jack does; an out still feeds as many destinations as it likes, which a rack cannot do without a passive splitter. Closing that asymmetry means a `Mult` first, or the board gets unusable |
 | 4 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
 | 5 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of oscillator + envelope + gain, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
@@ -162,6 +162,37 @@ click and deleted from their own header.
   bands — and a module with nothing in it really does collapse.
 - **Each module's header carries an `x` button** right of its name, unstyled, that
   removes it.
+
+### The audio graph
+
+**`audio/` is the only place this becomes sound.** Everywhere else is state: positions,
+port lists, a list of cables. One effect in `App` turns that list into `connect()` calls
+and nothing else in the application touches Web Audio.
+
+- **A module registers its own nodes**, one Tone object per port it declared, under the
+  same id — `registerModuleAudio(moduleId, { outputs, inputs })` on mount,
+  `unregisterModuleAudio` and `dispose()` on unmount. An out is anything that can be
+  connected from, an in anything that can be connected to: a node, a `Param` or a
+  `Signal`. **A port carrying an event has nothing here**, since no `connect()` call
+  reaches a method.
+- **Cables are applied by difference**, never torn down and rebuilt, so a cable that has
+  not changed is never interrupted — reconnecting one mid-signal is audible.
+- **An end that answers nothing is skipped.** A module unmounts before the artboard
+  reaches its cables, and disposing a Tone node severs what it was connected to, so
+  there is nothing left to undo.
+- **A browser keeps a page silent until someone has touched it**, so `Tone.start()` is
+  called from the first press on the artboard rather than on load. The master reads the
+  context's state so the silence is never a mystery.
+
+**An unset drivable parameter is zero**, not a default nobody picked — and zero is also
+the right base under a cable, since Web Audio sums the two. So an oscillator nobody has
+tuned sits at 0 Hz and is silent until something gives it a frequency.
+
+**A released voice keeps the pitch it was last given**, as a keyboard's CV out does: it
+is the gate that says a note has ended, not the pitch going anywhere. Until an envelope
+exists to be closed by that gate, **a patched oscillator drones** — which is exactly
+what a VCO wired to an output does on a rack, and is the shape of the thing rather than
+a gap in it.
 
 `components/SynthModule/` is the block every module is drawn in: 1px black border, a
 header band carrying only the name and the `x`, then **out bands stacked under it**, a
@@ -451,6 +482,14 @@ is the symmetric piece, a `Mult` — roadmap row 3.
   equivalent is a gain going to zero, which is an envelope's or a `Gain`'s job rather
   than a checkbox's.
 
+- **`VisualizerModule`** — **its out replicates its in exactly**, a unity gain with an
+  analyser tapped off it, so it reads a patch without altering it the way a scope's thru
+  does. Three modes: `value`, the mean of the waveform buffer; `scope`, the buffer drawn;
+  `meter`, the level on the same segmented meter the strips use. **`value` is the only
+  reading that means anything on a control signal**, where the whole buffer holds one
+  number — on an audio signal it averages to nothing, which is itself the answer, and
+  `scope` is what to look at instead. The scope draws straight to its canvas rather than
+  through state: sixty renders a second to move a line is work nobody needs done.
 - **`MergerModule`** — one jack, one cable, so summing is a module rather than a
   property of a port. It carries **one free input past the last one in use**: a cable
   landing on the last free input grows another, cutting one takes back the free inputs
