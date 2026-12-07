@@ -20,9 +20,12 @@ const DEFAULT_OSCILLATOR_TYPE: OscillatorTypeChoice = 'sine'
 const DEFAULT_PARTIAL_COUNT = 0
 const DEFAULT_PARTIALS = '1, 0.5, 0.25'
 const DEFAULT_PHASE_DEGREES = 0
-const DEFAULT_FREQUENCY_HERTZ = 440
-const DEFAULT_DETUNE_CENTS = 0
-const DEFAULT_VOLUME_DECIBELS = 0
+
+/** A drivable parameter starts unset: nothing has chosen a base value and no cable
+ * drives it yet, so an empty field says more than a number nobody picked. */
+function readOptionalNumber (value: string): number | null {
+  return value === '' ? null : Number(value)
+}
 
 // [WIP] Tone holds one `type` string where this holds two fields: the waveform and the
 // partial count are spelled into it together ("sine4"), and `custom` reads the shape off
@@ -33,9 +36,9 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   const [partials, setPartials] = useState(DEFAULT_PARTIALS)
   const [phaseDegrees, setPhaseDegrees] = useState(DEFAULT_PHASE_DEGREES)
   const [isMuted, setIsMuted] = useState(false)
-  const [frequencyHertz, setFrequencyHertz] = useState(DEFAULT_FREQUENCY_HERTZ)
-  const [detuneCents, setDetuneCents] = useState(DEFAULT_DETUNE_CENTS)
-  const [volumeDecibels, setVolumeDecibels] = useState(DEFAULT_VOLUME_DECIBELS)
+  const [frequencyHertz, setFrequencyHertz] = useState<number | null>(null)
+  const [detuneCents, setDetuneCents] = useState<number | null>(null)
+  const [volumeDecibels, setVolumeDecibels] = useState<number | null>(null)
 
   return <SynthModule
     {...frameProps}
@@ -52,9 +55,9 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
             min={0}
             max={20000}
             step={1}
-            value={frequencyHertz}
+            value={frequencyHertz ?? ''}
             disabled={frameProps.isPortDriven('frequency')}
-            onInput={e => setFrequencyHertz(Number(e.currentTarget.value))}
+            onInput={e => setFrequencyHertz(readOptionalNumber(e.currentTarget.value))}
           />
           <span className={c('port-unit')}>Hz</span>
         </>
@@ -69,9 +72,9 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
             min={-1200}
             max={1200}
             step={1}
-            value={detuneCents}
+            value={detuneCents ?? ''}
             disabled={frameProps.isPortDriven('detune')}
-            onInput={e => setDetuneCents(Number(e.currentTarget.value))}
+            onInput={e => setDetuneCents(readOptionalNumber(e.currentTarget.value))}
           />
           <span className={c('port-unit')}>cents</span>
         </>
@@ -86,9 +89,9 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
             min={-60}
             max={6}
             step={1}
-            value={volumeDecibels}
+            value={volumeDecibels ?? ''}
             disabled={frameProps.isPortDriven('volume')}
-            onInput={e => setVolumeDecibels(Number(e.currentTarget.value))}
+            onInput={e => setVolumeDecibels(readOptionalNumber(e.currentTarget.value))}
           />
           <span className={c('port-unit')}>dB</span>
         </>

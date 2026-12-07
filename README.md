@@ -223,7 +223,11 @@ blocks deliberately skipped.
   ports** — it is a pure source, and the only source of note events on the canvas.
 - **`OscillatorModule`** — `frequency` (Hz, 0-20000), `detune` (cents, ±1200) and
   `volume` (dB, -60..+6) as drivable ins, each with a number input that goes disabled
-  under a cable. It has no audio input either, being a source. Its non-drivable controls
+  under a cable. **All three start unset**, not at a default: nothing has chosen a base
+  value and no cable drives them, so an empty field says more than a number nobody
+  picked. Tone will still need a number when the node is built — its own constructor
+  defaults are 440 Hz, 0 cents, 0 dB — but that is the audio layer's business, not the
+  interface's. It has no audio input either, being a source. Its non-drivable controls
   are ordered by how much they decide, and two of them exclude each other:
 
   | | | |
