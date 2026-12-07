@@ -118,9 +118,35 @@ the same reason.
 
 ## The rack
 
-`components/SynthModule/` is the one block every module is drawn in: a title top left, a
-1px black border, 200px tall, `display: inline-block` so modules accumulate left to
-right and wrap to the next row.
+`components/SynthModule/` is the one block every module is drawn in: 1px black border,
+200px tall, `display: inline-flex` so modules accumulate left to right and wrap to the
+next row. Three bands, divided by rules that run edge to edge:
+
+```
++------------------------------+
+| O out            Block name  |
++------------------------------+
+|                              |
+|           controls           |
+|                              |
++------------------------------+
+| O in                         |
++------------------------------+
+```
+
+**The block name is the drag handle.** Hovering it gives `cursor: grab`, `grabbing`
+while held, and dragging moves the block anywhere on the page. The handle is the name
+alone and not the whole header band, so the ports beside it stay free for the clicks
+that will eventually make connections.
+
+Movement is a `transform: translate()` off the block's flow position, not absolute
+positioning — which keeps the responsive column grid below intact, at the cost of a
+dragged block leaving its slot empty behind it. That holds until blocks get real
+coordinates, which is the same conversation as how they connect.
+
+Both ports are drawn on every block, as the layout asks. A source has no input and the
+master has no output, so which ports a block owns becomes a prop the day that matters;
+parked as a `[WIP]` on the component.
 
 **Width is a whole number of columns, and the breakpoints move the column count** — 5
 columns above 1024px (the 20vw unit), 3 above 768px, 2 above 580px, 1 below. The unit is
@@ -128,6 +154,9 @@ derived as `100vw / count` rather than restated per breakpoint, and the span is 
 to the count, so a module asking for more columns than the viewport has narrows instead
 of overflowing. A module declares its span with the `columnSpan` prop; both current ones
 take the default, 1.
+
+The 20px that used to sit under a module's label is gone — the header band and its rule
+do that work now.
 
 ### The chain, as it stands
 

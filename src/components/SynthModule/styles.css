@@ -3,26 +3,84 @@
    span is clamped to the count so a wide module narrows instead of overflowing. */
 .synth-module {
   --PRV-column-count: 1;
+  --PRV-offset-x: 0px;
+  --PRV-offset-y: 0px;
   box-sizing: border-box;
-  display: inline-block;
+  display: inline-flex;
+  flex-direction: column;
   vertical-align: top;
   width: calc(
     min(var(--PRV-column-span), var(--PRV-column-count))
     * (100vw / var(--PRV-column-count))
   );
   height: 200px;
-  padding: 8px;
   border-width: 1px;
   border-style: solid;
   border-color: #000000;
+  background-color: #ffffff;
+  transform: translate(var(--PRV-offset-x), var(--PRV-offset-y));
 }
 
 @media (min-width: 580px) { .synth-module { --PRV-column-count: 2; } }
 @media (min-width: 768px) { .synth-module { --PRV-column-count: 3; } }
 @media (min-width: 1024px) { .synth-module { --PRV-column-count: 5; } }
 
+/* A dragged module travels over its neighbours, so it needs to paint above them. */
+.synth-module.synth-module--dragging {
+  position: relative;
+  z-index: 1;
+}
+
+.synth-module__header,
+.synth-module__footer {
+  flex-grow: 0;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  column-gap: 8px;
+  padding: 4px 8px;
+}
+
+.synth-module__header {
+  justify-content: space-between;
+  border-bottom-width: 1px;
+  border-bottom-style: solid;
+  border-bottom-color: #000000;
+}
+
+.synth-module__footer {
+  border-top-width: 1px;
+  border-top-style: solid;
+  border-top-color: #000000;
+}
+
+.synth-module__controls {
+  flex-grow: 1;
+  flex-shrink: 1;
+  padding: 8px;
+}
+
 .synth-module__title {
   margin: 0;
-  margin-bottom: 20px;
   font-size: inherit;
+  cursor: grab;
+  user-select: none;
+}
+
+.synth-module.synth-module--dragging .synth-module__title { cursor: grabbing; }
+
+.synth-module__port {
+  display: flex;
+  align-items: center;
+  column-gap: 6px;
+}
+
+.synth-module__port-jack {
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #000000;
+  border-radius: 50%;
 }
