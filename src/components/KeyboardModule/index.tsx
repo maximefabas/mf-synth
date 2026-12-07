@@ -56,6 +56,7 @@ export const NOTE_STREAM_PORT_ID = 'notes'
 const NOTE_ON_VELOCITY = 100
 const NOTE_OFF_VELOCITY = 0
 
+const DEFAULT_OCTAVE_SHIFT = 0
 const DEFAULT_VOICE_COUNT = 4
 const DEFAULT_NOTE_PRIORITY: NotePriority = 'last'
 const DEFAULT_VOICE_OVERFLOW: VoiceOverflow = 'steal'
@@ -65,6 +66,7 @@ const IDLE_VOICE_READING = '--'
 /** A held key keeps the note it was pressed with, so shifting octave mid-press cannot
  * leave a note-on without its matching note-off. */
 type HeldKey = HeldNote & { keyboardCode: string }
+
 
 function voicePortBands (voiceCount: number): ModuleOutPort[][] {
   const bands: ModuleOutPort[][] = []
@@ -84,7 +86,8 @@ function voicePortBands (voiceCount: number): ModuleOutPort[][] {
 // [WIP] `retrigger` decides nothing yet — it is read by whatever receives a gate, and
 // nothing receives one.
 export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
-  const [octaveShift, setOctaveShift] = useState(0)
+  const [octaveShift, setOctaveShift] = useState(DEFAULT_OCTAVE_SHIFT)
+  const [octaveShiftDisplay, setOctaveShiftDisplay] = useState<ParameterDisplay>('range')
   const [voiceCount, setVoiceCount] = useState(DEFAULT_VOICE_COUNT)
   const [voiceCountDisplay, setVoiceCountDisplay] = useState<ParameterDisplay>('range')
   const [notePriority, setNotePriority] = useState(DEFAULT_NOTE_PRIORITY)
@@ -102,19 +105,20 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   const heldKeysByCode = useRef(new Map<string, HeldKey>())
   const nextPressOrder = useRef(0)
 
-  // The tuning is read through a ref rather than listed as a dependency below: the
-  // listeners release everything held when they unbind, and changing a temperament
-  // mid-chord must not cut the chord.
-  const tuningRef = useRef({ temperament, rootPitchClass, referenceFrequency })
-  tuningRef.current = { temperament, rootPitchClass, referenceFrequency }
+  // The listeners below bind once and read what moves through this ref. Listing any of
+  // it as a dependency would rebind them, and they release everything held when they
+  // unbind — so a dragged octave would cut the chord under the fingers, one step at a
+  // time.
+  const liveControlsRef = useRef({ octaveShift, temperament, rootPitchClass, referenceFrequency })
+  liveControlsRef.current = { octaveShift, temperament, rootPitchClass, referenceFrequency }
 
   function frequencyOf (noteNumber: number): number {
-    const tuning = tuningRef.current
+    const liveControls = liveControlsRef.current
     return noteNumberToFrequency(
       noteNumber,
-      tuning.temperament,
-      tuning.rootPitchClass,
-      tuning.referenceFrequency
+      liveControls.temperament,
+      liveControls.rootPitchClass,
+      liveControls.referenceFrequency
     )
   }
 
@@ -143,7 +147,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       if (keyNote === undefined) return
       event.preventDefault()
       if (heldKeysByCode.current.has(event.code)) return
-      const noteNumber = computerKeyNoteToMidiNoteNumber(keyNote, octaveShift)
+      const noteNumber = computerKeyNoteToMidiNoteNumber(keyNote, liveControlsRef.current.octaveShift)
       nextPressOrder.current += 1
       heldKeysByCode.current.set(event.code, {
         keyboardCode: event.code,
@@ -194,7 +198,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       window.removeEventListener('blur', releaseEverythingHeld)
       releaseEverythingHeld()
     }
-  }, [octaveShift])
+  }, [])
 
   const heldNoteNames = [...heldKeys]
     .sort((firstKey, secondKey) => firstKey.noteNumber - secondKey.noteNumber)
@@ -256,12 +260,24 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           </option>)}
         </select>
       </label>
-      <label className={c('control')}>
-        <span className={c('control-name')}>octave</span>
-        <span className={c('control-reading')}>
-          {octaveShift > 0 ? `+${octaveShift}` : octaveShift}
-        </span>
-      </label>
+      <div className={c('control')}>
+        <button
+          className={c('control-name', 'toggle')}
+          type='button'
+          onClick={() => setOctaveShiftDisplay(toggledParameterDisplay(octaveShiftDisplay))}>
+          octave
+        </button>
+        <ParameterField
+          value={octaveShift}
+          min={MIN_OCTAVE_SHIFT}
+          max={MAX_OCTAVE_SHIFT}
+          step={1}
+          showsPositiveSign
+          display={octaveShiftDisplay}
+          unsetSliderValue={DEFAULT_OCTAVE_SHIFT}
+          onChanged={value => setOctaveShift(value ?? DEFAULT_OCTAVE_SHIFT)}
+        />
+      </div>
       <label className={c('control')}>
         <span className={c('control-name')}>retrigger</span>
         <input

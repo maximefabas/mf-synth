@@ -36,11 +36,6 @@
   cursor: pointer;
 }
 
-.keyboard-module__control-reading {
-  flex-grow: 0;
-  flex-shrink: 0;
-}
-
 /* What each voice band above is carrying, in the bands' own order — the out jacks have
    no room for a reading of their own, three to a band. */
 .keyboard-module__legend {
