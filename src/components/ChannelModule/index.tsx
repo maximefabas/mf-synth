@@ -17,8 +17,9 @@ import {
   toggledParameterDisplay
 } from '../ParameterField/index.js'
 import { useDrivenPortValue } from '../../audio/index.js'
-import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import { ControlPort, type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
+import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import './styles.css'
 
@@ -42,6 +43,14 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
   const [pan, setPan] = useState<number | null>(loaded?.pan ?? null)
   const [panDisplay, setPanDisplay] = useState<ParameterDisplay>('range')
   const [isMuted, setIsMuted] = useState(loaded?.isMuted ?? false)
+  const numericValues = useNumericControls(frameProps.moduleId, {
+    volume: {
+      min: MIN_STRIP_VOLUME_DECIBELS,
+      max: MAX_STRIP_VOLUME_DECIBELS,
+      step: 1,
+      apply: setVolumeDecibels
+    }
+  })
   const drivenPan = useDrivenPortValue(frameProps.moduleId, 'pan', frameProps.isPortDriven('pan'))
   const { channelDecibels } = useChannelStrip({
     moduleId: frameProps.moduleId,
@@ -88,6 +97,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
     ]}>
     <div className={c()}>
       <div className={c('control')}>
+        <ControlPort portId='volume' accepts={['numeric']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -102,6 +112,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
           unit='dB'
           showsPositiveSign
           display={volumeDisplay}
+          drivenValue={numericValues.volume ?? null}
           unsetSliderValue={DEFAULT_STRIP_VOLUME_DECIBELS}
           onChanged={value => setVolumeDecibels(value ?? DEFAULT_STRIP_VOLUME_DECIBELS)}
         />

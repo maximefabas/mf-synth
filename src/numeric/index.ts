@@ -112,3 +112,49 @@ export function useNumericInput (isDriven: boolean): {
   }, [isDriven])
   return { value: isDriven ? value : null, listener: listenerRef.current }
 }
+
+export type NumericControlSpec = {
+  min: number
+  max: number
+  step: number
+  apply: (value: number) => void
+}
+
+/** A numeric cable driving a control that was never a port. The value is **clamped and
+ * rounded to the control's own range** on the way in, so a chain only has to get the
+ * shape roughly right — a voice count knows it is one to eight whole voices, and saying
+ * so once here beats saying it in every patch.
+ *
+ * All of a module's numeric listeners are registered together, since a module registers
+ * its ports once and not once per port. */
+export function useNumericControls (
+  moduleId: string,
+  specs: Record<string, NumericControlSpec>
+): Record<string, number | null> {
+  const [values, setValues] = useState<Record<string, number | null>>({})
+  const specsRef = useRef(specs)
+  specsRef.current = specs
+
+  const portIds = Object.keys(specs).join(' ')
+  const listenersRef = useRef<Record<string, (value: number) => void>>({})
+  if (Object.keys(listenersRef.current).join(' ') !== portIds) {
+    listenersRef.current = Object.fromEntries(Object.keys(specs).map(portId => [
+      portId,
+      (incoming: number) => {
+        const spec = specsRef.current[portId]
+        if (spec === undefined) return
+        const stepped = Math.round(incoming / spec.step) * spec.step
+        const held = Math.min(spec.max, Math.max(spec.min, stepped))
+        setValues(current => current[portId] === held ? current : { ...current, [portId]: held })
+        spec.apply(held)
+      }
+    ]))
+  }
+
+  useEffect(() => {
+    registerModuleNumeric(moduleId, { emitters: {}, listeners: listenersRef.current })
+    return () => { unregisterModuleNumeric(moduleId) }
+  }, [moduleId, portIds])
+
+  return values
+}

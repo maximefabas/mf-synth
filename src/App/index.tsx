@@ -155,7 +155,8 @@ function canConnect (
   const sourceLayout = portLayouts[sourcePort.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT
   const destinationLayout = portLayouts[destinationPort.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT
   const outPort = outPortDescriptionOf(sourceLayout, sourcePort.portId)
-  const inPort = destinationLayout.inPorts.find(candidate => candidate.id === destinationPort.portId)
+  const inPort = [...destinationLayout.inPorts, ...destinationLayout.controlPorts]
+    .find(candidate => candidate.id === destinationPort.portId)
   if (outPort === undefined || inPort === undefined) return false
   return inPort.accepts.includes(outPort.signalKind)
 }
@@ -194,6 +195,10 @@ export function App (): JSX.Element {
   const [placedModules, setPlacedModules] = useState<PlacedModule[]>(INITIAL_MODULES)
   const [moduleHeights, setModuleHeights] = useState<Record<string, number>>({})
   const [portLayouts, setPortLayouts] = useState<Record<string, ModulePortLayout>>({})
+  // Where each control-row jack sits inside its module, as the module measured it.
+  const [controlPortOffsets, setControlPortOffsets] = useState<
+    Record<string, Record<string, { x: number, y: number }>>
+  >({})
   const [connections, setConnections] = useState<Connection[]>([])
   const [pendingPlacement, setPendingPlacement] = useState<{ x: number, y: number } | null>(null)
   const [pendingConnection, setPendingConnection] = useState<PendingConnection | null>(null)
@@ -246,7 +251,8 @@ export function App (): JSX.Element {
       if (connection.source.moduleId === id
         && outPortDescriptionOf(layout, connection.source.portId) === undefined) return false
       if (connection.destination.moduleId === id
-        && !layout.inPorts.some(inPort => inPort.id === connection.destination.portId)) return false
+        && ![...layout.inPorts, ...layout.controlPorts]
+          .some(inPort => inPort.id === connection.destination.portId)) return false
       return true
     }))
   }, [])
@@ -287,6 +293,19 @@ export function App (): JSX.Element {
     })
   }
 
+  const measureControlPort = useCallback((
+    moduleId: string,
+    portId: string,
+    offset: { x: number, y: number } | null
+  ): void => {
+    setControlPortOffsets(current => {
+      const moduleOffsets = { ...(current[moduleId] ?? {}) }
+      if (offset === null) delete moduleOffsets[portId]
+      else moduleOffsets[portId] = offset
+      return { ...current, [moduleId]: moduleOffsets }
+    })
+  }, [])
+
   function artboardPositionOf (event: { clientX: number, clientY: number }): { x: number, y: number } | null {
     const artboard = artboardRef.current
     if (artboard === null) return null
@@ -303,7 +322,8 @@ export function App (): JSX.Element {
       const outPort = outPortDescriptionOf(layout, portReference.portId)
       return outPort === undefined ? 'signal' : cableKindOf(outPort.signalKind)
     }
-    const inPort = layout.inPorts.find(candidate => candidate.id === portReference.portId)
+    const inPort = [...layout.inPorts, ...layout.controlPorts]
+      .find(candidate => candidate.id === portReference.portId)
     return inPort === undefined ? 'signal' : cableKindAcceptedBy(inPort.accepts)
   }
 
@@ -340,8 +360,14 @@ export function App (): JSX.Element {
 
   function inPortPositionOf (portReference: PortReference): { x: number, y: number } | null {
     const placedModule = placedModuleOf(portReference.moduleId)
+    if (placedModule === undefined) return null
+    // A control-row jack reports where it landed; a band's is counted off the bottom.
+    const measured = controlPortOffsets[portReference.moduleId]?.[portReference.portId]
+    if (measured !== undefined) {
+      return { x: placedModule.x + measured.x, y: placedModule.y + measured.y }
+    }
     const height = moduleHeights[portReference.moduleId]
-    if (placedModule === undefined || height === undefined) return null
+    if (height === undefined) return null
     const inPorts = (portLayouts[portReference.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT).inPorts
     const portIndex = inPorts.findIndex(inPort => inPort.id === portReference.portId)
     if (portIndex === -1) return null
@@ -528,6 +554,7 @@ export function App (): JSX.Element {
       onResized: size => resizeModule(placedModule.id, size),
       onPortsChanged: layout => changeModulePorts(placedModule.id, layout),
       onPortClicked: port => clickPort(placedModule.id, port),
+      onControlPortMeasured: (portId, offset) => measureControlPort(placedModule.id, portId, offset),
       onBroughtToFront: () => bringModuleToFront(placedModule.id),
       onDeleted: () => deleteModule(placedModule.id),
       isFixed: placedModule.kind === 'master',

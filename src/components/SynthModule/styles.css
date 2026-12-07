@@ -196,3 +196,12 @@
   text-decoration-style: dotted;
   cursor: pointer;
 }
+
+/* A jack in a control row rather than a band of its own: no name beside it, since the
+   control already carries one, and no room to spare in front of it. */
+.synth-module__port.synth-module__port--control {
+  flex-grow: 0;
+  flex-shrink: 0;
+  column-gap: 2px;
+  margin-right: 2px;
+}

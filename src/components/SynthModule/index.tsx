@@ -1,5 +1,5 @@
-import { type ComponentChildren, type JSX } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { type ComponentChildren, createContext, type JSX, type RefObject } from 'preact'
+import { useContext, useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
   type CableKind,
@@ -101,6 +101,10 @@ export type ModuleFrameProps = {
   onResized: (size: { height: number }) => void
   onPortsChanged: (layout: ModulePortLayout) => void
   onPortClicked: (port: ModulePortReference) => void
+  /** Where a control row's jack sits inside the module, measured rather than counted:
+   * a row's place depends on the height of everything above it, which only the browser
+   * knows. The module's own height is already measured for the same reason. */
+  onControlPortMeasured: (portId: string, offset: { x: number, y: number } | null) => void
   onBroughtToFront: () => void
   /** Where the module sits in the stack, one upward. Stacking is painted rather than
    * ordered, so raising a module never moves its node out from under the pointer. */
@@ -169,6 +173,72 @@ function Port ({
   </div>
 }
 
+type ModuleFrameContextValue = {
+  rootRef: RefObject<HTMLDivElement>
+  registerControlPort: (inPort: ModuleInPort) => void
+  unregisterControlPort: (portId: string) => void
+  onControlPortMeasured: (portId: string, offset: { x: number, y: number } | null) => void
+  onPortClicked: (port: ModulePortReference) => void
+  portAvailabilityOf: (port: ModulePortReference) => PortAvailability
+}
+
+const ModuleFrameContext = createContext<ModuleFrameContextValue | null>(null)
+
+/** A jack at the head of a control row, for a parameter no cable could otherwise reach.
+ * It declares itself to the frame rather than being listed twice, and reports where it
+ * landed so the artboard can draw to it. */
+export function ControlPort ({
+  portId,
+  accepts
+}: {
+  portId: string
+  accepts: SignalKind[]
+}): JSX.Element | null {
+  const context = useContext(ModuleFrameContext)
+  const jackRef = useRef<HTMLSpanElement>(null)
+  const reportedOffsetRef = useRef<{ x: number, y: number } | null>(null)
+
+  const acceptsKey = accepts.join(' ')
+  useEffect(() => {
+    if (context === null) return
+    context.registerControlPort({ id: portId, name: portId, accepts: acceptsKey.split(' ') as SignalKind[] })
+    return () => {
+      context.unregisterControlPort(portId)
+      context.onControlPortMeasured(portId, null)
+    }
+  }, [portId, acceptsKey])
+
+  // Measured on every render and reported only when it has moved, so a module that
+  // renders often does not fill the artboard with the same number twice.
+  useEffect(() => {
+    const jack = jackRef.current
+    const root = context?.rootRef.current
+    if (jack === null || root === undefined || root === null) return
+    const jackBounds = jack.getBoundingClientRect()
+    const rootBounds = root.getBoundingClientRect()
+    const offset = {
+      x: (jackBounds.left - rootBounds.left) + (jackBounds.width / 2),
+      y: (jackBounds.top - rootBounds.top) + (jackBounds.height / 2)
+    }
+    const reported = reportedOffsetRef.current
+    if (reported !== null && reported.x === offset.x && reported.y === offset.y) return
+    reportedOffsetRef.current = offset
+    context?.onControlPortMeasured(portId, offset)
+  })
+
+  if (context === null) return null
+  const availability = context.portAvailabilityOf({ portId, direction: 'in' })
+  return <div
+    className={c('port', [availability, cableKindAcceptedBy(accepts), 'control'])}
+    onPointerDown={e => e.stopPropagation()}
+    onClick={availability === 'forbidden'
+      ? undefined
+      : () => context.onPortClicked({ portId, direction: 'in' })}>
+    <span ref={jackRef} className={c('port-jack')} />
+    <span className={c('port-arrow')}>{PORT_ARROWS.in}</span>
+  </div>
+}
+
 type Props = ModuleFrameProps & {
   title: string
   outBands: ModuleOutBand[]
@@ -187,6 +257,7 @@ export function SynthModule ({
   onResized,
   onPortsChanged,
   onPortClicked,
+  onControlPortMeasured,
   onBroughtToFront,
   stackingIndex,
   onDeleted,
@@ -197,6 +268,7 @@ export function SynthModule ({
   children
 }: Props): JSX.Element {
   const [isDragging, setIsDragging] = useState(false)
+  const [controlPorts, setControlPorts] = useState<ModuleInPort[]>([])
   const dragOrigin = useRef<{ pointerX: number, pointerY: number, x: number, y: number } | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
@@ -222,7 +294,8 @@ export function SynthModule ({
       ports: outBand.ports.map(outPort => ({ id: outPort.id, signalKind: outPort.signalKind })),
       columnCount: outBand.ports.length + (outBand.reading === undefined ? 0 : 1)
     })),
-    inPorts: inPorts.map(inPort => ({ id: inPort.id, accepts: inPort.accepts }))
+    inPorts: inPorts.map(inPort => ({ id: inPort.id, accepts: inPort.accepts })),
+    controlPorts: controlPorts.map(inPort => ({ id: inPort.id, accepts: inPort.accepts }))
   }
   const portLayoutRef = useRef(portLayout)
   portLayoutRef.current = portLayout
@@ -313,7 +386,20 @@ export function SynthModule ({
         {outBand.reading}
       </div>}
     </div>)}
-    <div className={c('controls')}>{children}</div>
+    <ModuleFrameContext.Provider value={{
+      rootRef,
+      registerControlPort: declared => setControlPorts(current => current
+        .some(candidate => candidate.id === declared.id)
+        ? current
+        : [...current, declared]),
+      unregisterControlPort: portId => setControlPorts(current => current
+        .filter(candidate => candidate.id !== portId)),
+      onControlPortMeasured,
+      onPortClicked,
+      portAvailabilityOf
+    }}>
+      <div className={c('controls')}>{children}</div>
+    </ModuleFrameContext.Provider>
     {inPorts.map(inPort => <div
       key={inPort.id}
       className={c('band', 'input')}

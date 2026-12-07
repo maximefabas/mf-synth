@@ -15,6 +15,7 @@ import {
   toggledParameterDisplay
 } from '../ParameterField/index.js'
 import {
+  ControlPort,
   type ModuleFrameProps,
   type ModuleOutBand,
   SynthModule
@@ -69,6 +70,7 @@ import {
   VOICE_OVERFLOWS,
   type VoiceOverflow
 } from '../../voices/index.js'
+import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import './styles.css'
 
@@ -231,6 +233,12 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   }
 
   const { moduleId } = frameProps
+  const numericValues = useNumericControls(moduleId, {
+    voices: { min: MIN_VOICE_COUNT, max: MAX_VOICE_COUNT, step: 1, apply: setVoiceCount },
+    octave: { min: MIN_OCTAVE_SHIFT, max: MAX_OCTAVE_SHIFT, step: 1, apply: setOctaveShift },
+    velocity: { min: MIN_VELOCITY, max: MAX_VELOCITY, step: 1, apply: setVelocity }
+  })
+
   useEffect(() => {
     const voiceSignals: VoiceSignals[] = Array.from({ length: voiceCount }, () => ({
       pitch: new Tone.Signal({ value: 0, units: 'frequency' }),
@@ -444,6 +452,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
     inPorts={[]}>
     <div className={c()}>
       <div className={c('control')}>
+        <ControlPort portId='voices' accepts={['numeric']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -456,6 +465,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           max={MAX_VOICE_COUNT}
           step={1}
           display={voiceCountDisplay}
+          drivenValue={numericValues.voices ?? null}
           unsetSliderValue={DEFAULT_VOICE_COUNT}
           onChanged={value => setVoiceCount(value ?? DEFAULT_VOICE_COUNT)}
         />
@@ -491,6 +501,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
         </select>
       </label>
       <div className={c('control')}>
+        <ControlPort portId='octave' accepts={['numeric']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -504,11 +515,13 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           step={1}
           showsPositiveSign
           display={octaveShiftDisplay}
+          drivenValue={numericValues.octave ?? null}
           unsetSliderValue={DEFAULT_OCTAVE_SHIFT}
           onChanged={value => setOctaveShift(value ?? DEFAULT_OCTAVE_SHIFT)}
         />
       </div>
       <div className={c('control')}>
+        <ControlPort portId='velocity' accepts={['numeric']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -521,6 +534,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           max={MAX_VELOCITY}
           step={1}
           display={velocityDisplay}
+          drivenValue={numericValues.velocity ?? null}
           unsetSliderValue={DEFAULT_VELOCITY}
           onChanged={value => setVelocity(value ?? DEFAULT_VELOCITY)}
         />

@@ -13,6 +13,7 @@ import {
   toggledParameterDisplay
 } from '../ParameterField/index.js'
 import {
+  ControlPort,
   type ModuleFrameProps,
   SynthModule
 } from '../SynthModule/index.js'
@@ -25,6 +26,7 @@ import {
   OSCILLATOR_TYPE_CHOICES,
   type OscillatorTypeChoice
 } from '../../synth/index.js'
+import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import './styles.css'
 
@@ -103,6 +105,11 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   const oscillatorRef = useRef<Tone.Oscillator | null>(null)
 
   const { moduleId } = frameProps
+  const numericValues = useNumericControls(moduleId, {
+    partials: { min: 0, max: MAX_PARTIAL_COUNT, step: 1, apply: setPartialCount },
+    phase: { min: 0, max: 360, step: 1, apply: setPhaseDegrees },
+    volume: { min: MIN_VOLUME_DECIBELS, max: MAX_VOLUME_DECIBELS, step: 1, apply: setVolumeDecibels }
+  })
   const drivenFrequency = useDrivenPortValue(moduleId, 'frequency', frameProps.isPortDriven('frequency'))
   const drivenDetune = useDrivenPortValue(moduleId, 'detune', frameProps.isPortDriven('detune'))
 
@@ -219,6 +226,7 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
         </select>
       </label>
       {oscillatorType !== 'custom' && <div className={c('control')}>
+        <ControlPort portId='partials' accepts={['numeric']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -231,6 +239,7 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
           max={MAX_PARTIAL_COUNT}
           step={1}
           display={partialCountDisplay}
+          drivenValue={numericValues.partials ?? null}
           unsetSliderValue={DEFAULT_PARTIAL_COUNT}
           onChanged={value => setPartialCount(value ?? DEFAULT_PARTIAL_COUNT)}
         />
@@ -246,6 +255,7 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
         />
       </label>}
       <div className={c('control')}>
+        <ControlPort portId='phase' accepts={['numeric']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -259,11 +269,13 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
           step={1}
           unit='deg'
           display={phaseDisplay}
+          drivenValue={numericValues.phase ?? null}
           unsetSliderValue={DEFAULT_PHASE_DEGREES}
           onChanged={value => setPhaseDegrees(value ?? DEFAULT_PHASE_DEGREES)}
         />
       </div>
       <div className={c('control')}>
+        <ControlPort portId='volume' accepts={['numeric']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -278,6 +290,7 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
           unit='dB'
           showsPositiveSign
           display={volumeDisplay}
+          drivenValue={numericValues.volume ?? null}
           unsetSliderValue={DEFAULT_VOLUME_DECIBELS}
           onChanged={value => setVolumeDecibels(value ?? DEFAULT_VOLUME_DECIBELS)}
         />

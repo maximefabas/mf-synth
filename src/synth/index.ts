@@ -96,9 +96,17 @@ export type OutBandDescription = {
 export type ModulePortLayout = {
   outBands: OutBandDescription[]
   inPorts: InPortDescription[]
+  /** In ports that sit in a control row rather than in a band of their own. They accept
+   * cables like any other; what differs is only that their place is measured instead of
+   * counted off the bands. */
+  controlPorts: InPortDescription[]
 }
 
-export const EMPTY_MODULE_PORT_LAYOUT: ModulePortLayout = { outBands: [], inPorts: [] }
+export const EMPTY_MODULE_PORT_LAYOUT: ModulePortLayout = {
+  outBands: [],
+  inPorts: [],
+  controlPorts: []
+}
 
 /** Named against `input`, since that is what it answers: a module's one general-purpose
  * way out, as `input` is its one way in. */
