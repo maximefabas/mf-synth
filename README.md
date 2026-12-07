@@ -265,6 +265,14 @@ the whole of what makes two ports compatible:
 
 The last two are JS events, not signals: Tone's `Envelope` is driven by
 `triggerAttack()` / `triggerRelease()`, and no `connect()` call carries a method call.
+
+**Three signal kinds, two cable kinds.** `CableKind` is the coarser of the two — what is
+in the wire rather than what may be plugged in — and it is what gets drawn: **blue for a
+signal, yellow-orange for an event.** A jack lights up in the colour of the cable it
+would take, so what a port carries is legible before anything reaches it; a port
+refusing the cable being pulled stays black, since lighting it up would be an
+invitation. The two colours live on `:root` because the cable and the jack must not
+drift apart.
 So **nothing accepts them yet** — a `gate` or `notes` jack refuses every in port on the
 artboard today, and opens the moment an envelope and a `PolySynth` exist. An in port
 declares what it `accepts`, and that's the only check.
@@ -282,7 +290,7 @@ the port.
 
 ### Patching
 
-**Clicking a module's `main out` pulls a cable**, drawn blue with a slight glow, from
+**Clicking an out port pulls a cable**, drawn in its own colour with a slight glow, from
 that port to the pointer. While it is out, an in port that will not accept it shows
 `cursor: not-allowed`. Clicking one that will fixes the connection; clicking the
 background, or pressing Escape, drops it.

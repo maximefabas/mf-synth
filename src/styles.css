@@ -1,3 +1,10 @@
+/* The two colours a cable can be, shared because a jack lights up in the colour of the
+   cable it would take and the two must not drift apart. */
+:root {
+  --cable-signal-color: #0000ff;
+  --cable-event-color: #ffaa00;
+}
+
 body {
   margin: 0;
   font-family: monospace;

@@ -13,6 +13,8 @@ import {
   type PortAvailability
 } from '../components/SynthModule/index.js'
 import {
+  type CableKind,
+  cableKindOf,
   EMPTY_MODULE_PORT_LAYOUT,
   isPlaceableSynthModuleKind,
   type ModulePortLayout,
@@ -161,6 +163,14 @@ export function App (): JSX.Element {
     if (artboard === null) return null
     const bounds = artboard.getBoundingClientRect()
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
+  }
+
+  /** A cable is drawn in the colour of what it carries, which the port it leaves by
+   * says. */
+  function cableKindLeaving (portReference: PortReference): CableKind {
+    const layout = portLayouts[portReference.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT
+    const outPort = outPortDescriptionOf(layout, portReference.portId)
+    return outPort === undefined ? 'signal' : cableKindOf(outPort.signalKind)
   }
 
   function placedModuleOf (moduleId: string): PlacedModule | undefined {
@@ -336,7 +346,7 @@ export function App (): JSX.Element {
             y2={inPort.y}
           />
           <line
-            className={c('cable-line', 'connected')}
+            className={c('cable-line', ['connected', cableKindLeaving(connection.source)])}
             x1={outPort.x}
             y1={outPort.y}
             x2={inPort.x}
@@ -345,7 +355,7 @@ export function App (): JSX.Element {
         </g>
       })}
       {pendingConnection !== null && pendingCableStart !== null && <line
-        className={c('cable-line')}
+        className={c('cable-line', cableKindLeaving(pendingConnection.source))}
         x1={pendingCableStart.x}
         y1={pendingCableStart.y}
         x2={pendingConnection.pointerX}

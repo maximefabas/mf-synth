@@ -34,9 +34,19 @@
 }
 
 .app__cable-line {
-  stroke: #0000ff;
   stroke-width: 2;
-  filter: drop-shadow(0 0 3px #0000ff);
+}
+
+/* Two substances, two colours: a Web Audio stream a `connect()` carries, and a JS event
+   it cannot. A jack lights up in the colour of the cable it would take. */
+.app__cable-line.app__cable-line--signal {
+  stroke: var(--cable-signal-color);
+  filter: drop-shadow(0 0 3px var(--cable-signal-color));
+}
+
+.app__cable-line.app__cable-line--event {
+  stroke: var(--cable-event-color);
+  filter: drop-shadow(0 0 3px var(--cable-event-color));
 }
 
 /* A cable being pulled is the one being looked at; a settled one recedes, and comes

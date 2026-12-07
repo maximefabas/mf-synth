@@ -46,6 +46,23 @@ export const PLACEABLE_SYNTH_MODULE_KINDS = SYNTH_MODULE_KINDS
  * receiver to allocate, where a `gate` is one voice going down and up. */
 export type SignalKind = 'signal' | 'note-stream' | 'gate'
 
+/** What a cable is made of, which is coarser than what a port accepts: `signal` and
+ * `event` are the two substances, and the three signal kinds fall into them. The signal
+ * kind decides what may be plugged in; the cable kind decides how the wire is drawn. */
+export type CableKind = 'signal' | 'event'
+
+export function cableKindOf (signalKind: SignalKind): CableKind {
+  return signalKind === 'signal' ? 'signal' : 'event'
+}
+
+/** An in port taking nothing but events is drawn as an event port; anything that takes
+ * a signal at all is drawn as one. */
+export function cableKindAcceptedBy (accepts: SignalKind[]): CableKind {
+  const isEventOnly = accepts.length > 0
+    && accepts.every(signalKind => cableKindOf(signalKind) === 'event')
+  return isEventOnly ? 'event' : 'signal'
+}
+
 export type OutPortDescription = {
   id: string
   signalKind: SignalKind

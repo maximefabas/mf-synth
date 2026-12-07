@@ -154,6 +154,21 @@
   border-radius: 50%;
 }
 
+/* A jack lights up in the colour of the cable it would take, so what a port carries is
+   legible before anything is plugged into it — and a port refusing the cable being
+   pulled stays black, since lighting it up would be an invitation. */
+.synth-module__port.synth-module__port--signal:not(.synth-module__port--forbidden):hover
+.synth-module__port-jack {
+  border-color: var(--cable-signal-color);
+  background-color: var(--cable-signal-color);
+}
+
+.synth-module__port.synth-module__port--event:not(.synth-module__port--forbidden):hover
+.synth-module__port-jack {
+  border-color: var(--cable-event-color);
+  background-color: var(--cable-event-color);
+}
+
 /* The name of a port whose control reads two ways. The dotted underline is the only
    thing that says so, since nothing else distinguishes it from a plain name. */
 .synth-module__port-name.synth-module__port-name--toggle {

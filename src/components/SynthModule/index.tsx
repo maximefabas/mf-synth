@@ -2,6 +2,9 @@ import { type ComponentChildren, type JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
+  type CableKind,
+  cableKindAcceptedBy,
+  cableKindOf,
   type ModulePortLayout,
   type SignalKind
 } from '../../synth/index.js'
@@ -118,15 +121,23 @@ type PortProps = {
   name: string
   direction: PortDirection
   availability: PortAvailability
+  cableKind: CableKind
   onClicked: () => void
   onNameClicked?: () => void
 }
 
 // Both the header and every band are drag handles, so a port has to swallow the press
 // that would otherwise start a drag — clicking a port is how a connection gets made.
-function Port ({ name, direction, availability, onClicked, onNameClicked }: PortProps): JSX.Element {
+function Port ({
+  name,
+  direction,
+  availability,
+  cableKind,
+  onClicked,
+  onNameClicked
+}: PortProps): JSX.Element {
   return <div
-    className={c('port', availability)}
+    className={c('port', [availability, cableKind])}
     onPointerDown={e => e.stopPropagation()}
     onClick={onClicked}>
     <span className={c('port-jack')} />
@@ -273,6 +284,7 @@ export function SynthModule ({
         name={outPort.name}
         direction='out'
         availability='idle'
+        cableKind={cableKindOf(outPort.signalKind)}
         onClicked={() => onOutPortClicked(outPort.id)}
       />)}
       {outBand.reading !== undefined && <div
@@ -290,6 +302,7 @@ export function SynthModule ({
         name={inPort.name}
         direction='in'
         availability={inPortAvailabilityOf(inPort.id)}
+        cableKind={cableKindAcceptedBy(inPort.accepts)}
         onClicked={() => onInPortClicked(inPort.id)}
         onNameClicked={inPort.onNameClicked}
       />
