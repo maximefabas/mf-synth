@@ -10,6 +10,19 @@ export function isBasicOscillatorType (value: string): value is BasicOscillatorT
   return BASIC_OSCILLATOR_TYPES.includes(value as BasicOscillatorType)
 }
 
+/** What the oscillator's own `type` control offers. `custom` is not a waveform but a
+ * mode: it means the shape comes from `partials` instead of a named curve. */
+export const OSCILLATOR_TYPE_CHOICES = [...BASIC_OSCILLATOR_TYPES, 'custom'] as const
+
+export type OscillatorTypeChoice = BasicOscillatorType | 'custom'
+
+export function isOscillatorTypeChoice (value: string): value is OscillatorTypeChoice {
+  return (OSCILLATOR_TYPE_CHOICES as readonly string[]).includes(value)
+}
+
+/** Tone accepts 1 to 32 partials, and reads 0 as « as many as the waveform needs ». */
+export const MAX_PARTIAL_COUNT = 32
+
 export const SYNTH_MODULE_KINDS = ['keyboard-listener', 'oscillator', 'channel'] as const
 
 export type SynthModuleKind = (typeof SYNTH_MODULE_KINDS)[number]

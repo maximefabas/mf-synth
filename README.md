@@ -135,10 +135,11 @@ gate into a gain. It buys fidelity and costs polyphony.
 The canvas is a **patchboard**: modules carry real coordinates, are created where you
 click and deleted from their own header.
 
-- **Hovering the background gives `cursor: cell`.** Clicking it opens a plain `<select>`
-  at that exact point, listing the module kinds; choosing one drops a new module there.
-  Only a press on the canvas itself opens it — a press that landed on a module bubbles
-  up here too and is ignored.
+- **Right-clicking the background opens a menu** at that exact point, carrying
+  `add a module`; choosing it swaps the menu for a plain `<select>` of the kinds, and
+  picking one drops a module there. Left-clicking the background dismisses whatever is
+  open. Only a press on the canvas itself counts — a press that landed on a module
+  bubbles up here too and is ignored.
 - **A module is 320px wide, and as tall as its contents.** Height is measured with a
   `ResizeObserver` rather than assumed, because the canvas needs it to place the in
   bands — and a module with nothing in it really does collapse.
@@ -220,12 +221,24 @@ blocks deliberately skipped.
 
 - **`KeyboardListenerModule`** lists the held notes, one per line, lowest first. **No in
   ports** — it is a pure source, and the only source of note events on the canvas.
-- **`OscillatorModule`** — `type` and `phase` as non-drivable controls, `frequency`
-  (Hz, 0-20000), `detune` (cents, ±1200) and `volume` (dB, -60..+6) as drivable ins,
-  each with a number input that goes disabled under a cable. It has no audio input
-  either, being a source. `partials`/`partialCount` are deliberately absent: setting
-  either forces `type` to `"custom"` and Tone also spells a partial count into the type
-  itself (`"sine4"`), so the three are one control rather than three.
+- **`OscillatorModule`** — `frequency` (Hz, 0-20000), `detune` (cents, ±1200) and
+  `volume` (dB, -60..+6) as drivable ins, each with a number input that goes disabled
+  under a cable. It has no audio input either, being a source. Its non-drivable controls
+  are ordered by how much they decide, and two of them exclude each other:
+
+  | | | |
+  | --- | --- | --- |
+  | `type` | `sine`/`square`/`sawtooth`/`triangle`/`custom` | decides the two below |
+  | `partials` | 0-32, 0 reading as `all` | **only when type is not `custom`** |
+  | `partials` | comma-separated amplitudes | **only when type is `custom`** |
+  | `phase` | 0-360 degrees | always |
+  | `mute` | boolean | always |
+
+  **Tone holds one string where this holds two fields.** A partial count is spelled into
+  the type itself — `"sine4"` — and `custom` means the shape is read off the `partials`
+  array instead of a named curve, which is why setting `partials` forces the type to
+  `custom` and makes the count read-only. Composing Tone's string back out of the two
+  belongs with building the node; parked as a `[WIP]`.
 - **`ChannelModule`** — a volume slider in **decibels** (-60 to +6, unity at 0), a `mute`
   checkbox and a meter, with one `input` in port, which is an audio input and so carries
   no control. The reading carries a `+` only above

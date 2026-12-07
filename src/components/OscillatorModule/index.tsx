@@ -6,27 +6,33 @@ import {
   SynthModule
 } from '../SynthModule/index.js'
 import {
-  BASIC_OSCILLATOR_TYPES,
-  type BasicOscillatorType,
-  isBasicOscillatorType,
-  MAIN_OUT_PORT_NAME
+  isOscillatorTypeChoice,
+  MAIN_OUT_PORT_NAME,
+  MAX_PARTIAL_COUNT,
+  OSCILLATOR_TYPE_CHOICES,
+  type OscillatorTypeChoice
 } from '../../synth/index.js'
 import './styles.css'
 
 const c = clss('oscillator-module')
 
-const DEFAULT_OSCILLATOR_TYPE: BasicOscillatorType = 'sine'
+const DEFAULT_OSCILLATOR_TYPE: OscillatorTypeChoice = 'sine'
+const DEFAULT_PARTIAL_COUNT = 0
+const DEFAULT_PARTIALS = '1, 0.5, 0.25'
 const DEFAULT_PHASE_DEGREES = 0
 const DEFAULT_FREQUENCY_HERTZ = 440
 const DEFAULT_DETUNE_CENTS = 0
 const DEFAULT_VOLUME_DECIBELS = 0
 
-// [WIP] `partials` and `partialCount` are left out: setting either forces `type` to
-// "custom", and Tone also spells a partial count into the type itself ("sine4"), so the
-// three are one control rather than three.
+// [WIP] Tone holds one `type` string where this holds two fields: the waveform and the
+// partial count are spelled into it together ("sine4"), and `custom` reads the shape off
+// `partials` instead. Composing the string belongs with building the node.
 export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   const [oscillatorType, setOscillatorType] = useState(DEFAULT_OSCILLATOR_TYPE)
+  const [partialCount, setPartialCount] = useState(DEFAULT_PARTIAL_COUNT)
+  const [partials, setPartials] = useState(DEFAULT_PARTIALS)
   const [phaseDegrees, setPhaseDegrees] = useState(DEFAULT_PHASE_DEGREES)
+  const [isMuted, setIsMuted] = useState(false)
   const [frequencyHertz, setFrequencyHertz] = useState(DEFAULT_FREQUENCY_HERTZ)
   const [detuneCents, setDetuneCents] = useState(DEFAULT_DETUNE_CENTS)
   const [volumeDecibels, setVolumeDecibels] = useState(DEFAULT_VOLUME_DECIBELS)
@@ -95,15 +101,37 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
           value={oscillatorType}
           onChange={e => {
             const chosen = e.currentTarget.value
-            if (isBasicOscillatorType(chosen)) setOscillatorType(chosen)
+            if (isOscillatorTypeChoice(chosen)) setOscillatorType(chosen)
           }}>
-          {BASIC_OSCILLATOR_TYPES.map(candidateType => <option
+          {OSCILLATOR_TYPE_CHOICES.map(candidateType => <option
             key={candidateType}
             value={candidateType}>
             {candidateType}
           </option>)}
         </select>
       </label>
+      {oscillatorType !== 'custom' && <label className={c('control')}>
+        <span className={c('control-name')}>partials</span>
+        <input
+          className={c('control-field')}
+          type='number'
+          min={0}
+          max={MAX_PARTIAL_COUNT}
+          step={1}
+          value={partialCount}
+          onInput={e => setPartialCount(Number(e.currentTarget.value))}
+        />
+        <span className={c('control-hint')}>{partialCount === 0 ? 'all' : ''}</span>
+      </label>}
+      {oscillatorType === 'custom' && <label className={c('control')}>
+        <span className={c('control-name')}>partials</span>
+        <input
+          className={c('control-wide-field')}
+          type='text'
+          value={partials}
+          onInput={e => setPartials(e.currentTarget.value)}
+        />
+      </label>}
       <label className={c('control')}>
         <span className={c('control-name')}>phase</span>
         <input
@@ -114,6 +142,15 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
           step={1}
           value={phaseDegrees}
           onInput={e => setPhaseDegrees(Number(e.currentTarget.value))}
+        />
+        <span className={c('control-hint')}>deg</span>
+      </label>
+      <label className={c('control')}>
+        <span className={c('control-name')}>mute</span>
+        <input
+          type='checkbox'
+          checked={isMuted}
+          onInput={e => setIsMuted(e.currentTarget.checked)}
         />
       </label>
     </div>
