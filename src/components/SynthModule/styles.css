@@ -1,4 +1,4 @@
-/* Placed by the canvas that owns it, so a module carries real coordinates rather than a
+/* Placed by the artboard that owns it, so a module carries real coordinates rather than a
    slot in a flow. Width is fixed; height is whatever the contents come to. */
 .synth-module {
   box-sizing: border-box;
@@ -43,7 +43,7 @@
 }
 
 /* Equal columns rather than a flex row, so a jack's place is the column's and the
-   canvas can compute a cable's end instead of measuring the text beside it. */
+   artboard can compute a cable's end instead of measuring the text beside it. */
 .synth-module__band.synth-module__band--output {
   display: grid;
   grid-template-columns: repeat(var(--PRV-port-column-count), 1fr);

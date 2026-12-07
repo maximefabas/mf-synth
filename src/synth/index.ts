@@ -50,8 +50,8 @@ export type InPortDescription = {
   accepts: SignalKind[]
 }
 
-/** What a module tells the canvas about its own ports. A port list is not fixed per
- * kind — a keyboard's voice count decides how many outs it has — so the canvas learns
+/** What a module tells the artboard about its own ports. A port list is not fixed per
+ * kind — a keyboard's voice count decides how many outs it has — so the artboard learns
  * it from the module rather than declaring it. */
 export type ModulePortLayout = {
   outPortBands: OutPortDescription[][]

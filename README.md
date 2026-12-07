@@ -97,7 +97,7 @@ successive `connect()` calls rather than `chain()`.
 ## The keyboard
 
 **There is no on-screen piano.** A `Keyboard` module does the listening: it binds the
-computer keyboard while it is on the canvas, emits `note-on` / `note-off`, allocates the
+computer keyboard while it is on the artboard, emits `note-on` / `note-off`, allocates the
 held notes across its voices, and lists what each voice carries.
 
 - `computer-keyboard/` holds the mapping, 20 keys, `C3` to `G4`. Each entry carries the
@@ -140,16 +140,16 @@ a pitch cable is therefore 0.
 
 ## The rack
 
-The canvas is a **patchboard**: modules carry real coordinates, are created where you
+The artboard is a **patchboard**: modules carry real coordinates, are created where you
 click and deleted from their own header.
 
 - **Right-clicking the background opens a menu** at that exact point, carrying
   `add a module`; choosing it swaps the menu for a plain `<select>` of the kinds, and
   picking one drops a module there. Left-clicking the background dismisses whatever is
-  open. Only a press on the canvas itself counts — a press that landed on a module
+  open. Only a press on the artboard itself counts — a press that landed on a module
   bubbles up here too and is ignored.
 - **A module is 380px wide, and as tall as its contents.** Height is measured with a
-  `ResizeObserver` rather than assumed, because the canvas needs it to place the in
+  `ResizeObserver` rather than assumed, because the artboard needs it to place the in
   bands — and a module with nothing in it really does collapse.
 - **Each module's header carries an `x` button** right of its name, unstyled, that
   removes it.
@@ -185,7 +185,7 @@ output.
 is the one the module already lives by: an in carries the control that sets its base
 value, and a control needs the rest of the row, where an out has nothing to set and so
 nothing competing for the width. A band with several ports divides its width into
-**equal columns**, one per port, so a jack's place stays something the canvas computes
+**equal columns**, one per port, so a jack's place stays something the artboard computes
 rather than measures. Three columns fit at 380px with about a character to spare, which
 is what sets the ceiling — four would not.
 
@@ -196,8 +196,8 @@ is what sets the ceiling — four would not.
 ```
 
 **A port list is not fixed per kind.** A keyboard's voice count rewrites its own outs,
-so a module reports its ports to the canvas — `ModulePortLayout`, out bands and in ports
-with what each carries — rather than the canvas declaring them. A cable whose port
+so a module reports its ports to the artboard — `ModulePortLayout`, out bands and in ports
+with what each carries — rather than the artboard declaring them. A cable whose port
 disappears is cut with it.
 
 **A parameter band carries the control that sets its base value, and a cable takes it
@@ -243,7 +243,7 @@ the whole of what makes two ports compatible:
 The last two are JS events, not signals: Tone's `Envelope` is driven by
 `triggerAttack()` / `triggerRelease()`, and no `connect()` call carries a method call.
 So **nothing accepts them yet** — a `gate` or `notes` jack refuses every in port on the
-canvas today, and opens the moment an envelope and a `PolySynth` exist. An in port
+artboard today, and opens the moment an envelope and a `PolySynth` exist. An in port
 declares what it `accepts`, and that's the only check.
 
 **Both bands and header are drag handles.** Hovering gives `cursor: grab`, `grabbing`
@@ -285,7 +285,7 @@ Sources feed a **`Channel`**, which would feed a `Mixer`, which would feed **`Ma
 which reaches the speakers. Only the first is drawn: roadmap rows 3 and 4 hold the two
 blocks deliberately skipped.
 
-- **`KeyboardModule`** — the only source of note events on the canvas, and the only
+- **`KeyboardModule`** — the only source of note events on the artboard, and the only
   module with more than one out. **No in ports at all**: every control it carries is a
   plain JS value, so nothing Tone would expose as a `Param`, so nothing a cable reaches.
 
@@ -396,6 +396,6 @@ drives it then is a `Tone.Meter` fed by the channel's own gain and polled on
 `requestAnimationFrame` — Web Audio analysis is pull-based, so there is no event to
 subscribe to.
 
-The canvas opens with a keyboard, an oscillator and a channel already placed,
+The artboard opens with a keyboard, an oscillator and a channel already placed,
 which is a convenience rather than a decision — `INITIAL_MODULES` in `App` is one line
 to empty.

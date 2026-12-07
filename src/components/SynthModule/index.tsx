@@ -27,7 +27,7 @@ function portColumnCenterOffsetX (portIndex: number, portCount: number): number 
     + (PORT_JACK_SIZE / 2)
 }
 
-/** Where a cable leaves a module, in the canvas' own coordinates. The out bands are
+/** Where a cable leaves a module, in the artboard' own coordinates. The out bands are
  * stacked against the header, which is always the first band, so this needs no
  * measurement. */
 export function moduleOutPortPosition (
@@ -161,13 +161,13 @@ export function SynthModule ({
   const rootRef = useRef<HTMLDivElement>(null)
 
   // Read through a ref so the observers below outlive the callbacks' identities, which
-  // the canvas rebuilds on every render.
+  // the artboard rebuilds on every render.
   const onResizedRef = useRef(onResized)
   onResizedRef.current = onResized
   const onPortsChangedRef = useRef(onPortsChanged)
   onPortsChangedRef.current = onPortsChanged
 
-  // Height is whatever the contents come to, so the canvas can only learn it by
+  // Height is whatever the contents come to, so the artboard can only learn it by
   // measuring — and it needs it to know where the in bands sit.
   useEffect(() => {
     const root = rootRef.current
@@ -188,7 +188,7 @@ export function SynthModule ({
   portLayoutRef.current = portLayout
 
   // A port list is state, not a constant — a keyboard's voice count rewrites it — so
-  // the canvas is told when it changes, and the serialisation is what says it did.
+  // the artboard is told when it changes, and the serialisation is what says it did.
   const portLayoutKey = JSON.stringify(portLayout)
   useEffect(() => { onPortsChangedRef.current(portLayoutRef.current) }, [portLayoutKey])
 
