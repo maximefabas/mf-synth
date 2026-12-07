@@ -307,6 +307,28 @@ nothing and only a moving one costs frames. That mirrors Web Audio,
 where an incoming signal *sums with* the param's own value rather than replacing it, so
 the control never stops meaning something.
 
+**A parameter that no cable could otherwise reach gets a jack in front of its control.**
+A red ring and an arrow at the head of the row, and the control becomes an input like any
+other — same appearance, same discipline, same reading when a cable drives it. `partials`,
+`phase` and the oscillator's `volume`; `voices`, `octave` and `velocity` on the keyboard;
+a channel's `volume`.
+
+**Where CV or a gate will do, they are preferred.** A `Signal` or a `Param` in honest
+units takes a band of its own and a CV cable: that path is audio rate and sample
+accurate, where a numeric one moves once a frame. Numeric is for what is left — a plain
+JS value with no `Param` behind it, or a `Param` whose units lie, as decibels do. It is
+not a second way to drive `frequency`; it is the only way to drive `voices`.
+
+**A numeric value is clamped and rounded to the control's own range on the way in**, so a
+chain only has to get the shape roughly right. A voice count knows it is one to eight
+whole voices, and saying so once in the module beats saying it in every patch.
+
+**A control jack's place is measured, not counted.** A band's jack is a formula — band
+height times band index — but a control row sits wherever the rows above it leave it, and
+only the browser knows where that is. The module's own height is already measured for the
+same reason, so this is that concession one level finer rather than a new one: each jack
+reports its centre relative to the module, and the artboard adds the module's position.
+
 **A numeric control reads two ways, and its name is the switch.** A slider is the
 default — a value one drags is a value one hears moving — and clicking the name swaps it
 for a number field, which is the only way to type an exact figure. The name of such a
