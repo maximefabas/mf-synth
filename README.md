@@ -339,7 +339,7 @@ its out port carries.
 
 **Three signal kinds, two cable kinds.** `CableKind` is the coarser of the two — what is
 in the wire rather than what may be plugged in — and it is what gets drawn: **blue for a
-signal, orange-red for an event.** A jack lights up in the colour of the cable it
+signal, yellow-orange for an event.** A jack lights up in the colour of the cable it
 would take, so what a port carries is legible before anything reaches it; a port
 refusing the cable being pulled stays black, since lighting it up would be an
 invitation. The two colours live on `:root` because the cable and the jack must not
@@ -378,7 +378,7 @@ read off the board rather than worked out from the jacks. A cable being pulled f
 port runs backwards, so its head sits at the other end.
 
 **A jack wears the colour of the cable it takes** — a 2px ring, blue for a signal and
-orange-red for an event — so what a port carries is legible before anything reaches it
+yellow-orange for an event — so what a port carries is legible before anything reaches it
 and without hovering for the answer. Hovering fills the ring it is already outlined in.
 
 **Clicking a port pulls a cable**, drawn in its own colour with a slight glow, from that

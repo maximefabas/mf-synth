@@ -77,12 +77,11 @@ const ARTBOARD_MARGIN = 40
 
 const MASTER_MODULE_ID = 'master'
 
+// Named here and referenced from the stylesheet, which is where the arrowhead is hung
+// on a cable: `marker-end` is a CSS property as well as an attribute, and Preact writes
+// an SVG attribute verbatim — `markerEnd` would be set under a name SVG does not know.
 const SIGNAL_ARROWHEAD_ID = 'cable-arrowhead-signal'
 const EVENT_ARROWHEAD_ID = 'cable-arrowhead-event'
-
-function arrowheadOf (cableKind: CableKind): string {
-  return `url(#${cableKind === 'event' ? EVENT_ARROWHEAD_ID : SIGNAL_ARROWHEAD_ID})`
-}
 
 /** The master sits at the artboard's own corner and stays there; the rest open beside
  * it, which is a convenience rather than a decision. */
@@ -541,7 +540,6 @@ export function App (): JSX.Element {
           />
           <line
             className={c('cable-line', ['connected', cableKind])}
-            markerEnd={arrowheadOf(cableKind)}
             x1={outPort.x}
             y1={outPort.y}
             x2={inPort.x}
@@ -550,9 +548,10 @@ export function App (): JSX.Element {
         </g>
       })}
       {pendingConnection !== null && pendingCableStart !== null && <line
-        className={c('cable-line', pendingCableKind)}
-        markerEnd={pendingConnection.originDirection === 'out' ? arrowheadOf(pendingCableKind) : undefined}
-        markerStart={pendingConnection.originDirection === 'in' ? arrowheadOf(pendingCableKind) : undefined}
+        className={c('cable-line', [
+          pendingCableKind,
+          ...(pendingConnection.originDirection === 'in' ? ['reversed'] : [])
+        ])}
         x1={pendingCableStart.x}
         y1={pendingCableStart.y}
         x2={pendingConnection.pointerX}

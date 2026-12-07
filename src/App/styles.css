@@ -43,11 +43,24 @@
 .app__cable-line.app__cable-line--signal {
   stroke: var(--cable-signal-color);
   filter: drop-shadow(0 0 3px var(--cable-signal-color));
+  marker-end: url(#cable-arrowhead-signal);
 }
 
 .app__cable-line.app__cable-line--event {
   stroke: var(--cable-event-color);
   filter: drop-shadow(0 0 3px var(--cable-event-color));
+  marker-end: url(#cable-arrowhead-event);
+}
+
+/* A cable pulled from an in port runs backwards, so its head belongs at the other end. */
+.app__cable-line.app__cable-line--reversed { marker-end: none; }
+
+.app__cable-line.app__cable-line--reversed.app__cable-line--signal {
+  marker-start: url(#cable-arrowhead-signal);
+}
+
+.app__cable-line.app__cable-line--reversed.app__cable-line--event {
+  marker-start: url(#cable-arrowhead-event);
 }
 
 /* A cable being pulled is the one being looked at; a settled one recedes, and comes
