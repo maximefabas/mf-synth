@@ -158,11 +158,11 @@ that run edge to edge.
 |       non-drivable controls        |
 |                                    |
 +------------------------------------+
-| O -> frequency : [    ] Hz         |
+| O -> frequency : [--O-----] 440 Hz |
 +------------------------------------+
-| O -> detune : [    ] cents         |
+| O -> detune : [---O---] +0 cents   |
 +------------------------------------+
-| O -> volume : [    ] dB            |
+| O -> volume : [-----O-] +0 dB      |
 +------------------------------------+
 ```
 
@@ -175,6 +175,20 @@ away.** The moment something reaches the port, its control is `disabled` and dim
 not hidden, since the value it held is still worth reading. That mirrors Web Audio,
 where an incoming signal *sums with* the param's own value rather than replacing it, so
 the control never stops meaning something.
+
+**A numeric control reads two ways, and its name is the switch.** A slider is the
+default — a value one drags is a value one hears moving — and clicking the name swaps it
+for a number field, which is the only way to type an exact figure. The name of such a
+port is a button, drawn with a dotted underline and swallowing the click that would
+otherwise reach for a cable, so the jack beside it keeps its own meaning. In slider
+form, the reading sits between the slider and the unit, fixed at the width of the
+longest figure the bounds can produce so the slider never resizes mid-drag.
+`components/ParameterField/` is that control, and it is the same one in a parameter band
+and in a controls band.
+
+**A slider has no position for « unset ».** A drivable parameter starts without a value,
+so the slider borrows a position — 440 Hz, 0 cents, 0 dB — and the reading beside it
+says `—` until something is actually chosen. Dragging it chooses.
 
 **An audio input carries no control at all** — there is nothing to set on it, only
 something to plug into. `Channel`'s `input` band is just a jack and a name, which is how
@@ -192,7 +206,9 @@ block paints above its neighbours.
 
 **The ports are not handles.** A port — circle and name together — swallows the press
 that would otherwise start a drag, and carries `cursor: pointer`. The `x` button does
-the same.
+the same. The one exception is a name that switches its control's display: that one
+answers for the control, not for the connection, and stops the click before it reaches
+the port.
 
 ### Patching
 
@@ -224,11 +240,15 @@ blocks deliberately skipped.
 
 - **`KeyboardListenerModule`** lists the held notes, one per line, lowest first. **No in
   ports** — it is a pure source, and the only source of note events on the canvas.
-- **`OscillatorModule`** — `frequency` (Hz, 0-20000), `detune` (cents, ±1200) and
-  `volume` (dB, -60..+6) as drivable ins, each with a number input that goes disabled
-  under a cable. **All three start unset**, not at a default: nothing has chosen a base
-  value and no cable drives them, so an empty field says more than a number nobody
-  picked. Tone will still need a number when the node is built — its own constructor
+- **`OscillatorModule`** — `frequency` (Hz, 1-20000), `detune` (cents, ±1200) and
+  `volume` (dB, -60..+6) as drivable ins, each a slider that clicking its name turns into
+  a number field, and that goes disabled under a cable. **Frequency's slider is
+  logarithmic**, 1 Hz to 20 kHz: a linear one spends four fifths of its travel above
+  4 kHz and leaves the octaves anyone plays in a few pixels wide. It runs on the unit
+  interval and converts on the way out, since its own step is a distance in hertz while
+  the slider travels in decades. **All three start unset**, not at a default: nothing has
+  chosen a base value and no cable drives them, so an empty field says more than a number
+  nobody picked. Tone will still need a number when the node is built — its own constructor
   defaults are 440 Hz, 0 cents, 0 dB — but that is the audio layer's business, not the
   interface's. It has no audio input either, being a source. Its non-drivable controls
   are ordered by how much they decide, and two of them exclude each other:
@@ -238,7 +258,7 @@ blocks deliberately skipped.
   | `type` | `sine`/`square`/`sawtooth`/`triangle`/`custom` | decides the two below |
   | `partials` | 0-32, 0 reading as `all` | **only when type is not `custom`** |
   | `partials` | comma-separated amplitudes | **only when type is `custom`** |
-  | `phase` | 0-360 degrees | always |
+  | `phase` | 0-360 degrees, a slider | always |
   | `mute` | boolean | always |
 
   **Tone holds one string where this holds two fields.** A partial count is spelled into
@@ -246,11 +266,11 @@ blocks deliberately skipped.
   array instead of a named curve, which is why setting `partials` forces the type to
   `custom` and makes the count read-only. Composing Tone's string back out of the two
   belongs with building the node; parked as a `[WIP]`.
-- **`ChannelModule`** — a volume slider in **decibels** (-60 to +6, unity at 0), a `mute`
+- **`ChannelModule`** — a `volume` in **decibels** (-60 to +6, unity at 0), a `mute`
   checkbox and a meter, with one `input` in port, which is an audio input and so carries
-  no control. The reading carries a `+` only above
-  unity, and its label is fixed at `6ch` so the slider never resizes mid-drag. Its own
-  volume is a `Param` and so ought to be drivable too; it is not yet.
+  no control. The volume reads two ways like the oscillator's parameters, its name being
+  the switch, and its reading carries a `+` only above unity, where the channel genuinely
+  adds gain. Its own volume is a `Param` and so ought to be drivable too; it is not yet.
 
 **The meter reads silence**, and will until something upstream produces a signal. What
 drives it then is a `Tone.Meter` fed by the channel's own gain and polled on
