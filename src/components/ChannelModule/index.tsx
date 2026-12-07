@@ -16,6 +16,7 @@ import {
   ParameterField,
   toggledParameterDisplay
 } from '../ParameterField/index.js'
+import { useDrivenPortValue } from '../../audio/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
@@ -41,7 +42,8 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
   const [pan, setPan] = useState<number | null>(loaded?.pan ?? null)
   const [panDisplay, setPanDisplay] = useState<ParameterDisplay>('range')
   const [isMuted, setIsMuted] = useState(loaded?.isMuted ?? false)
-  const { channelDecibels, contextState } = useChannelStrip({
+  const drivenPan = useDrivenPortValue(frameProps.moduleId, 'pan', frameProps.isPortDriven('pan'))
+  const { channelDecibels } = useChannelStrip({
     moduleId: frameProps.moduleId,
     reachesDestination: false,
     outPortId: OUTPUT_PORT_ID,
@@ -77,7 +79,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
           unit='L..R'
           showsPositiveSign
           display={panDisplay}
-          isDisabled={frameProps.isPortDriven('pan')}
+          drivenValue={drivenPan}
           unsetSliderValue={0}
           onChanged={setPan}
         />

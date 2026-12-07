@@ -27,3 +27,25 @@
   flex-grow: 0;
   flex-shrink: 0;
 }
+
+/* A driven field is not a field: no input, no disabled state, just the track and the
+   gauge that says what is arriving. Two divs and two colours. */
+.parameter-field__driven-track {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+  height: 6px;
+  background-color: #dddddd;
+}
+
+.parameter-field__driven-gauge {
+  width: calc(var(--PRV-driven-position) * 100%);
+  height: 100%;
+  background-color: var(--cable-signal-color);
+}
+
+/* With no track beside it, the reading takes the room the field would have had. */
+.parameter-field__reading.parameter-field__reading--wide {
+  flex-grow: 1;
+  flex-shrink: 1;
+}

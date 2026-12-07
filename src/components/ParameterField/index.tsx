@@ -58,7 +58,9 @@ type Props = {
   display: ParameterDisplay
   scale?: ParameterScale
   showsPositiveSign?: boolean
-  isDisabled?: boolean
+  /** What is arriving down the cable, when one is plugged in. A driven field stops
+   * being a field: there is nothing left to set, so it is read rather than greyed out. */
+  drivenValue?: number | null
   /** Where the slider sits while nothing has been chosen. A range has no position for
    * the absence of a value, so it borrows one and the reading beside it says unset. */
   unsetSliderValue: number
@@ -74,17 +76,41 @@ export function ParameterField ({
   display,
   scale = 'linear',
   showsPositiveSign = false,
-  isDisabled = false,
+  drivenValue = null,
   unsetSliderValue,
   onChanged
 }: Props): JSX.Element {
   const isLogarithmic = scale === 'logarithmic'
   const sliderValue = value ?? unsetSliderValue
+  const isDriven = drivenValue !== null
   const decimalPlaces = decimalPlacesOf(step)
   const readingWidth = Math.max(
     formatValue(min, showsPositiveSign, decimalPlaces).length,
     formatValue(max, showsPositiveSign, decimalPlaces).length
   )
+
+  if (isDriven) {
+    const shownValue = isLogarithmic
+      ? Math.min(max, Math.max(min, drivenValue))
+      : drivenValue
+    const position = isLogarithmic
+      ? logarithmicSliderPositionOf(shownValue, min, max)
+      : (shownValue - min) / (max - min)
+    return <div className={c()}>
+      {display === 'range' && <div className={c('driven-track')}>
+        <div
+          className={c('driven-gauge')}
+          style={{ '--PRV-driven-position': Math.min(1, Math.max(0, position)) }}
+        />
+      </div>}
+      <span
+        className={c('reading', { wide: display === 'number' })}
+        style={{ '--PRV-reading-width': `${readingWidth}ch` }}>
+        {formatValue(drivenValue, showsPositiveSign, decimalPlaces)}
+      </span>
+      {unit !== undefined && <span className={c('unit')}>{unit}</span>}
+    </div>
+  }
 
   return <div className={c()}>
     {display === 'number' && <input
@@ -94,7 +120,6 @@ export function ParameterField ({
       max={max}
       step={step}
       value={value ?? ''}
-      disabled={isDisabled}
       onInput={e => onChanged(e.currentTarget.value === '' ? null : Number(e.currentTarget.value))}
     />}
     {display === 'range' && <>
@@ -105,7 +130,6 @@ export function ParameterField ({
         max={isLogarithmic ? 1 : max}
         step={isLogarithmic ? LOGARITHMIC_SLIDER_STEP : step}
         value={isLogarithmic ? logarithmicSliderPositionOf(sliderValue, min, max) : sliderValue}
-        disabled={isDisabled}
         onInput={e => {
           const sliderReading = Number(e.currentTarget.value)
           onChanged(isLogarithmic

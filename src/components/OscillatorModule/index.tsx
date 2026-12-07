@@ -2,7 +2,11 @@ import { type JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
-import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
+import {
+  registerModuleAudio,
+  unregisterModuleAudio,
+  useDrivenPortValue
+} from '../../audio/index.js'
 import {
   type ParameterDisplay,
   ParameterField,
@@ -99,6 +103,9 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   const oscillatorRef = useRef<Tone.Oscillator | null>(null)
 
   const { moduleId } = frameProps
+  const drivenFrequency = useDrivenPortValue(moduleId, 'frequency', frameProps.isPortDriven('frequency'))
+  const drivenDetune = useDrivenPortValue(moduleId, 'detune', frameProps.isPortDriven('detune'))
+
   useEffect(() => {
     const oscillator = new Tone.Oscillator({ frequency: 0, type: DEFAULT_OSCILLATOR_TYPE })
     oscillator.start()
@@ -171,7 +178,7 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
           unit='Hz'
           scale='logarithmic'
           display={portDisplays.frequency}
-          isDisabled={frameProps.isPortDriven('frequency')}
+          drivenValue={drivenFrequency}
           unsetSliderValue={UNSET_SLIDER_FREQUENCY_HERTZ}
           onChanged={setFrequencyHertz}
         />
@@ -189,7 +196,7 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
           unit='cents'
           showsPositiveSign
           display={portDisplays.detune}
-          isDisabled={frameProps.isPortDriven('detune')}
+          drivenValue={drivenDetune}
           unsetSliderValue={0}
           onChanged={setDetuneCents}
         />

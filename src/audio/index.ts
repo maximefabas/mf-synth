@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'preact/hooks'
 import * as Tone from 'tone'
 // Tone re-exports its classes from the package root but not the node types its own
 // `connect()` is typed with, so these two come from the path they are declared at.
@@ -71,4 +72,76 @@ export function audioContextState (): AudioContextState {
 export async function startAudio (): Promise<void> {
   if (audioContextState() === 'running') return
   await Tone.start()
+}
+
+function sourceNodeInto (moduleId: string, portId: string): ToneAudioNode | undefined {
+  let source: ToneAudioNode | undefined
+  appliedConnections.forEach(connection => {
+    if (connection.destination.moduleId !== moduleId) return
+    if (connection.destination.portId !== portId) return
+    source = modulePorts.get(connection.source.moduleId)?.outputs[connection.source.portId]
+  })
+  return source
+}
+
+const DRIVEN_VALUE_SAMPLE_COUNT = 64
+
+/** Below this a reading has not moved enough to be worth a render. It is what keeps a
+ * driven field from re-rendering sixty times a second while nothing is happening — a
+ * control signal holding still costs nothing, and only a moving one costs frames. */
+const DRIVEN_VALUE_EPSILON = 0.0001
+
+function meanOf (samples: Float32Array): number {
+  if (samples.length === 0) return 0
+  let total = 0
+  samples.forEach(sample => { total += sample })
+  return total / samples.length
+}
+
+/** What is actually arriving at a driven in port. A driven `AudioParam` cannot be read
+ * back, so the cable's own source is tapped instead — which is exact, because an in port
+ * holds one cable at a time and there is nothing else to sum.
+ *
+ * The source is re-resolved each frame rather than listed as a dependency: a cable
+ * replaced in the hole changes what arrives without changing that something does. */
+export function useDrivenPortValue (
+  moduleId: string,
+  portId: string,
+  isDriven: boolean
+): number | null {
+  const [value, setValue] = useState<number | null>(null)
+
+  useEffect(() => {
+    if (!isDriven) {
+      setValue(null)
+      return
+    }
+    const analyser = new Tone.Analyser({ type: 'waveform', size: DRIVEN_VALUE_SAMPLE_COUNT })
+    let attachedSource: ToneAudioNode | undefined
+
+    let frameRequest = requestAnimationFrame(function read (): void {
+      const source = sourceNodeInto(moduleId, portId)
+      if (source !== attachedSource) {
+        if (attachedSource !== undefined) attachedSource.disconnect(analyser)
+        if (source !== undefined) source.connect(analyser)
+        attachedSource = source
+      }
+      if (attachedSource !== undefined) {
+        const sampled = meanOf(analyser.getValue() as Float32Array)
+        setValue(previous => previous !== null && Math.abs(previous - sampled) < DRIVEN_VALUE_EPSILON
+          ? previous
+          : sampled)
+      }
+      frameRequest = requestAnimationFrame(read)
+    })
+
+    return () => {
+      cancelAnimationFrame(frameRequest)
+      if (attachedSource !== undefined) attachedSource.disconnect(analyser)
+      analyser.dispose()
+      setValue(null)
+    }
+  }, [moduleId, portId, isDriven])
+
+  return value
 }
