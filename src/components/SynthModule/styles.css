@@ -18,11 +18,6 @@
 /* The master is part of the rack rather than of the patch: nothing about it is grabbed. */
 .synth-module.synth-module--fixed .synth-module__band { cursor: auto; }
 
-/* A dragged module travels over its neighbours, so it needs to paint above them. */
-.synth-module.synth-module--dragging {
-  z-index: 1;
-}
-
 .synth-module__band {
   box-sizing: border-box;
   flex-grow: 0;

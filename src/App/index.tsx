@@ -9,11 +9,14 @@ import {
   type ModuleFrameProps,
   moduleInPortPosition,
   moduleOutPortPosition,
+  type ModulePortReference,
   MODULE_WIDTH,
-  type PortAvailability
+  type PortAvailability,
+  type PortDirection
 } from '../components/SynthModule/index.js'
 import {
   type CableKind,
+  cableKindAcceptedBy,
   cableKindOf,
   EMPTY_MODULE_PORT_LAYOUT,
   isPlaceableSynthModuleKind,
@@ -45,8 +48,12 @@ type Connection = {
   destination: PortReference
 }
 
+/** A cable is pulled from whichever end is clicked first, so what is held is an origin
+ * and the direction it leaves by — only on landing does it sort itself into a source
+ * and a destination. */
 type PendingConnection = {
-  source: PortReference
+  origin: PortReference
+  originDirection: PortDirection
   pointerX: number
   pointerY: number
 }
@@ -165,12 +172,17 @@ export function App (): JSX.Element {
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
   }
 
-  /** A cable is drawn in the colour of what it carries, which the port it leaves by
-   * says. */
-  function cableKindLeaving (portReference: PortReference): CableKind {
+  /** A cable is drawn in the colour of what it carries, which either end can say: an
+   * out by what it puts out, an in by what it accepts. A cable being pulled from an in
+   * has no other end to ask yet. */
+  function cableKindAt (portReference: PortReference, direction: PortDirection): CableKind {
     const layout = portLayouts[portReference.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT
-    const outPort = outPortDescriptionOf(layout, portReference.portId)
-    return outPort === undefined ? 'signal' : cableKindOf(outPort.signalKind)
+    if (direction === 'out') {
+      const outPort = outPortDescriptionOf(layout, portReference.portId)
+      return outPort === undefined ? 'signal' : cableKindOf(outPort.signalKind)
+    }
+    const inPort = layout.inPorts.find(candidate => candidate.id === portReference.portId)
+    return inPort === undefined ? 'signal' : cableKindAcceptedBy(inPort.accepts)
   }
 
   function placedModuleOf (moduleId: string): PlacedModule | undefined {
@@ -193,6 +205,15 @@ export function App (): JSX.Element {
       portIndex,
       outBand.columnCount
     )
+  }
+
+  function portPositionOf (
+    portReference: PortReference,
+    direction: PortDirection
+  ): { x: number, y: number } | null {
+    return direction === 'out'
+      ? outPortPositionOf(portReference)
+      : inPortPositionOf(portReference)
   }
 
   function inPortPositionOf (portReference: PortReference): { x: number, y: number } | null {
@@ -227,21 +248,36 @@ export function App (): JSX.Element {
     setConnections(current => current.filter(connection => connection.id !== id))
   }
 
-  function startConnection (source: PortReference): void {
-    const outPort = outPortPositionOf(source)
-    if (outPort === null) return
-    setPendingPlacement(null)
-    setPendingConnection({ source, pointerX: outPort.x, pointerY: outPort.y })
+  function connectionEndsOf (
+    portReference: PortReference,
+    direction: PortDirection,
+    origin: PortReference
+  ): { source: PortReference, destination: PortReference } {
+    return direction === 'in'
+      ? { source: origin, destination: portReference }
+      : { source: portReference, destination: origin }
   }
 
-  function finishConnection (destination: PortReference): void {
-    if (pendingConnection === null) return
-    if (!canConnect(pendingConnection.source, destination, connections, portLayouts)) return
-    setConnections(current => [...current, {
-      id: crypto.randomUUID(),
-      source: pendingConnection.source,
-      destination
-    }])
+  function clickPort (moduleId: string, port: ModulePortReference): void {
+    const portReference = { moduleId, portId: port.portId }
+    if (pendingConnection === null) {
+      const position = portPositionOf(portReference, port.direction)
+      if (position === null) return
+      setPendingPlacement(null)
+      setPendingConnection({
+        origin: portReference,
+        originDirection: port.direction,
+        pointerX: position.x,
+        pointerY: position.y
+      })
+      return
+    }
+    // An out cannot land on an out, nor an in on an in: the port says so before the
+    // click, and refuses it if it comes anyway.
+    if (pendingConnection.originDirection === port.direction) return
+    const ends = connectionEndsOf(portReference, port.direction, pendingConnection.origin)
+    if (!canConnect(ends.source, ends.destination, connections, portLayouts)) return
+    setConnections(current => [...current, { id: crypto.randomUUID(), ...ends }])
     setPendingConnection(null)
   }
 
@@ -250,11 +286,29 @@ export function App (): JSX.Element {
       && connection.destination.portId === portId)
   }
 
-  function inPortAvailabilityOf (moduleId: string, portId: string): PortAvailability {
+  function portAvailabilityOf (moduleId: string, port: ModulePortReference): PortAvailability {
     if (pendingConnection === null) return 'idle'
-    return canConnect(pendingConnection.source, { moduleId, portId }, connections, portLayouts)
+    if (pendingConnection.originDirection === port.direction) return 'forbidden'
+    const ends = connectionEndsOf(
+      { moduleId, portId: port.portId },
+      port.direction,
+      pendingConnection.origin
+    )
+    return canConnect(ends.source, ends.destination, connections, portLayouts)
       ? 'available'
       : 'forbidden'
+  }
+
+  // Paint order is stacking order, so the module last touched is the one moved to the
+  // end of the list — and that is every press on it, a port's included.
+  function bringModuleToFront (id: string): void {
+    setPlacedModules(current => {
+      const lastIndex = current.length - 1
+      if (current[lastIndex]?.id === id) return current
+      const raised = current.find(placedModule => placedModule.id === id)
+      if (raised === undefined) return current
+      return [...current.filter(placedModule => placedModule.id !== id), raised]
+    })
   }
 
   // Only a press on the artboard itself opens the menu — a press that landed on a module
@@ -285,7 +339,8 @@ export function App (): JSX.Element {
     const position = artboardPositionOf(event)
     if (position === null) return
     setPendingConnection({
-      source: pendingConnection.source,
+      origin: pendingConnection.origin,
+      originDirection: pendingConnection.originDirection,
       pointerX: position.x,
       pointerY: position.y
     })
@@ -306,7 +361,10 @@ export function App (): JSX.Element {
 
   const pendingCableStart = pendingConnection === null
     ? null
-    : outPortPositionOf(pendingConnection.source)
+    : portPositionOf(pendingConnection.origin, pendingConnection.originDirection)
+  const pendingCableKind = pendingConnection === null
+    ? 'signal'
+    : cableKindAt(pendingConnection.origin, pendingConnection.originDirection)
   const { width, height } = artboardSize(placedModules, moduleHeights)
 
   return <div
@@ -322,11 +380,11 @@ export function App (): JSX.Element {
       onMoved: position => moveModule(placedModule.id, position),
       onResized: size => resizeModule(placedModule.id, size),
       onPortsChanged: layout => changeModulePorts(placedModule.id, layout),
-      onOutPortClicked: portId => startConnection({ moduleId: placedModule.id, portId }),
-      onInPortClicked: portId => finishConnection({ moduleId: placedModule.id, portId }),
+      onPortClicked: port => clickPort(placedModule.id, port),
+      onBroughtToFront: () => bringModuleToFront(placedModule.id),
       onDeleted: () => deleteModule(placedModule.id),
       isFixed: placedModule.kind === 'master',
-      inPortAvailabilityOf: portId => inPortAvailabilityOf(placedModule.id, portId),
+      portAvailabilityOf: port => portAvailabilityOf(placedModule.id, port),
       isPortDriven: portId => isPortDriven(placedModule.id, portId)
     }))}
     <svg className={c('cables')}>
@@ -346,7 +404,7 @@ export function App (): JSX.Element {
             y2={inPort.y}
           />
           <line
-            className={c('cable-line', ['connected', cableKindLeaving(connection.source)])}
+            className={c('cable-line', ['connected', cableKindAt(connection.source, 'out')])}
             x1={outPort.x}
             y1={outPort.y}
             x2={inPort.x}
@@ -355,7 +413,7 @@ export function App (): JSX.Element {
         </g>
       })}
       {pendingConnection !== null && pendingCableStart !== null && <line
-        className={c('cable-line', cableKindLeaving(pendingConnection.source))}
+        className={c('cable-line', pendingCableKind)}
         x1={pendingCableStart.x}
         y1={pendingCableStart.y}
         x2={pendingConnection.pointerX}

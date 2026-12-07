@@ -96,19 +96,24 @@ export type ModuleFrameProps = {
   onMoved: (position: { x: number, y: number }) => void
   onResized: (size: { height: number }) => void
   onPortsChanged: (layout: ModulePortLayout) => void
-  onOutPortClicked: (portId: string) => void
-  onInPortClicked: (portId: string) => void
+  onPortClicked: (port: ModulePortReference) => void
+  onBroughtToFront: () => void
   onDeleted: () => void
   /** The master is part of the rack rather than of the patch: it is neither dragged nor
    * deleted, and carries no handle and no button saying otherwise. */
   isFixed: boolean
-  inPortAvailabilityOf: (portId: string) => PortAvailability
+  portAvailabilityOf: (port: ModulePortReference) => PortAvailability
   /** True once a cable reaches the port, which is what takes the parameter out of the
    * control's hands and puts it in the cable's. */
   isPortDriven: (portId: string) => boolean
 }
 
-type PortDirection = 'in' | 'out'
+export type PortDirection = 'in' | 'out'
+
+export type ModulePortReference = {
+  portId: string
+  direction: PortDirection
+}
 
 /** Pointing the way the signal travels across the module's edge: into it for an input,
  * away from it for an output. */
@@ -139,7 +144,7 @@ function Port ({
   return <div
     className={c('port', [availability, cableKind])}
     onPointerDown={e => e.stopPropagation()}
-    onClick={onClicked}>
+    onClick={availability === 'forbidden' ? undefined : onClicked}>
     <span className={c('port-jack')} />
     <span className={c('port-arrow')}>{PORT_ARROWS[direction]}</span>
     {onNameClicked === undefined && <span className={c('port-name')}>{name}</span>}
@@ -171,11 +176,11 @@ export function SynthModule ({
   onMoved,
   onResized,
   onPortsChanged,
-  onOutPortClicked,
-  onInPortClicked,
+  onPortClicked,
+  onBroughtToFront,
   onDeleted,
   isFixed,
-  inPortAvailabilityOf,
+  portAvailabilityOf,
   isPortDriven,
   children
 }: Props): JSX.Element {
@@ -250,6 +255,7 @@ export function SynthModule ({
   return <div
     ref={rootRef}
     className={c(null, { dragging: isDragging, fixed: isFixed })}
+    onPointerDownCapture={onBroughtToFront}
     style={{
       '--PRV-x': `${x}px`,
       '--PRV-y': `${y}px`,
@@ -283,9 +289,9 @@ export function SynthModule ({
         key={outPort.id}
         name={outPort.name}
         direction='out'
-        availability='idle'
+        availability={portAvailabilityOf({ portId: outPort.id, direction: 'out' })}
         cableKind={cableKindOf(outPort.signalKind)}
-        onClicked={() => onOutPortClicked(outPort.id)}
+        onClicked={() => onPortClicked({ portId: outPort.id, direction: 'out' })}
       />)}
       {outBand.reading !== undefined && <div
         className={c('out-reading')}
@@ -301,9 +307,9 @@ export function SynthModule ({
       <Port
         name={inPort.name}
         direction='in'
-        availability={inPortAvailabilityOf(inPort.id)}
+        availability={portAvailabilityOf({ portId: inPort.id, direction: 'in' })}
         cableKind={cableKindAcceptedBy(inPort.accepts)}
-        onClicked={() => onInPortClicked(inPort.id)}
+        onClicked={() => onPortClicked({ portId: inPort.id, direction: 'in' })}
         onNameClicked={inPort.onNameClicked}
       />
       {inPort.control !== undefined && <>

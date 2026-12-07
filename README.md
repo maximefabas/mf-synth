@@ -278,9 +278,14 @@ artboard today, and opens the moment an envelope and a `PolySynth` exist. An in 
 declares what it `accepts`, and that's the only check.
 
 **Both bands and header are drag handles.** Hovering gives `cursor: grab`, `grabbing`
-while held. The controls band is not a handle, so a slider is still a slider. A dragged
-block paints above its neighbours. In an out band a port takes the width of its own
-content rather than its column's, which is what leaves the rest of the column grabbable.
+while held. The controls band is not a handle, so a slider is still a slider. In an out
+band a port takes the width of its own content rather than its column's, which is what
+leaves the rest of the column grabbable.
+
+**The last module touched paints above the others.** Paint order is stacking order, so
+raising one is moving it to the end of the list rather than handing it a `z-index`, and
+what raises it is any press on it — caught on the capture phase, so a port swallowing
+the press for its own purposes still raises the block it belongs to.
 
 **The ports are not handles.** A port — circle and name together — swallows the press
 that would otherwise start a drag, and carries `cursor: pointer`. The `x` button does
@@ -290,10 +295,13 @@ the port.
 
 ### Patching
 
-**Clicking an out port pulls a cable**, drawn in its own colour with a slight glow, from
-that port to the pointer. While it is out, an in port that will not accept it shows
-`cursor: not-allowed`. Clicking one that will fixes the connection; clicking the
-background, or pressing Escape, drops it.
+**Clicking a port pulls a cable**, drawn in its own colour with a slight glow, from that
+port to the pointer — **either end first**, since a patch has no direction until both
+ends are in. While a cable is out, every port that will not take it shows
+`cursor: not-allowed` and stops reacting: that is any port on the same side as the one
+it left, an in that refuses what the out carries, and a pair already cabled together.
+Clicking a port that will take it fixes the connection, which sorts itself into a source
+and a destination on landing. Clicking the background, or pressing Escape, drops it.
 
 A settled cable drops to `opacity: 0.2`; hovering it brings it back to full with
 `cursor: pointer`, and clicking cuts it. Cables are an SVG overlay above the blocks,
