@@ -172,6 +172,9 @@ patched twice. A longer cycle, A into B into A, is still allowed, and Web Audio 
 feedback loop holding no delay, so that one needs deciding; parked as a `[WIP]` on
 `canConnect`. Deleting a module takes its cables with it.
 
+A settled cable drops to `opacity: 0.2`; the one being pulled stays at full strength,
+since that is the one being looked at.
+
 Cables are an SVG overlay above the blocks, `pointer-events: none` so they never
 intercept a press. Their endpoints are computed, not measured: `SynthModule` declares
 its geometry once — size, border, band height, band padding, jack size — hands it to its

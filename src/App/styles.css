@@ -23,6 +23,9 @@
   filter: drop-shadow(0 0 3px #0000ff);
 }
 
+/* A cable being pulled is the one being looked at; a settled one recedes. */
+.app__cable.app__cable--connected { opacity: 0.2; }
+
 .app__placer {
   position: absolute;
   z-index: 3;

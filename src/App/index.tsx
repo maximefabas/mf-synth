@@ -317,7 +317,7 @@ export function App (): JSX.Element {
           const inPort = moduleInPortPosition(toModule.x, toModule.y)
           return <line
             key={connection.id}
-            className={c('cable')}
+            className={c('cable', 'connected')}
             x1={outPort.x}
             y1={outPort.y}
             x2={inPort.x}
