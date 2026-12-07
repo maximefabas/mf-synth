@@ -23,8 +23,14 @@ export type AudioConnection = {
   destination: AudioPortAddress
 }
 
+type AppliedConnection = {
+  connection: AudioConnection
+  source: ToneAudioNode
+  destination: InputNode
+}
+
 const modulePorts = new Map<string, ModuleAudioPorts>()
-const appliedConnections = new Map<string, AudioConnection>()
+const appliedConnections = new Map<string, AppliedConnection>()
 
 export function registerModuleAudio (moduleId: string, ports: ModuleAudioPorts): void {
   modulePorts.set(moduleId, ports)
@@ -41,25 +47,36 @@ function endsOf (connection: AudioConnection): { source: ToneAudioNode, destinat
   return { source, destination }
 }
 
+function unapply (connectionId: string, applied: AppliedConnection): void {
+  // A disposed node has already severed what it reached, and asking it to disconnect
+  // again throws.
+  if (!applied.source.disposed) applied.source.disconnect(applied.destination)
+  appliedConnections.delete(connectionId)
+}
+
 /** The patch as the artboard holds it, made real. Cables are applied by difference
  * rather than torn down and rebuilt, so a cable that has not changed is never
  * interrupted — reconnecting one mid-signal is audible.
  *
- * An end that answers nothing is a module already disposed, and disposing a Tone node
- * severs what it was connected to, so there is nothing left to undo. */
+ * **What is compared is the nodes, not the cable.** A module rebuilds its nodes when its
+ * own shape moves — a poly oscillator given another voice, a keyboard given another —
+ * and a cable nobody touched then points at something disposed. Holding the resolved
+ * ends and checking them is what catches that; holding only the cable's identity is what
+ * made a patched poly oscillator go silent. */
 export function applyAudioConnections (connections: Record<string, AudioConnection>): void {
   appliedConnections.forEach((applied, connectionId) => {
-    if (connections[connectionId] !== undefined) return
-    const ends = endsOf(applied)
-    if (ends !== null) ends.source.disconnect(ends.destination)
-    appliedConnections.delete(connectionId)
+    if (connections[connectionId] === undefined) unapply(connectionId, applied)
   })
   Object.entries(connections).forEach(([connectionId, connection]) => {
-    if (appliedConnections.has(connectionId)) return
     const ends = endsOf(connection)
+    const applied = appliedConnections.get(connectionId)
+    if (applied !== undefined) {
+      if (ends !== null && applied.source === ends.source && applied.destination === ends.destination) return
+      unapply(connectionId, applied)
+    }
     if (ends === null) return
     ends.source.connect(ends.destination)
-    appliedConnections.set(connectionId, connection)
+    appliedConnections.set(connectionId, { connection, ...ends })
   })
 }
 
@@ -76,10 +93,10 @@ export async function startAudio (): Promise<void> {
 
 function sourceNodeInto (moduleId: string, portId: string): ToneAudioNode | undefined {
   let source: ToneAudioNode | undefined
-  appliedConnections.forEach(connection => {
-    if (connection.destination.moduleId !== moduleId) return
-    if (connection.destination.portId !== portId) return
-    source = modulePorts.get(connection.source.moduleId)?.outputs[connection.source.portId]
+  appliedConnections.forEach(applied => {
+    if (applied.connection.destination.moduleId !== moduleId) return
+    if (applied.connection.destination.portId !== portId) return
+    source = applied.source
   })
   return source
 }
