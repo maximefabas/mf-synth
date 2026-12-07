@@ -198,11 +198,19 @@ So a value leaves Web Audio and travels on its own:
   what a full-scale control voltage comes to. Everything past it is a control rate and
   never an audio one, which is the point rather than the price: the parameters it reaches
   are not continuous anyway.
-- **`Numeric math`** does one operation — `multiply`, `add`, `round`, `floor`, `ceil`,
-  `sine`, `logarithm`, `absolute` — and passes the result on. Keeping them apart rather
-  than stacking them inside one block is what lets a patch show its own arithmetic on the
-  board. Scaling a ±1 voltage onto `voices` is three of them: multiply by 3.5, add 4.5,
-  round.
+- **`Math`** puts a number through an expression and passes the result on. `i` is the
+  input; the rest is ordinary arithmetic with twenty functions and two constants.
+  Scaling a ±1 voltage onto `voices` is `round(i * 3.5 + 4.5)`. It is parsed by hand
+  rather than handed to `eval`: what is typed into a field is input, and input that
+  becomes code is not something to ship. An expression that does not parse turns the
+  field red and passes its input straight through, so a chain half-typed keeps working.
+- **Every converter carries one too.** `CV -> Numeric`, `Numeric -> CV`,
+  `Gate -> Numeric` and `Numeric -> Gate` each hold their own expression, applied to the
+  number on the way past — which is where the shaping is almost always wanted, since a
+  voltage reaching a parameter is a voltage that needed scaling. `i` means what the block
+  is reading: the sampled voltage in one, one-or-nought in another, the number arriving
+  in the rest. `Math` stays for what sits between conversions, and for breaking a long
+  expression into steps worth reading separately.
 - **A numeric value only travels when it changes.** The emitter holds the number and
   notifies on write, so a chain standing still costs nothing.
 
