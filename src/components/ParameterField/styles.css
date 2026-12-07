@@ -1,0 +1,29 @@
+.parameter-field {
+  flex-grow: 1;
+  flex-shrink: 1;
+  display: flex;
+  align-items: center;
+  column-gap: 4px;
+  min-width: 0;
+}
+
+.parameter-field__input {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+}
+
+/* Fixed at the longest reading the bounds can produce, so the slider beside it never
+   resizes as the value changes — a moving slider is one that cannot be dragged. The
+   base family is monospace, so `ch` counts characters exactly. */
+.parameter-field__reading {
+  flex-grow: 0;
+  flex-shrink: 0;
+  width: var(--PRV-reading-width);
+  text-align: right;
+}
+
+.parameter-field__unit {
+  flex-grow: 0;
+  flex-shrink: 0;
+}
