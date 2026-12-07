@@ -38,6 +38,18 @@ import {
   TEMPERAMENTS_NEEDING_A_ROOT
 } from '../../temperament/index.js'
 import {
+  alterationFor,
+  blankShortcut,
+  formatModifiers,
+  isModifierCombinationTaken,
+  isShortcutAction,
+  type KeyboardShortcut,
+  modifiersOfEvent,
+  SHORTCUT_ACTION_LABELS,
+  SHORTCUT_ACTIONS,
+  withTrailingBlankShortcut
+} from '../../shortcuts/index.js'
+import {
   allocateVoices,
   type HeldNote,
   isNotePriority,
@@ -70,6 +82,20 @@ const IDLE_VOICE_READING = '--'
 /** MIDI counts velocity to 127 and a cable carries nothing of the sort, so the jack puts
  * out the same 0..1 a rack would — a full-scale control voltage. */
 const MAX_VELOCITY = 127
+
+const MIN_MIDI_NOTE_NUMBER = 0
+const MAX_MIDI_NOTE_NUMBER = 127
+
+/** An octave shortcut reaches past the control's own range — that is the point of it,
+ * the keyboard getting wider rather than moving — so the note it lands on is the one
+ * thing that has to be held inside MIDI. */
+function clampedNoteNumber (noteNumber: number): number {
+  return Math.min(MAX_MIDI_NOTE_NUMBER, Math.max(MIN_MIDI_NOTE_NUMBER, noteNumber))
+}
+
+function clampedVelocity (velocity: number): number {
+  return Math.min(MAX_VELOCITY, Math.max(MIN_VELOCITY, Math.round(velocity)))
+}
 
 const TEXT_ENTRY_INPUT_TYPES = ['text', 'number', 'search', 'email', 'password', 'tel', 'url']
 
@@ -134,6 +160,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   const [isRetriggering, setIsRetriggering] = useState(true)
   const [velocity, setVelocity] = useState(DEFAULT_VELOCITY)
   const [velocityDisplay, setVelocityDisplay] = useState<ParameterDisplay>('range')
+  const [shortcuts, setShortcuts] = useState<KeyboardShortcut[]>([blankShortcut()])
   const [temperament, setTemperament] = useState(DEFAULT_TEMPERAMENT)
   const [rootPitchClass, setRootPitchClass] = useState(DEFAULT_ROOT_PITCH_CLASS)
   const [referenceFrequency, setReferenceFrequency] = useState(DEFAULT_REFERENCE_FREQUENCY_HERTZ)
@@ -146,6 +173,30 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   const heldKeysByCode = useRef(new Map<string, HeldKey>())
   const nextPressOrder = useRef(0)
   const voiceSignalsRef = useRef<VoiceSignals[]>([])
+
+  function changeShortcut (shortcutIndex: number, shortcut: KeyboardShortcut): void {
+    setShortcuts(current => withTrailingBlankShortcut(current.map((candidate, candidateIndex) =>
+      candidateIndex === shortcutIndex ? shortcut : candidate)))
+  }
+
+  /** The field records what is held rather than what is typed, so the keystroke never
+   * reaches it as text. A combination another row already spells is refused outright,
+   * since matching is exact and two rows claiming one combination would be a coin toss. */
+  function captureModifiers (
+    shortcutIndex: number,
+    shortcut: KeyboardShortcut,
+    event: JSX.TargetedKeyboardEvent<HTMLInputElement>
+  ): void {
+    event.preventDefault()
+    if (event.key === 'Backspace' || event.key === 'Delete') {
+      changeShortcut(shortcutIndex, { ...shortcut, modifiers: [] })
+      return
+    }
+    const modifiers = modifiersOfEvent(event)
+    if (modifiers.length === 0) return
+    if (isModifierCombinationTaken(shortcuts, modifiers, shortcutIndex)) return
+    changeShortcut(shortcutIndex, { ...shortcut, modifiers })
+  }
 
   const { moduleId } = frameProps
   useEffect(() => {
@@ -177,6 +228,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   const liveControlsRef = useRef({
     octaveShift,
     velocity,
+    shortcuts,
     temperament,
     rootPitchClass,
     referenceFrequency
@@ -184,6 +236,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   liveControlsRef.current = {
     octaveShift,
     velocity,
+    shortcuts,
     temperament,
     rootPitchClass,
     referenceFrequency
@@ -237,19 +290,24 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       event.preventDefault()
       if (heldKeysByCode.current.has(event.code)) return
       const liveControls = liveControlsRef.current
-      const noteNumber = computerKeyNoteToMidiNoteNumber(keyNote, liveControls.octaveShift)
+      const alteration = alterationFor(liveControls.shortcuts, modifiersOfEvent(event))
+      const noteNumber = clampedNoteNumber(computerKeyNoteToMidiNoteNumber(
+        keyNote,
+        liveControls.octaveShift + alteration.octaveOffset
+      ))
+      const noteVelocity = clampedVelocity(liveControls.velocity * alteration.velocityFactor)
       nextPressOrder.current += 1
       heldKeysByCode.current.set(event.code, {
         keyboardCode: event.code,
         noteNumber,
-        velocity: liveControls.velocity,
+        velocity: noteVelocity,
         pressOrder: nextPressOrder.current
       })
       logMidiNoteEvent({
         type: 'note-on',
         noteNumber,
         frequency: frequencyOf(noteNumber),
-        velocity: liveControls.velocity
+        velocity: noteVelocity
       })
       refreshHeldKeys()
     }
@@ -438,6 +496,36 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           unsetSliderValue={DEFAULT_REFERENCE_FREQUENCY_HERTZ}
           onChanged={value => setReferenceFrequency(value ?? DEFAULT_REFERENCE_FREQUENCY_HERTZ)}
         />
+      </div>
+      <div className={c('shortcuts')}>
+        <span className={c('shortcuts-name')}>shortcuts</span>
+        {shortcuts.map((shortcut, shortcutIndex) => <div
+          key={shortcutIndex}
+          className={c('shortcut')}>
+          <input
+            className={c('shortcut-modifiers')}
+            type='text'
+            value={formatModifiers(shortcut.modifiers)}
+            placeholder='hold keys'
+            onKeyDown={e => captureModifiers(shortcutIndex, shortcut, e)}
+          />
+          <select
+            value={shortcut.action ?? ''}
+            onChange={e => {
+              const chosen = e.currentTarget.value
+              changeShortcut(shortcutIndex, {
+                ...shortcut,
+                action: isShortcutAction(chosen) ? chosen : null
+              })
+            }}>
+            <option value=''>no action</option>
+            {SHORTCUT_ACTIONS.map(candidate => <option
+              key={candidate}
+              value={candidate}>
+              {SHORTCUT_ACTION_LABELS[candidate]}
+            </option>)}
+          </select>
+        </div>)}
       </div>
       <div className={c('legend')}>
         {allocation.map((heldKey, voiceIndex) => <div

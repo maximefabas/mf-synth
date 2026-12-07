@@ -86,3 +86,29 @@
   flex-shrink: 1;
   min-width: 0;
 }
+
+/* The rows run the block's full width rather than sitting in the control column: a
+   combination spelled out and an action named together need more than what is left of a
+   row after an eleven-character name. */
+.keyboard-module__shortcuts {
+  display: flex;
+  flex-direction: column;
+  row-gap: 4px;
+}
+
+.keyboard-module__shortcuts-name {
+  flex-grow: 0;
+  flex-shrink: 0;
+}
+
+.keyboard-module__shortcut {
+  display: flex;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.keyboard-module__shortcut-modifiers {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+}
