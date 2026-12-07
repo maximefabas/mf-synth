@@ -113,6 +113,8 @@ export type ModuleFrameProps = {
   /** True once a cable reaches the port, which is what takes the parameter out of the
    * control's hands and puts it in the cable's. */
   isPortDriven: (portId: string) => boolean
+  /** The mirror, for a module whose out ports grow with use rather than its ins. */
+  isOutPortCabled: (portId: string) => boolean
 }
 
 export type PortDirection = 'in' | 'out'
@@ -191,6 +193,7 @@ export function SynthModule ({
   isFixed,
   portAvailabilityOf,
   isPortDriven,
+  isOutPortCabled: unusedIsOutPortCabled,
   children
 }: Props): JSX.Element {
   const [isDragging, setIsDragging] = useState(false)

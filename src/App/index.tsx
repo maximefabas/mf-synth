@@ -8,6 +8,7 @@ import { KeyboardModule } from '../components/KeyboardModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
 import { MergerModule } from '../components/MergerModule/index.js'
 import { OscillatorModule } from '../components/OscillatorModule/index.js'
+import { SplitterModule } from '../components/SplitterModule/index.js'
 import { VisualizerModule } from '../components/VisualizerModule/index.js'
 import {
   type ModuleFrameProps,
@@ -142,6 +143,7 @@ function renderModule (placedModule: PlacedModule, frameProps: ModuleFrameProps)
   if (kind === 'keyboard') return <KeyboardModule key={id} {...frameProps} />
   if (kind === 'oscillator') return <OscillatorModule key={id} {...frameProps} />
   if (kind === 'merger') return <MergerModule key={id} {...frameProps} />
+  if (kind === 'splitter') return <SplitterModule key={id} {...frameProps} />
   if (kind === 'visualizer') return <VisualizerModule key={id} {...frameProps} />
   return <ChannelModule key={id} {...frameProps} />
 }
@@ -332,6 +334,11 @@ export function App (): JSX.Element {
       && connection.destination.portId === portId)
   }
 
+  function isOutPortCabled (moduleId: string, portId: string): boolean {
+    return connections.some(connection => connection.source.moduleId === moduleId
+      && connection.source.portId === portId)
+  }
+
   function portAvailabilityOf (moduleId: string, port: ModulePortReference): PortAvailability {
     if (pendingConnection === null) return 'idle'
     if (pendingConnection.originDirection === port.direction) return 'forbidden'
@@ -433,7 +440,8 @@ export function App (): JSX.Element {
       onDeleted: () => deleteModule(placedModule.id),
       isFixed: placedModule.kind === 'master',
       portAvailabilityOf: port => portAvailabilityOf(placedModule.id, port),
-      isPortDriven: portId => isPortDriven(placedModule.id, portId)
+      isPortDriven: portId => isPortDriven(placedModule.id, portId),
+      isOutPortCabled: portId => isOutPortCabled(placedModule.id, portId)
     }))}
     <svg className={c('cables')}>
       {/* One marker per colour: a marker cannot inherit the stroke of the line it caps,
