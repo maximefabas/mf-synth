@@ -1,4 +1,4 @@
-# test-synth
+# mf-synth
 
 A Preact app, on the same template as [`mf-ui`](../mf-ui) and
 [`dlbbm`](../dlbbm/dlbbm.github.io): esbuild bundles `src/` into `dist/`, and
@@ -12,7 +12,7 @@ minimal single reference-pitch anchor […] once something actually plays », an
 anchor lives here: `computer-keyboard/`'s `LOWEST_MIDI_NOTE_NUMBER`.
 
 The eventual sequencer is a `mf-cli` command sending MIDI over the network, so the
-computer itself is the sequencer and needs no DAW. `test-synth` is the **destination**
+computer itself is the sequencer and needs no DAW. `mf-synth` is the **destination**
 in that arrangement — the Tone.js end — and for now it simulates one: it produces the
 MIDI events a transport would carry, and logs them where that transport will go.
 
@@ -32,7 +32,7 @@ Serves `dist/` on `http://localhost:3000`, rebuilding on change.
 
 `@mxfb/tools` is consumed from a local symlink during development
 (`node_modules/@mxfb/tools` -> `../mf-tools/lib`), same as `mf-ui` and `dlbbm` do —
-`test-synth` is expected to sit as a sibling of `mf-tools` on disk. The package is still
+`mf-synth` is expected to sit as a sibling of `mf-tools` on disk. The package is still
 declared as a registry dependency, so **`npm install` overwrites the link with the
 published version** and it has to be remade:
 
