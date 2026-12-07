@@ -1,0 +1,264 @@
+import { type JSX } from 'preact'
+import { useEffect, useRef, useState } from 'preact/hooks'
+import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
+import {
+  type ParameterDisplay,
+  ParameterField,
+  toggledParameterDisplay
+} from '../ParameterField/index.js'
+import {
+  type ModuleFrameProps,
+  type ModuleOutPort,
+  SynthModule
+} from '../SynthModule/index.js'
+import {
+  COMPUTER_KEY_NOTES,
+  computerKeyNoteToMidiNoteNumber,
+  MAX_OCTAVE_SHIFT,
+  MIN_OCTAVE_SHIFT,
+  OCTAVE_DOWN_KEYBOARD_CODE,
+  OCTAVE_UP_KEYBOARD_CODE
+} from '../../computer-keyboard/index.js'
+import {
+  logMidiNoteEvent,
+  midiNoteNumberToFrequency,
+  midiNoteNumberToName
+} from '../../midi/index.js'
+import {
+  allocateVoices,
+  type HeldNote,
+  isNotePriority,
+  isVoiceOverflow,
+  MAX_VOICE_COUNT,
+  MIN_VOICE_COUNT,
+  NOTE_PRIORITIES,
+  type NotePriority,
+  VOICE_OVERFLOWS,
+  type VoiceOverflow
+} from '../../voices/index.js'
+import './styles.css'
+
+const c = clss('keyboard-module')
+
+export const NOTE_STREAM_PORT_ID = 'notes'
+
+const NOTE_ON_VELOCITY = 100
+const NOTE_OFF_VELOCITY = 0
+
+const DEFAULT_VOICE_COUNT = 4
+const DEFAULT_NOTE_PRIORITY: NotePriority = 'last'
+const DEFAULT_VOICE_OVERFLOW: VoiceOverflow = 'steal'
+
+const IDLE_VOICE_READING = '--'
+
+/** A held key keeps the note it was pressed with, so shifting octave mid-press cannot
+ * leave a note-on without its matching note-off. */
+type HeldKey = HeldNote & { keyboardCode: string }
+
+function voicePortBands (voiceCount: number): ModuleOutPort[][] {
+  const bands: ModuleOutPort[][] = []
+  for (let voiceIndex = 0; voiceIndex < voiceCount; voiceIndex += 1) {
+    bands.push([
+      { id: `voice-${voiceIndex}-pitch`, name: 'pitch', signalKind: 'signal' },
+      { id: `voice-${voiceIndex}-gate`, name: 'gate', signalKind: 'gate' },
+      { id: `voice-${voiceIndex}-velocity`, name: 'velocity', signalKind: 'signal' }
+    ])
+  }
+  return bands
+}
+
+function formatFrequency (noteNumber: number): string {
+  return `${midiNoteNumberToFrequency(noteNumber).toFixed(2)} Hz`
+}
+
+// [WIP] The note events go to the console, and the voice jacks reach nothing: a gate is
+// an event, so no in port accepts one until an envelope module exists to be opened and
+// closed by it. Pitch and velocity are ordinary signals and already connect.
+// [WIP] `retrigger` decides nothing yet — it is read by whatever receives a gate, and
+// nothing receives one.
+export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
+  const [octaveShift, setOctaveShift] = useState(0)
+  const [voiceCount, setVoiceCount] = useState(DEFAULT_VOICE_COUNT)
+  const [voiceCountDisplay, setVoiceCountDisplay] = useState<ParameterDisplay>('range')
+  const [notePriority, setNotePriority] = useState(DEFAULT_NOTE_PRIORITY)
+  const [voiceOverflow, setVoiceOverflow] = useState(DEFAULT_VOICE_OVERFLOW)
+  const [isRetriggering, setIsRetriggering] = useState(true)
+  const [heldKeys, setHeldKeys] = useState<HeldKey[]>([])
+  const [allocation, setAllocation] = useState<(HeldKey | null)[]>([])
+
+  // The keys are tracked in a ref and mirrored into state: the listeners below rebind
+  // on an octave change, and a Map keyed by physical key is what a keyup can look in.
+  const heldKeysByCode = useRef(new Map<string, HeldKey>())
+  const nextPressOrder = useRef(0)
+
+  useEffect(() => {
+    setAllocation(current => allocateVoices(heldKeys, voiceCount, notePriority, voiceOverflow, current))
+  }, [heldKeys, voiceCount, notePriority, voiceOverflow])
+
+  useEffect(() => {
+    function refreshHeldKeys (): void {
+      setHeldKeys([...heldKeysByCode.current.values()])
+    }
+
+    function handleKeyDown (event: KeyboardEvent): void {
+      if (event.repeat) return
+      if (event.code === OCTAVE_DOWN_KEYBOARD_CODE) {
+        event.preventDefault()
+        setOctaveShift(current => Math.max(MIN_OCTAVE_SHIFT, current - 1))
+        return
+      }
+      if (event.code === OCTAVE_UP_KEYBOARD_CODE) {
+        event.preventDefault()
+        setOctaveShift(current => Math.min(MAX_OCTAVE_SHIFT, current + 1))
+        return
+      }
+      const keyNote = COMPUTER_KEY_NOTES.find(candidate => candidate.keyboardCode === event.code)
+      if (keyNote === undefined) return
+      event.preventDefault()
+      if (heldKeysByCode.current.has(event.code)) return
+      const noteNumber = computerKeyNoteToMidiNoteNumber(keyNote, octaveShift)
+      nextPressOrder.current += 1
+      heldKeysByCode.current.set(event.code, {
+        keyboardCode: event.code,
+        noteNumber,
+        velocity: NOTE_ON_VELOCITY,
+        pressOrder: nextPressOrder.current
+      })
+      logMidiNoteEvent({ type: 'note-on', noteNumber, velocity: NOTE_ON_VELOCITY })
+      refreshHeldKeys()
+    }
+
+    function handleKeyUp (event: KeyboardEvent): void {
+      const released = heldKeysByCode.current.get(event.code)
+      if (released === undefined) return
+      heldKeysByCode.current.delete(event.code)
+      logMidiNoteEvent({
+        type: 'note-off',
+        noteNumber: released.noteNumber,
+        velocity: NOTE_OFF_VELOCITY
+      })
+      refreshHeldKeys()
+    }
+
+    // Losing focus swallows the keyup, which would otherwise leave the note sounding.
+    function releaseEverythingHeld (): void {
+      heldKeysByCode.current.forEach(heldKey => logMidiNoteEvent({
+        type: 'note-off',
+        noteNumber: heldKey.noteNumber,
+        velocity: NOTE_OFF_VELOCITY
+      }))
+      heldKeysByCode.current.clear()
+      refreshHeldKeys()
+    }
+
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keyup', handleKeyUp)
+    window.addEventListener('blur', releaseEverythingHeld)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keyup', handleKeyUp)
+      window.removeEventListener('blur', releaseEverythingHeld)
+      releaseEverythingHeld()
+    }
+  }, [octaveShift])
+
+  const heldNoteNames = [...heldKeys]
+    .sort((firstKey, secondKey) => firstKey.noteNumber - secondKey.noteNumber)
+    .map(heldKey => midiNoteNumberToName(heldKey.noteNumber))
+
+  return <SynthModule
+    {...frameProps}
+    title='Keyboard'
+    outPortBands={[
+      [{ id: NOTE_STREAM_PORT_ID, name: 'notes', signalKind: 'note-stream' }],
+      ...voicePortBands(voiceCount)
+    ]}
+    inPorts={[]}>
+    <div className={c()}>
+      <div className={c('control')}>
+        <button
+          className={c('control-name', 'toggle')}
+          type='button'
+          onClick={() => setVoiceCountDisplay(toggledParameterDisplay(voiceCountDisplay))}>
+          voices
+        </button>
+        <ParameterField
+          value={voiceCount}
+          min={MIN_VOICE_COUNT}
+          max={MAX_VOICE_COUNT}
+          step={1}
+          display={voiceCountDisplay}
+          unsetSliderValue={DEFAULT_VOICE_COUNT}
+          onChanged={value => setVoiceCount(value ?? DEFAULT_VOICE_COUNT)}
+        />
+      </div>
+      <label className={c('control')}>
+        <span className={c('control-name')}>priority</span>
+        <select
+          value={notePriority}
+          onChange={e => {
+            const chosen = e.currentTarget.value
+            if (isNotePriority(chosen)) setNotePriority(chosen)
+          }}>
+          {NOTE_PRIORITIES.map(candidate => <option
+            key={candidate}
+            value={candidate}>
+            {candidate}
+          </option>)}
+        </select>
+      </label>
+      <label className={c('control')}>
+        <span className={c('control-name')}>overflow</span>
+        <select
+          value={voiceOverflow}
+          onChange={e => {
+            const chosen = e.currentTarget.value
+            if (isVoiceOverflow(chosen)) setVoiceOverflow(chosen)
+          }}>
+          {VOICE_OVERFLOWS.map(candidate => <option
+            key={candidate}
+            value={candidate}>
+            {candidate}
+          </option>)}
+        </select>
+      </label>
+      <label className={c('control')}>
+        <span className={c('control-name')}>octave</span>
+        <span className={c('control-reading')}>
+          {octaveShift > 0 ? `+${octaveShift}` : octaveShift}
+        </span>
+      </label>
+      <label className={c('control')}>
+        <span className={c('control-name')}>retrigger</span>
+        <input
+          type='checkbox'
+          checked={isRetriggering}
+          onInput={e => setIsRetriggering(e.currentTarget.checked)}
+        />
+      </label>
+      <div className={c('legend')}>
+        {allocation.map((heldKey, voiceIndex) => <div
+          key={voiceIndex}
+          className={c('legend-line')}>
+          <span className={c('legend-name')}>voice {voiceIndex + 1}</span>
+          <span className={c('legend-note')}>
+            {heldKey === null ? IDLE_VOICE_READING : midiNoteNumberToName(heldKey.noteNumber)}
+          </span>
+          <span className={c('legend-frequency')}>
+            {heldKey === null ? IDLE_VOICE_READING : formatFrequency(heldKey.noteNumber)}
+          </span>
+          <span className={c('legend-gate')}>{heldKey === null ? 'off' : 'on'}</span>
+          <span className={c('legend-velocity')}>
+            {heldKey === null ? IDLE_VOICE_READING : heldKey.velocity}
+          </span>
+        </div>)}
+        <div className={c('legend-line')}>
+          <span className={c('legend-name')}>held</span>
+          <span className={c('legend-held')}>
+            {heldNoteNames.length === 0 ? IDLE_VOICE_READING : heldNoteNames.join(' ')}
+          </span>
+        </div>
+      </div>
+    </div>
+  </SynthModule>
+}

@@ -12,6 +12,7 @@ import {
 } from '../SynthModule/index.js'
 import {
   isOscillatorTypeChoice,
+  MAIN_OUT_PORT_ID,
   MAIN_OUT_PORT_NAME,
   MAX_PARTIAL_COUNT,
   OSCILLATOR_TYPE_CHOICES,
@@ -70,11 +71,12 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   return <SynthModule
     {...frameProps}
     title='Oscillator'
-    outPortName={MAIN_OUT_PORT_NAME}
+    outPortBands={[[{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }]]}
     inPorts={[
       {
         id: 'frequency',
         name: 'frequency',
+        accepts: ['signal'],
         onNameClicked: () => togglePortDisplay('frequency'),
         control: <ParameterField
           value={frequencyHertz}
@@ -92,6 +94,7 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
       {
         id: 'detune',
         name: 'detune',
+        accepts: ['signal'],
         onNameClicked: () => togglePortDisplay('detune'),
         control: <ParameterField
           value={detuneCents}
@@ -109,6 +112,7 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
       {
         id: 'volume',
         name: 'volume',
+        accepts: ['signal'],
         onNameClicked: () => togglePortDisplay('volume'),
         control: <ParameterField
           value={volumeDecibels}

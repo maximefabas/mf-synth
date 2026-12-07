@@ -36,9 +36,27 @@
 }
 
 .synth-module__band.synth-module__band--header {
+  justify-content: flex-end;
   border-bottom-width: var(--PRV-border-width);
   border-bottom-style: solid;
   border-bottom-color: #000000;
+}
+
+/* Equal columns rather than a flex row, so a jack's place is the column's and the
+   canvas can compute a cable's end instead of measuring the text beside it. */
+.synth-module__band.synth-module__band--output {
+  display: grid;
+  grid-template-columns: repeat(var(--PRV-port-column-count), 1fr);
+  column-gap: 0;
+  border-bottom-width: var(--PRV-border-width);
+  border-bottom-style: solid;
+  border-bottom-color: #000000;
+}
+
+/* The port takes the width of its own content, leaving the rest of the column a drag
+   handle — a band whose ports filled it edge to edge could not be grabbed anywhere. */
+.synth-module__band.synth-module__band--output .synth-module__port {
+  justify-self: start;
 }
 
 .synth-module__band.synth-module__band--input {

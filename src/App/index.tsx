@@ -2,7 +2,7 @@ import { type JSX } from 'preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { ChannelModule } from '../components/ChannelModule/index.js'
-import { KeyboardListenerModule } from '../components/KeyboardListenerModule/index.js'
+import { KeyboardModule } from '../components/KeyboardModule/index.js'
 import { OscillatorModule } from '../components/OscillatorModule/index.js'
 import {
   type ModuleFrameProps,
@@ -11,8 +11,10 @@ import {
   type PortAvailability
 } from '../components/SynthModule/index.js'
 import {
+  EMPTY_MODULE_PORT_LAYOUT,
   isSynthModuleKind,
-  SYNTH_MODULE_IN_PORT_IDS,
+  type ModulePortLayout,
+  type OutPortDescription,
   SYNTH_MODULE_KINDS,
   SYNTH_MODULE_TITLES,
   type SynthModuleKind
@@ -28,43 +30,60 @@ type PlacedModule = {
   y: number
 }
 
+type PortReference = {
+  moduleId: string
+  portId: string
+}
+
 type Connection = {
   id: string
-  fromModuleId: string
-  toModuleId: string
-  toPortId: string
+  source: PortReference
+  destination: PortReference
 }
 
 type PendingConnection = {
-  fromModuleId: string
+  source: PortReference
   pointerX: number
   pointerY: number
 }
 
 const INITIAL_MODULES: PlacedModule[] = [
-  { id: 'initial-keyboard-listener', kind: 'keyboard-listener', x: 20, y: 20 },
-  { id: 'initial-oscillator', kind: 'oscillator', x: 380, y: 20 },
-  { id: 'initial-channel', kind: 'channel', x: 740, y: 20 }
+  { id: 'initial-keyboard', kind: 'keyboard', x: 20, y: 20 },
+  { id: 'initial-oscillator', kind: 'oscillator', x: 440, y: 20 },
+  { id: 'initial-channel', kind: 'channel', x: 860, y: 20 }
 ]
 
-// [WIP] Two refusals only: a module cannot feed itself, and the same port cannot be fed
-// twice by the same source. Web Audio sums several cables into one input, so a port
-// taking more than one is correct. A longer cycle — A into B into A — is still allowed.
-// Nothing here knows yet that a keyboard listener's cable carries note events.
+function outPortDescriptionOf (layout: ModulePortLayout, portId: string): OutPortDescription | undefined {
+  return layout.outPortBands
+    .flat()
+    .find(outPort => outPort.id === portId)
+}
+
+// [WIP] Three refusals: a module cannot feed itself, a port cannot accept what the out
+// carries, and the same pair cannot be cabled twice. Web Audio sums several cables into
+// one input, so a port taking more than one source is correct. A longer cycle — A into
+// B into A — is still allowed.
 function canConnect (
-  fromModuleId: string,
-  toModuleId: string,
-  toPortId: string,
-  connections: Connection[]
+  sourcePort: PortReference,
+  destinationPort: PortReference,
+  connections: Connection[],
+  portLayouts: Record<string, ModulePortLayout>
 ): boolean {
-  if (fromModuleId === toModuleId) return false
-  return !connections.some(connection => connection.fromModuleId === fromModuleId
-    && connection.toModuleId === toModuleId
-    && connection.toPortId === toPortId)
+  if (sourcePort.moduleId === destinationPort.moduleId) return false
+  const sourceLayout = portLayouts[sourcePort.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT
+  const destinationLayout = portLayouts[destinationPort.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT
+  const outPort = outPortDescriptionOf(sourceLayout, sourcePort.portId)
+  const inPort = destinationLayout.inPorts.find(candidate => candidate.id === destinationPort.portId)
+  if (outPort === undefined || inPort === undefined) return false
+  if (!inPort.accepts.includes(outPort.signalKind)) return false
+  return !connections.some(connection => connection.source.moduleId === sourcePort.moduleId
+    && connection.source.portId === sourcePort.portId
+    && connection.destination.moduleId === destinationPort.moduleId
+    && connection.destination.portId === destinationPort.portId)
 }
 
 function renderModule (kind: SynthModuleKind, frameProps: ModuleFrameProps): JSX.Element {
-  if (kind === 'keyboard-listener') return <KeyboardListenerModule {...frameProps} />
+  if (kind === 'keyboard') return <KeyboardModule {...frameProps} />
   if (kind === 'oscillator') return <OscillatorModule {...frameProps} />
   return <ChannelModule {...frameProps} />
 }
@@ -72,6 +91,7 @@ function renderModule (kind: SynthModuleKind, frameProps: ModuleFrameProps): JSX
 export function App (): JSX.Element {
   const [placedModules, setPlacedModules] = useState<PlacedModule[]>(INITIAL_MODULES)
   const [moduleHeights, setModuleHeights] = useState<Record<string, number>>({})
+  const [portLayouts, setPortLayouts] = useState<Record<string, ModulePortLayout>>({})
   const [connections, setConnections] = useState<Connection[]>([])
   const [contextMenuPosition, setContextMenuPosition] = useState<{ x: number, y: number } | null>(null)
   const [pendingPlacement, setPendingPlacement] = useState<{ x: number, y: number } | null>(null)
@@ -95,6 +115,19 @@ export function App (): JSX.Element {
       : { ...current, [id]: size.height })
   }, [])
 
+  // A module's port list is state — a keyboard's voice count rewrites it — so a cable
+  // can outlive the port it was plugged into, and has to go with it.
+  const changeModulePorts = useCallback((id: string, layout: ModulePortLayout): void => {
+    setPortLayouts(current => ({ ...current, [id]: layout }))
+    setConnections(current => current.filter(connection => {
+      if (connection.source.moduleId === id
+        && outPortDescriptionOf(layout, connection.source.portId) === undefined) return false
+      if (connection.destination.moduleId === id
+        && !layout.inPorts.some(inPort => inPort.id === connection.destination.portId)) return false
+      return true
+    }))
+  }, [])
+
   function canvasPositionOf (event: { clientX: number, clientY: number }): { x: number, y: number } | null {
     const canvas = canvasRef.current
     if (canvas === null) return null
@@ -102,13 +135,29 @@ export function App (): JSX.Element {
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top }
   }
 
-  function inPortPositionOf (placedModule: PlacedModule, portId: string): { x: number, y: number } | null {
-    const height = moduleHeights[placedModule.id]
-    if (height === undefined) return null
-    const portIds = SYNTH_MODULE_IN_PORT_IDS[placedModule.kind]
-    const portIndex = portIds.indexOf(portId)
+  function placedModuleOf (moduleId: string): PlacedModule | undefined {
+    return placedModules.find(placedModule => placedModule.id === moduleId)
+  }
+
+  function outPortPositionOf (portReference: PortReference): { x: number, y: number } | null {
+    const placedModule = placedModuleOf(portReference.moduleId)
+    if (placedModule === undefined) return null
+    const bands = (portLayouts[portReference.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT).outPortBands
+    const bandIndex = bands.findIndex(band => band.some(outPort => outPort.id === portReference.portId))
+    const band = bands[bandIndex]
+    if (band === undefined) return null
+    const portIndex = band.findIndex(outPort => outPort.id === portReference.portId)
+    return moduleOutPortPosition(placedModule.x, placedModule.y, bandIndex, portIndex, band.length)
+  }
+
+  function inPortPositionOf (portReference: PortReference): { x: number, y: number } | null {
+    const placedModule = placedModuleOf(portReference.moduleId)
+    const height = moduleHeights[portReference.moduleId]
+    if (placedModule === undefined || height === undefined) return null
+    const inPorts = (portLayouts[portReference.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT).inPorts
+    const portIndex = inPorts.findIndex(inPort => inPort.id === portReference.portId)
     if (portIndex === -1) return null
-    return moduleInPortPosition(placedModule.x, placedModule.y, height, portIndex, portIds.length)
+    return moduleInPortPosition(placedModule.x, placedModule.y, height, portIndex, inPorts.length)
   }
 
   function moveModule (id: string, position: { x: number, y: number }): void {
@@ -121,43 +170,40 @@ export function App (): JSX.Element {
   // patching with it.
   function deleteModule (id: string): void {
     setPlacedModules(current => current.filter(placedModule => placedModule.id !== id))
-    setConnections(current => current.filter(connection => connection.fromModuleId !== id
-      && connection.toModuleId !== id))
+    setConnections(current => current.filter(connection => connection.source.moduleId !== id
+      && connection.destination.moduleId !== id))
   }
 
   function deleteConnection (id: string): void {
     setConnections(current => current.filter(connection => connection.id !== id))
   }
 
-  function startConnection (fromModuleId: string): void {
-    const fromModule = placedModules.find(placedModule => placedModule.id === fromModuleId)
-    if (fromModule === undefined) return
-    const outPort = moduleOutPortPosition(fromModule.x, fromModule.y)
+  function startConnection (source: PortReference): void {
+    const outPort = outPortPositionOf(source)
+    if (outPort === null) return
     setPendingPlacement(null)
-    setPendingConnection({ fromModuleId, pointerX: outPort.x, pointerY: outPort.y })
+    setPendingConnection({ source, pointerX: outPort.x, pointerY: outPort.y })
   }
 
-  function finishConnection (toModuleId: string, toPortId: string): void {
+  function finishConnection (destination: PortReference): void {
     if (pendingConnection === null) return
-    if (!canConnect(pendingConnection.fromModuleId, toModuleId, toPortId, connections)) return
-    const connection: Connection = {
+    if (!canConnect(pendingConnection.source, destination, connections, portLayouts)) return
+    setConnections(current => [...current, {
       id: crypto.randomUUID(),
-      fromModuleId: pendingConnection.fromModuleId,
-      toModuleId,
-      toPortId
-    }
-    setConnections(current => [...current, connection])
+      source: pendingConnection.source,
+      destination
+    }])
     setPendingConnection(null)
   }
 
   function isPortDriven (moduleId: string, portId: string): boolean {
-    return connections.some(connection => connection.toModuleId === moduleId
-      && connection.toPortId === portId)
+    return connections.some(connection => connection.destination.moduleId === moduleId
+      && connection.destination.portId === portId)
   }
 
   function inPortAvailabilityOf (moduleId: string, portId: string): PortAvailability {
     if (pendingConnection === null) return 'idle'
-    return canConnect(pendingConnection.fromModuleId, moduleId, portId, connections)
+    return canConnect(pendingConnection.source, { moduleId, portId }, connections, portLayouts)
       ? 'available'
       : 'forbidden'
   }
@@ -190,7 +236,7 @@ export function App (): JSX.Element {
     const position = canvasPositionOf(event)
     if (position === null) return
     setPendingConnection({
-      fromModuleId: pendingConnection.fromModuleId,
+      source: pendingConnection.source,
       pointerX: position.x,
       pointerY: position.y
     })
@@ -209,6 +255,10 @@ export function App (): JSX.Element {
     setPendingPlacement(null)
   }
 
+  const pendingCableStart = pendingConnection === null
+    ? null
+    : outPortPositionOf(pendingConnection.source)
+
   return <div
     ref={canvasRef}
     className={c('canvas')}
@@ -220,20 +270,18 @@ export function App (): JSX.Element {
       y: placedModule.y,
       onMoved: position => moveModule(placedModule.id, position),
       onResized: size => resizeModule(placedModule.id, size),
-      onOutPortClicked: () => startConnection(placedModule.id),
-      onInPortClicked: portId => finishConnection(placedModule.id, portId),
+      onPortsChanged: layout => changeModulePorts(placedModule.id, layout),
+      onOutPortClicked: portId => startConnection({ moduleId: placedModule.id, portId }),
+      onInPortClicked: portId => finishConnection({ moduleId: placedModule.id, portId }),
       onDeleted: () => deleteModule(placedModule.id),
       inPortAvailabilityOf: portId => inPortAvailabilityOf(placedModule.id, portId),
       isPortDriven: portId => isPortDriven(placedModule.id, portId)
     }))}
     <svg className={c('cables')}>
       {connections.map(connection => {
-        const fromModule = placedModules.find(placedModule => placedModule.id === connection.fromModuleId)
-        const toModule = placedModules.find(placedModule => placedModule.id === connection.toModuleId)
-        if (fromModule === undefined || toModule === undefined) return null
-        const outPort = moduleOutPortPosition(fromModule.x, fromModule.y)
-        const inPort = inPortPositionOf(toModule, connection.toPortId)
-        if (inPort === null) return null
+        const outPort = outPortPositionOf(connection.source)
+        const inPort = inPortPositionOf(connection.destination)
+        if (outPort === null || inPort === null) return null
         return <g
           key={connection.id}
           className={c('cable')}
@@ -254,7 +302,13 @@ export function App (): JSX.Element {
           />
         </g>
       })}
-      {pendingConnection !== null && renderPendingCable(pendingConnection, placedModules)}
+      {pendingConnection !== null && pendingCableStart !== null && <line
+        className={c('cable-line')}
+        x1={pendingCableStart.x}
+        y1={pendingCableStart.y}
+        x2={pendingConnection.pointerX}
+        y2={pendingConnection.pointerY}
+      />}
     </svg>
     {contextMenuPosition !== null && <div
       className={c('context-menu')}
@@ -280,20 +334,4 @@ export function App (): JSX.Element {
       </option>)}
     </select>}
   </div>
-}
-
-function renderPendingCable (
-  pendingConnection: PendingConnection,
-  placedModules: PlacedModule[]
-): JSX.Element | null {
-  const fromModule = placedModules.find(placedModule => placedModule.id === pendingConnection.fromModuleId)
-  if (fromModule === undefined) return null
-  const outPort = moduleOutPortPosition(fromModule.x, fromModule.y)
-  return <line
-    className={c('cable-line')}
-    x1={outPort.x}
-    y1={outPort.y}
-    x2={pendingConnection.pointerX}
-    y2={pendingConnection.pointerY}
-  />
 }

@@ -1,6 +1,10 @@
 import { type ComponentChildren, type JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
+import {
+  type ModulePortLayout,
+  type SignalKind
+} from '../../synth/index.js'
 import './styles.css'
 
 const c = clss('synth-module')
@@ -12,13 +16,31 @@ const PORT_JACK_SIZE = 12
 export const MODULE_WIDTH = 380
 export const MODULE_BAND_HEIGHT = 30
 
-const PORT_CENTER_OFFSET_X = MODULE_BORDER_WIDTH + MODULE_BAND_PADDING + (PORT_JACK_SIZE / 2)
-const PORT_CENTER_OFFSET_Y = MODULE_BORDER_WIDTH + (MODULE_BAND_HEIGHT / 2)
+const BAND_CONTENT_WIDTH = MODULE_WIDTH - (2 * MODULE_BORDER_WIDTH) - (2 * MODULE_BAND_PADDING)
 
-/** Where a cable leaves a module, in the canvas' own coordinates. The header is always
- * the first band, so this needs no measurement. */
-export function moduleOutPortPosition (x: number, y: number): { x: number, y: number } {
-  return { x: x + PORT_CENTER_OFFSET_X, y: y + PORT_CENTER_OFFSET_Y }
+/** A band divides its width into equal columns, one per port, so a jack's place is
+ * computed from the column it heads rather than measured off the text beside it. */
+function portColumnCenterOffsetX (portIndex: number, portCount: number): number {
+  return MODULE_BORDER_WIDTH
+    + MODULE_BAND_PADDING
+    + (portIndex * (BAND_CONTENT_WIDTH / portCount))
+    + (PORT_JACK_SIZE / 2)
+}
+
+/** Where a cable leaves a module, in the canvas' own coordinates. The out bands are
+ * stacked against the header, which is always the first band, so this needs no
+ * measurement. */
+export function moduleOutPortPosition (
+  x: number,
+  y: number,
+  bandIndex: number,
+  portIndex: number,
+  portCount: number
+): { x: number, y: number } {
+  return {
+    x: x + portColumnCenterOffsetX(portIndex, portCount),
+    y: y + MODULE_BORDER_WIDTH + ((bandIndex + 1) * MODULE_BAND_HEIGHT) + (MODULE_BAND_HEIGHT / 2)
+  }
 }
 
 /** Where a cable reaches one of a module's inputs. The in bands are stacked against the
@@ -32,16 +54,23 @@ export function moduleInPortPosition (
 ): { x: number, y: number } {
   const bandsBelow = portCount - portIndex
   return {
-    x: x + PORT_CENTER_OFFSET_X,
+    x: x + portColumnCenterOffsetX(0, 1),
     y: y + height - MODULE_BORDER_WIDTH - (bandsBelow * MODULE_BAND_HEIGHT) + (MODULE_BAND_HEIGHT / 2)
   }
 }
 
 export type PortAvailability = 'idle' | 'available' | 'forbidden'
 
+export type ModuleOutPort = {
+  id: string
+  name: string
+  signalKind: SignalKind
+}
+
 export type ModuleInPort = {
   id: string
   name: string
+  accepts: SignalKind[]
   /** A parameter input carries the control that sets its base value. An audio input
    * carries none — there is nothing to set on it, only something to plug into. */
   control?: ComponentChildren
@@ -55,7 +84,8 @@ export type ModuleFrameProps = {
   y: number
   onMoved: (position: { x: number, y: number }) => void
   onResized: (size: { height: number }) => void
-  onOutPortClicked: () => void
+  onPortsChanged: (layout: ModulePortLayout) => void
+  onOutPortClicked: (portId: string) => void
   onInPortClicked: (portId: string) => void
   onDeleted: () => void
   inPortAvailabilityOf: (portId: string) => PortAvailability
@@ -81,7 +111,7 @@ type PortProps = {
   onNameClicked?: () => void
 }
 
-// Both the header and every in band are drag handles, so a port has to swallow the press
+// Both the header and every band are drag handles, so a port has to swallow the press
 // that would otherwise start a drag — clicking a port is how a connection gets made.
 function Port ({ name, direction, availability, onClicked, onNameClicked }: PortProps): JSX.Element {
   return <div
@@ -105,19 +135,20 @@ function Port ({ name, direction, availability, onClicked, onNameClicked }: Port
 
 type Props = ModuleFrameProps & {
   title: string
-  outPortName: string
+  outPortBands: ModuleOutPort[][]
   inPorts: ModuleInPort[]
   children: ComponentChildren
 }
 
 export function SynthModule ({
   title,
-  outPortName,
+  outPortBands,
   inPorts,
   x,
   y,
   onMoved,
   onResized,
+  onPortsChanged,
   onOutPortClicked,
   onInPortClicked,
   onDeleted,
@@ -129,10 +160,12 @@ export function SynthModule ({
   const dragOrigin = useRef<{ pointerX: number, pointerY: number, x: number, y: number } | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
 
-  // Read through a ref so the observer below outlives the callback's identity, which
+  // Read through a ref so the observers below outlive the callbacks' identities, which
   // the canvas rebuilds on every render.
   const onResizedRef = useRef(onResized)
   onResizedRef.current = onResized
+  const onPortsChangedRef = useRef(onPortsChanged)
+  onPortsChangedRef.current = onPortsChanged
 
   // Height is whatever the contents come to, so the canvas can only learn it by
   // measuring — and it needs it to know where the in bands sit.
@@ -143,6 +176,21 @@ export function SynthModule ({
     observer.observe(root)
     return () => observer.disconnect()
   }, [])
+
+  const portLayout: ModulePortLayout = {
+    outPortBands: outPortBands.map(band => band.map(outPort => ({
+      id: outPort.id,
+      signalKind: outPort.signalKind
+    }))),
+    inPorts: inPorts.map(inPort => ({ id: inPort.id, accepts: inPort.accepts }))
+  }
+  const portLayoutRef = useRef(portLayout)
+  portLayoutRef.current = portLayout
+
+  // A port list is state, not a constant — a keyboard's voice count rewrites it — so
+  // the canvas is told when it changes, and the serialisation is what says it did.
+  const portLayoutKey = JSON.stringify(portLayout)
+  useEffect(() => { onPortsChangedRef.current(portLayoutRef.current) }, [portLayoutKey])
 
   function handleBandPointerDown (event: JSX.TargetedEvent<HTMLDivElement, PointerEvent>): void {
     event.preventDefault()
@@ -187,12 +235,6 @@ export function SynthModule ({
       '--PRV-jack-size': `${PORT_JACK_SIZE}px`
     }}>
     <div className={c('band', 'header')} {...bandHandlers}>
-      <Port
-        name={outPortName}
-        direction='out'
-        availability='idle'
-        onClicked={onOutPortClicked}
-      />
       <div className={c('name')}>
         <h2 className={c('title')}>{title}</h2>
         <button
@@ -205,6 +247,19 @@ export function SynthModule ({
         </button>
       </div>
     </div>
+    {outPortBands.map(band => <div
+      key={band.map(outPort => outPort.id).join(' ')}
+      className={c('band', 'output')}
+      style={{ '--PRV-port-column-count': band.length }}
+      {...bandHandlers}>
+      {band.map(outPort => <Port
+        key={outPort.id}
+        name={outPort.name}
+        direction='out'
+        availability='idle'
+        onClicked={() => onOutPortClicked(outPort.id)}
+      />)}
+    </div>)}
     <div className={c('controls')}>{children}</div>
     {inPorts.map(inPort => <div
       key={inPort.id}

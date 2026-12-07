@@ -7,7 +7,7 @@ import {
   toggledParameterDisplay
 } from '../ParameterField/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
-import { MAIN_OUT_PORT_NAME } from '../../synth/index.js'
+import { MAIN_OUT_PORT_ID, MAIN_OUT_PORT_NAME } from '../../synth/index.js'
 import './styles.css'
 
 const c = clss('channel-module')
@@ -35,8 +35,8 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
   return <SynthModule
     {...frameProps}
     title='Channel'
-    outPortName={MAIN_OUT_PORT_NAME}
-    inPorts={[{ id: 'input', name: 'input' }]}>
+    outPortBands={[[{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }]]}
+    inPorts={[{ id: 'input', name: 'input', accepts: ['signal'] }]}>
     <div className={c()}>
       <div className={c('control')}>
         <button

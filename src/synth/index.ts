@@ -23,25 +23,44 @@ export function isOscillatorTypeChoice (value: string): value is OscillatorTypeC
 /** Tone accepts 1 to 32 partials, and reads 0 as « as many as the waveform needs ». */
 export const MAX_PARTIAL_COUNT = 32
 
-export const SYNTH_MODULE_KINDS = ['keyboard-listener', 'oscillator', 'channel'] as const
+export const SYNTH_MODULE_KINDS = ['keyboard', 'oscillator', 'channel'] as const
 
 export type SynthModuleKind = (typeof SYNTH_MODULE_KINDS)[number]
 
 export const SYNTH_MODULE_TITLES: Record<SynthModuleKind, string> = {
-  'keyboard-listener': 'Keyboard listener',
+  keyboard: 'Keyboard',
   oscillator: 'Oscillator',
   channel: 'Channel'
 }
 
-/** What each kind exposes as a drivable input, in the order its bands are stacked.
- * Declared here rather than inside a module because the canvas needs the order to know
- * where a cable lands, and the module needs it to label the bands. */
-export const SYNTH_MODULE_IN_PORT_IDS: Record<SynthModuleKind, string[]> = {
-  'keyboard-listener': [],
-  oscillator: ['frequency', 'detune', 'volume'],
-  channel: ['input']
+/** What a cable carries, and the whole of what makes two ports compatible. A `signal`
+ * is a Web Audio stream `connect()` reaches — audio or control rate, the distinction
+ * being one of use rather than of kind. The other two are JS events no `connect()` call
+ * can carry: a `note-stream` is a whole keyboard's worth of notes, left for the
+ * receiver to allocate, where a `gate` is one voice going down and up. */
+export type SignalKind = 'signal' | 'note-stream' | 'gate'
+
+export type OutPortDescription = {
+  id: string
+  signalKind: SignalKind
 }
 
+export type InPortDescription = {
+  id: string
+  accepts: SignalKind[]
+}
+
+/** What a module tells the canvas about its own ports. A port list is not fixed per
+ * kind — a keyboard's voice count decides how many outs it has — so the canvas learns
+ * it from the module rather than declaring it. */
+export type ModulePortLayout = {
+  outPortBands: OutPortDescription[][]
+  inPorts: InPortDescription[]
+}
+
+export const EMPTY_MODULE_PORT_LAYOUT: ModulePortLayout = { outPortBands: [], inPorts: [] }
+
+export const MAIN_OUT_PORT_ID = 'main-out'
 export const MAIN_OUT_PORT_NAME = 'main out'
 
 export function isSynthModuleKind (value: string): value is SynthModuleKind {
