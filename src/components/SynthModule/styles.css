@@ -3,6 +3,7 @@
 .synth-module {
   box-sizing: border-box;
   position: absolute;
+  z-index: var(--PRV-stacking-index);
   left: var(--PRV-x);
   top: var(--PRV-y);
   display: flex;

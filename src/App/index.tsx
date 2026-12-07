@@ -120,12 +120,13 @@ function canConnect (
     && connection.destination.portId === destinationPort.portId)
 }
 
-function renderModule (kind: SynthModuleKind, frameProps: ModuleFrameProps): JSX.Element {
-  if (kind === 'master') return <MasterModule {...frameProps} />
-  if (kind === 'keyboard') return <KeyboardModule {...frameProps} />
-  if (kind === 'oscillator') return <OscillatorModule {...frameProps} />
-  if (kind === 'merger') return <MergerModule {...frameProps} />
-  return <ChannelModule {...frameProps} />
+function renderModule (placedModule: PlacedModule, frameProps: ModuleFrameProps): JSX.Element {
+  const { id, kind } = placedModule
+  if (kind === 'master') return <MasterModule key={id} {...frameProps} />
+  if (kind === 'keyboard') return <KeyboardModule key={id} {...frameProps} />
+  if (kind === 'oscillator') return <OscillatorModule key={id} {...frameProps} />
+  if (kind === 'merger') return <MergerModule key={id} {...frameProps} />
+  return <ChannelModule key={id} {...frameProps} />
 }
 
 export function App (): JSX.Element {
@@ -302,8 +303,8 @@ export function App (): JSX.Element {
       : 'forbidden'
   }
 
-  // Paint order is stacking order, so the module last touched is the one moved to the
-  // end of the list — and that is every press on it, a port's included.
+  // `placedModules` is the stacking order, last in front, and every press on a module
+  // moves it to the end — a port's press included.
   function bringModuleToFront (id: string): void {
     setPlacedModules(current => {
       const lastIndex = current.length - 1
@@ -370,6 +371,12 @@ export function App (): JSX.Element {
     : cableKindAt(pendingConnection.origin, pendingConnection.originDirection)
   const { width, height } = artboardSize(placedModules, moduleHeights)
 
+  // Rendered in a fixed order and stacked with `z-index`, never by moving nodes: raising
+  // a module happens on a press, and a DOM node moved between that press and its release
+  // takes the click with it — two clicks for every cable, which is how this was found.
+  const modulesInRenderOrder = [...placedModules]
+    .sort((firstModule, secondModule) => firstModule.id.localeCompare(secondModule.id))
+
   return <div
     ref={artboardRef}
     className={c('artboard')}
@@ -377,7 +384,8 @@ export function App (): JSX.Element {
     onClick={handleArtboardClick}
     onContextMenu={handleArtboardContextMenu}
     onPointerMove={handleArtboardPointerMove}>
-    {placedModules.map(placedModule => renderModule(placedModule.kind, {
+    {modulesInRenderOrder.map(placedModule => renderModule(placedModule, {
+      stackingIndex: placedModules.indexOf(placedModule) + 1,
       x: placedModule.x,
       y: placedModule.y,
       onMoved: position => moveModule(placedModule.id, position),

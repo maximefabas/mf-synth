@@ -10,10 +10,11 @@
 }
 
 /* Above the modules, so a cable crossing a block stays visible, and inert, so it never
-   intercepts a press meant for what is underneath. A settled cable opts back in. */
+   intercepts a press meant for what is underneath. A settled cable opts back in. The
+   number is far above any module's, which stacks from 1 up to however many there are. */
 .app__cables {
   position: absolute;
-  z-index: 2;
+  z-index: 1000;
   left: 0;
   top: 0;
   width: 100%;
@@ -57,7 +58,7 @@
 
 .app__context-menu {
   position: absolute;
-  z-index: 3;
+  z-index: 1001;
   left: var(--PRV-x);
   top: var(--PRV-y);
   border-width: 1px;
@@ -83,7 +84,7 @@
 
 .app__placer {
   position: absolute;
-  z-index: 3;
+  z-index: 1001;
   left: var(--PRV-x);
   top: var(--PRV-y);
 }

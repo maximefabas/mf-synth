@@ -282,10 +282,17 @@ while held. The controls band is not a handle, so a slider is still a slider. In
 band a port takes the width of its own content rather than its column's, which is what
 leaves the rest of the column grabbable.
 
-**The last module touched paints above the others.** Paint order is stacking order, so
-raising one is moving it to the end of the list rather than handing it a `z-index`, and
-what raises it is any press on it — caught on the capture phase, so a port swallowing
-the press for its own purposes still raises the block it belongs to.
+**The last module touched paints above the others.** Any press on it raises it, caught
+on the capture phase so a port swallowing the press for its own purposes still raises
+the block it belongs to.
+
+**Raising is painted, never ordered.** The modules are rendered in a fixed order and
+stacked with `z-index` taken from their place in the list. Reordering the list instead —
+which is the obvious way to do it, since paint order *is* stacking order — moves a DOM
+node out from under the pointer between a press and its release, and the browser then
+emits no `click` at all: every cable took two clicks to draw, one to swallow and one to
+work. The cable overlay sits far above any module's index, which climbs from 1 to
+however many are on the board.
 
 **The ports are not handles.** A port — circle and name together — swallows the press
 that would otherwise start a drag, and carries `cursor: pointer`. The `x` button does

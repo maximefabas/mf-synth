@@ -98,6 +98,9 @@ export type ModuleFrameProps = {
   onPortsChanged: (layout: ModulePortLayout) => void
   onPortClicked: (port: ModulePortReference) => void
   onBroughtToFront: () => void
+  /** Where the module sits in the stack, one upward. Stacking is painted rather than
+   * ordered, so raising a module never moves its node out from under the pointer. */
+  stackingIndex: number
   onDeleted: () => void
   /** The master is part of the rack rather than of the patch: it is neither dragged nor
    * deleted, and carries no handle and no button saying otherwise. */
@@ -178,6 +181,7 @@ export function SynthModule ({
   onPortsChanged,
   onPortClicked,
   onBroughtToFront,
+  stackingIndex,
   onDeleted,
   isFixed,
   portAvailabilityOf,
@@ -257,6 +261,7 @@ export function SynthModule ({
     className={c(null, { dragging: isDragging, fixed: isFixed })}
     onPointerDownCapture={onBroughtToFront}
     style={{
+      '--PRV-stacking-index': stackingIndex,
       '--PRV-x': `${x}px`,
       '--PRV-y': `${y}px`,
       '--PRV-width': `${MODULE_WIDTH}px`,
