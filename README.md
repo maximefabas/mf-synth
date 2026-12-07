@@ -113,10 +113,17 @@ to the count, so a module asking for more columns than the viewport has narrows 
 of overflowing. A module declares its span with the `columnSpan` prop; both current ones
 take the default, 1.
 
-Both are **inert**: a native `<select>` over Tone.js' four basic oscillator types, and a
-native range slider under `Master`. Neither is wired to anything, and nothing sounds.
-`synth/`'s `BASIC_OSCILLATOR_TYPES` restates Tone's `BasicOscillatorType` until `tone`
-is actually a dependency.
+Neither module is wired to anything and nothing sounds. `Oscillator` is a native
+`<select>` over Tone.js' four basic oscillator types — `synth/`'s
+`BASIC_OSCILLATOR_TYPES` restates Tone's `BasicOscillatorType` until `tone` is actually
+a dependency. `components/MasterModule/` is a native range slider with its value beside
+it, **read as a percentage because the slider is a native 0-100 range**; Tone's own
+`Destination.volume` is in decibels, so wiring the two is also choosing which reading
+the interface shows. That is parked on the component as a `[WIP]`.
+
+`MasterModule` is a component and `Oscillator` is still six lines of JSX in `App`,
+because the slider now holds state and the select does not. The select follows the day
+it has something to hold.
 
 One caveat left standing: the columns are `vw`-based as specified, so a viewport short
 enough to raise a vertical scrollbar would overflow horizontally by its width. The page

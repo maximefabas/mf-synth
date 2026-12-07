@@ -1,6 +1,7 @@
 import { type JSX } from 'preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
+import { MasterModule } from '../components/MasterModule/index.js'
 import { PianoKeyboard } from '../components/PianoKeyboard/index.js'
 import { SynthModule } from '../components/SynthModule/index.js'
 import {
@@ -135,9 +136,7 @@ export function App (): JSX.Element {
           </option>)}
         </select>
       </SynthModule>
-      <SynthModule title='Master'>
-        <input type='range' />
-      </SynthModule>
+      <MasterModule />
     </div>
   </>
 }
