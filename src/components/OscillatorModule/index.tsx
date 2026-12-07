@@ -58,6 +58,7 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   const [volumeDecibels, setVolumeDecibels] = useState<number | null>(null)
   const [portDisplays, setPortDisplays] = useState(DEFAULT_PORT_DISPLAYS)
   const [partialCountDisplay, setPartialCountDisplay] = useState<ParameterDisplay>('range')
+  const [phaseDisplay, setPhaseDisplay] = useState<ParameterDisplay>('range')
 
   function togglePortDisplay (portId: PortId): void {
     setPortDisplays(current => ({
@@ -166,19 +167,24 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
           onInput={e => setPartials(e.currentTarget.value)}
         />
       </label>}
-      <label className={c('control')}>
-        <span className={c('control-name')}>phase</span>
+      <div className={c('control')}>
+        <button
+          className={c('control-name', 'toggle')}
+          type='button'
+          onClick={() => setPhaseDisplay(toggledParameterDisplay(phaseDisplay))}>
+          phase
+        </button>
         <ParameterField
           value={phaseDegrees}
           min={0}
           max={360}
           step={1}
           unit='deg'
-          display='range'
+          display={phaseDisplay}
           unsetSliderValue={DEFAULT_PHASE_DEGREES}
           onChanged={value => setPhaseDegrees(value ?? DEFAULT_PHASE_DEGREES)}
         />
-      </label>
+      </div>
       <label className={c('control')}>
         <span className={c('control-name')}>mute</span>
         <input
