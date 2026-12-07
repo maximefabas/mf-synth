@@ -15,8 +15,8 @@ import {
 import type { ToneOscillatorType } from 'tone'
 import {
   isOscillatorTypeChoice,
-  MAIN_OUT_PORT_ID,
-  MAIN_OUT_PORT_NAME,
+  OUTPUT_PORT_ID,
+  OUTPUT_PORT_NAME,
   MAX_PARTIAL_COUNT,
   OSCILLATOR_TYPE_CHOICES,
   type OscillatorTypeChoice
@@ -91,7 +91,7 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
     oscillator.start()
     oscillatorRef.current = oscillator
     registerModuleAudio(moduleId, {
-      outputs: { [MAIN_OUT_PORT_ID]: oscillator },
+      outputs: { [OUTPUT_PORT_ID]: oscillator },
       inputs: { frequency: oscillator.frequency, detune: oscillator.detune }
     })
     return () => {
@@ -132,7 +132,7 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   return <SynthModule
     {...frameProps}
     title='Oscillator'
-    outBands={[{ ports: [{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }] }]}
+    outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] }]}
     inPorts={[
       {
         id: 'frequency',

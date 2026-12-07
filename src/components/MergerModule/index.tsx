@@ -8,7 +8,7 @@ import {
   type ModuleInPort,
   SynthModule
 } from '../SynthModule/index.js'
-import { MAIN_OUT_PORT_ID, MAIN_OUT_PORT_NAME } from '../../synth/index.js'
+import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import './styles.css'
 
 const c = clss('merger-module')
@@ -56,7 +56,7 @@ export function MergerModule (frameProps: ModuleFrameProps): JSX.Element {
     for (let inputIndex = 0; inputIndex < inputCount; inputIndex += 1) {
       inputs[inputPortId(inputIndex)] = gain
     }
-    registerModuleAudio(moduleId, { outputs: { [MAIN_OUT_PORT_ID]: gain }, inputs })
+    registerModuleAudio(moduleId, { outputs: { [OUTPUT_PORT_ID]: gain }, inputs })
   }, [moduleId, inputCount])
 
   const inPorts: ModuleInPort[] = drivenInputs.map((unusedValue, inputIndex) => ({
@@ -68,7 +68,7 @@ export function MergerModule (frameProps: ModuleFrameProps): JSX.Element {
   return <SynthModule
     {...frameProps}
     title='Merger'
-    outBands={[{ ports: [{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }] }]}
+    outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] }]}
     inPorts={inPorts}>
     <div className={c()}>
       <div className={c('reading')}>

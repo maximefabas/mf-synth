@@ -16,7 +16,7 @@ import {
 } from '../../audio/strip.js'
 import { LevelMeter } from '../LevelMeter/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
-import { MAIN_OUT_PORT_ID, MAIN_OUT_PORT_NAME } from '../../synth/index.js'
+import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import './styles.css'
 
 const c = clss('visualizer-module')
@@ -127,7 +127,7 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
     waveformRef.current = waveform
     meterRef.current = meter
     registerModuleAudio(moduleId, {
-      outputs: { [MAIN_OUT_PORT_ID]: gain },
+      outputs: { [OUTPUT_PORT_ID]: gain },
       inputs: { [INPUT_PORT_ID]: gain }
     })
     registerModuleEvents(moduleId, {
@@ -174,7 +174,7 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
     {...frameProps}
     title='Visualizer'
     outBands={[
-      { ports: [{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }] },
+      { ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] },
       { ports: [{ id: GATE_OUT_PORT_ID, name: 'gate', signalKind: 'gate' }] }
     ]}
     inPorts={[

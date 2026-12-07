@@ -92,8 +92,10 @@ export type ModulePortLayout = {
 
 export const EMPTY_MODULE_PORT_LAYOUT: ModulePortLayout = { outBands: [], inPorts: [] }
 
-export const MAIN_OUT_PORT_ID = 'main-out'
-export const MAIN_OUT_PORT_NAME = 'main out'
+/** Named against `input`, since that is what it answers: a module's one general-purpose
+ * way out, as `input` is its one way in. */
+export const OUTPUT_PORT_ID = 'output'
+export const OUTPUT_PORT_NAME = 'output'
 
 export function isSynthModuleKind (value: string): value is SynthModuleKind {
   return SYNTH_MODULE_KINDS.includes(value as SynthModuleKind)

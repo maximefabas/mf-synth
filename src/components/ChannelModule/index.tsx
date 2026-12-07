@@ -17,7 +17,7 @@ import {
   toggledParameterDisplay
 } from '../ParameterField/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
-import { MAIN_OUT_PORT_ID, MAIN_OUT_PORT_NAME } from '../../synth/index.js'
+import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import './styles.css'
 
 const c = clss('channel-module')
@@ -36,7 +36,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
   const { channelDecibels, contextState } = useChannelStrip({
     moduleId: frameProps.moduleId,
     reachesDestination: false,
-    outPortId: MAIN_OUT_PORT_ID,
+    outPortId: OUTPUT_PORT_ID,
     volumeDecibels,
     pan,
     isMuted
@@ -46,7 +46,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
     {...frameProps}
     title='Channel'
     outBands={[{
-      ports: [{ id: MAIN_OUT_PORT_ID, name: MAIN_OUT_PORT_NAME, signalKind: 'signal' }],
+      ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }],
       reading: <LevelMeter
         channelDecibels={channelDecibels}
         minDecibels={MIN_STRIP_VOLUME_DECIBELS}
