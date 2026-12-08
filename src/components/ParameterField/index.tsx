@@ -5,6 +5,8 @@ import {
   FULL_SCALE_MAXIMUM,
   FULL_SCALE_MINIMUM,
   fullScaleOfValue,
+  stepDecimalPlaces,
+  steppedValue,
   valueAtFullScale
 } from '../../control-scale/index.js'
 import './styles.css'
@@ -23,15 +25,6 @@ const UNSET_VALUE_READING = '—'
 
 export function toggledParameterDisplay (display: ParameterDisplay): ParameterDisplay {
   return display === 'range' ? 'number' : 'range'
-}
-
-/** The step says how fine the parameter is, and so how many decimals a reading of it
- * is worth. Fixing them also fixes the reading's width, which is what keeps a slider
- * from resizing under the pointer. */
-function decimalPlacesOf (step: number): number {
-  const stepText = String(step)
-  const separatorIndex = stepText.indexOf('.')
-  return separatorIndex === -1 ? 0 : stepText.length - separatorIndex - 1
 }
 
 function formatValue (value: number, showsPositiveSign: boolean, decimalPlaces: number): string {
@@ -67,7 +60,7 @@ export function ParameterField ({
   const { min, max, step, unit } = controlScale
   const sliderValue = value ?? unsetSliderValue
   const isDriven = drivenValue !== null
-  const decimalPlaces = decimalPlacesOf(step)
+  const decimalPlaces = stepDecimalPlaces(controlScale)
   const readingWidth = Math.max(
     formatValue(min, showsPositiveSign, decimalPlaces).length,
     formatValue(max, showsPositiveSign, decimalPlaces).length
@@ -109,7 +102,10 @@ export function ParameterField ({
         max={FULL_SCALE_MAXIMUM}
         step={FULL_SCALE_SLIDER_STEP}
         value={fullScaleOfValue(controlScale, sliderValue)}
-        onInput={e => onChanged(valueAtFullScale(controlScale, Number(e.currentTarget.value)))}
+        onInput={e => onChanged(steppedValue(
+          controlScale,
+          valueAtFullScale(controlScale, Number(e.currentTarget.value))
+        ))}
       />
       <span
         className={c('reading')}

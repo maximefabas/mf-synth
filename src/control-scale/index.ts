@@ -64,3 +64,21 @@ export function controlScaleCurve (scale: ControlScale): Float32Array {
   }
   return curve
 }
+
+/** How fine the value reads, in decimals: the reading's precision, the width that keeps
+ * a slider from resizing under the pointer, and the rounding below. */
+export function stepDecimalPlaces (scale: ControlScale): number {
+  const stepText = String(scale.step)
+  const separatorIndex = stepText.indexOf('.')
+  return separatorIndex === -1 ? 0 : stepText.length - separatorIndex - 1
+}
+
+/** **A control lands on its own step where a cable does not.** A partial count is a whole
+ * number of partials and `sine1.6` is not a waveform Tone can build, so the figure a
+ * slider or a number field hands over is rounded to the step and held inside the bounds —
+ * the conversion curve a jack reads stays continuous, that being the point of it. */
+export function steppedValue (scale: ControlScale, value: number): number {
+  const stepCount = Math.round((value - scale.min) / scale.step)
+  const stepped = Number((scale.min + (stepCount * scale.step)).toFixed(stepDecimalPlaces(scale)))
+  return clamped(stepped, scale.min, scale.max)
+}
