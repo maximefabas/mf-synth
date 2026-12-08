@@ -4,10 +4,15 @@ import {
   audioContextState,
   type ControlJack,
   createControlJack,
+  createCurveControlJack,
   registerModuleAudio,
   unregisterModuleAudio
 } from './index.js'
-import type { ControlScale } from '../control-scale/index.js'
+import {
+  type ControlScale,
+  controlCurveOf,
+  valueAtFullScale
+} from '../control-scale/index.js'
 
 export const MIN_STRIP_VOLUME_DECIBELS = -60
 export const MAX_STRIP_VOLUME_DECIBELS = 6
@@ -24,6 +29,7 @@ export const DEFAULT_BALANCE = 0
 
 export const MAIN_INPUT_PORT_ID = 'input'
 export const PAN_PORT_ID = 'pan'
+export const BALANCE_PORT_ID = 'balance'
 
 export const PAN_SCALE: ControlScale = {
   min: MIN_STRIP_PAN,
@@ -31,6 +37,26 @@ export const PAN_SCALE: ControlScale = {
   curve: 'linear',
   step: STRIP_PAN_STEP,
   unit: 'L..R'
+}
+
+export const BALANCE_SCALE: ControlScale = {
+  min: MIN_BALANCE,
+  max: MAX_BALANCE,
+  curve: 'linear',
+  step: BALANCE_STEP,
+  unit: 'L..R'
+}
+
+/** The two laws a balance is, and the reason it cannot be one `ControlScale`: turning
+ * right leaves the right side alone and takes the left one down, so each gain reads the
+ * same figure through a different curve. One function per side, read by both the number
+ * written to the gain and the shaper curve a cable goes through. */
+function leftGainAtBalance (balance: number): number {
+  return balance <= 0 ? 1 : 1 - balance
+}
+
+function rightGainAtBalance (balance: number): number {
+  return balance >= 0 ? 1 : 1 + balance
 }
 
 export type StripSettings = {
@@ -136,11 +162,13 @@ export function useMasterStrip (options: {
   moduleId: string
   volumeDecibels: number
   balance: number
+  isBalanceDriven: boolean
   isMuted: boolean
 }): StripReading {
-  const { moduleId, volumeDecibels, balance, isMuted } = options
+  const { moduleId, volumeDecibels, balance, isBalanceDriven, isMuted } = options
   const channelRef = useRef<Tone.Channel | null>(null)
   const sideGainsRef = useRef<{ left: Tone.Gain, right: Tone.Gain } | null>(null)
+  const balanceJacksRef = useRef<{ input: Tone.Gain, left: ControlJack, right: ControlJack } | null>(null)
   const [reading, setReading] = useState<StripReading>({
     channelDecibels: Array.from({ length: METER_CHANNEL_COUNT }, () => MIN_STRIP_VOLUME_DECIBELS),
     contextState: audioContextState()
@@ -160,9 +188,24 @@ export function useMasterStrip (options: {
     right.connect(merge, 0, 1)
     merge.connect(meter)
     merge.connect(Tone.getDestination())
+    // One jack, two conversions: the hole fans out to a shaper per side, each carrying
+    // that side's law, so a single cable moves both gains the way the knob does.
+    const balanceInput = new Tone.Gain(1)
+    const leftBalanceJack = createCurveControlJack(controlCurveOf(fullScaleValue =>
+      leftGainAtBalance(valueAtFullScale(BALANCE_SCALE, fullScaleValue))))
+    const rightBalanceJack = createCurveControlJack(controlCurveOf(fullScaleValue =>
+      rightGainAtBalance(valueAtFullScale(BALANCE_SCALE, fullScaleValue))))
+    balanceInput.connect(leftBalanceJack.input)
+    balanceInput.connect(rightBalanceJack.input)
+    leftBalanceJack.gate.connect(left.gain)
+    rightBalanceJack.gate.connect(right.gain)
     channelRef.current = channel
     sideGainsRef.current = { left, right }
-    registerModuleAudio(moduleId, { outputs: {}, inputs: { [MAIN_INPUT_PORT_ID]: channel } })
+    balanceJacksRef.current = { input: balanceInput, left: leftBalanceJack, right: rightBalanceJack }
+    registerModuleAudio(moduleId, {
+      outputs: {},
+      inputs: { [MAIN_INPUT_PORT_ID]: channel, [BALANCE_PORT_ID]: balanceInput }
+    })
 
     let frameRequest = requestAnimationFrame(function read (): void {
       const level = meter.getValue()
@@ -176,6 +219,9 @@ export function useMasterStrip (options: {
     return () => {
       cancelAnimationFrame(frameRequest)
       unregisterModuleAudio(moduleId)
+      leftBalanceJack.dispose()
+      rightBalanceJack.dispose()
+      balanceInput.dispose()
       channel.dispose()
       split.dispose()
       left.dispose()
@@ -184,18 +230,24 @@ export function useMasterStrip (options: {
       meter.dispose()
       channelRef.current = null
       sideGainsRef.current = null
+      balanceJacksRef.current = null
     }
   }, [moduleId])
 
+  // A cable and a control are the same quantity, so only one of them ever reaches the
+  // gains: the two jacks open together and both sides go to zero, or the reverse.
   useEffect(() => {
     const channel = channelRef.current
     const sideGains = sideGainsRef.current
-    if (channel === null || sideGains === null) return
+    const balanceJacks = balanceJacksRef.current
+    if (channel === null || sideGains === null || balanceJacks === null) return
     channel.volume.value = volumeDecibels
     channel.mute = isMuted
-    sideGains.left.gain.value = balance <= 0 ? 1 : 1 - balance
-    sideGains.right.gain.value = balance >= 0 ? 1 : 1 + balance
-  }, [volumeDecibels, balance, isMuted])
+    balanceJacks.left.gate.gain.value = isBalanceDriven ? 1 : 0
+    balanceJacks.right.gate.gain.value = isBalanceDriven ? 1 : 0
+    sideGains.left.gain.value = isBalanceDriven ? 0 : leftGainAtBalance(balance)
+    sideGains.right.gain.value = isBalanceDriven ? 0 : rightGainAtBalance(balance)
+  }, [volumeDecibels, balance, isBalanceDriven, isMuted])
 
   return reading
 }

@@ -1,13 +1,13 @@
 import { type JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
+import { useDrivenControlValue } from '../../audio/index.js'
 import {
-  BALANCE_STEP,
+  BALANCE_PORT_ID,
+  BALANCE_SCALE,
   DEFAULT_BALANCE,
   DEFAULT_STRIP_VOLUME_DECIBELS,
-  MAX_BALANCE,
   MAX_STRIP_VOLUME_DECIBELS,
-  MIN_BALANCE,
   MIN_STRIP_VOLUME_DECIBELS,
   useMasterStrip
 } from '../../audio/strip.js'
@@ -34,17 +34,6 @@ const VOLUME_SCALE: ControlScale = {
   unit: 'dB'
 }
 
-const BALANCE_SCALE: ControlScale = {
-  min: MIN_BALANCE,
-  max: MAX_BALANCE,
-  curve: 'linear',
-  step: BALANCE_STEP,
-  unit: 'L..R'
-}
-
-
-// [WIP] `balance` is a control and not a port: it is two gains moving against each
-// other, not one Param, so there is nothing for a cable to reach.
 // [WIP] The last brick before the speakers: this is the module that will hold
 // `Tone.getDestination()`, and the only one whose output leaves the patch. Nothing
 // reaches the destination yet.
@@ -68,13 +57,20 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
       step: 1,
       apply: setVolumeDecibels
     },
-    balance: { min: MIN_BALANCE, max: MAX_BALANCE, step: BALANCE_STEP, apply: setBalance },
     mute: { min: 0, max: 1, step: 1, apply: value => setIsMuted(value >= 1) }
   })
+  const isBalanceDriven = frameProps.isPortDriven(BALANCE_PORT_ID)
+  const drivenBalance = useDrivenControlValue(
+    frameProps.moduleId,
+    BALANCE_PORT_ID,
+    BALANCE_SCALE,
+    isBalanceDriven
+  )
   const { channelDecibels, contextState } = useMasterStrip({
     moduleId: frameProps.moduleId,
     volumeDecibels,
     balance,
+    isBalanceDriven,
     isMuted
   })
 
@@ -105,7 +101,7 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
         />
       </div>
       <div className={c('control')}>
-        <ControlPort portId='balance' accepts={['numeric']} />
+        <ControlPort portId={BALANCE_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -117,7 +113,7 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
           value={balance}
           showsPositiveSign
           display={balanceDisplay}
-          drivenValue={numericValues.balance ?? null}
+          drivenValue={drivenBalance}
           unsetSliderValue={DEFAULT_BALANCE}
           onChanged={value => setBalance(value ?? DEFAULT_BALANCE)}
         />
