@@ -29,7 +29,7 @@ import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import './styles.css'
 
-const c = clss('visualizer-module')
+const c = clss('scope-module')
 
 const INPUT_PORT_ID = 'input'
 const EVENT_IN_PORT_ID = 'event-in'
@@ -143,7 +143,7 @@ function drawScope (canvas: HTMLCanvasElement, samples: Float32Array): void {
  * rather than chosen between: `value` is the whole of a control signal, where the buffer
  * holds one number, and averages to nothing on an audio one; the scope is what to read
  * an audio signal by; the meter says how loud it is. */
-export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
+export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
   const [value, setValue] = useState(0)
   const [channelDecibels, setChannelDecibels] = useState<number[]>(
     Array.from({ length: METER_CHANNEL_COUNT }, () => MIN_STRIP_VOLUME_DECIBELS)
@@ -258,7 +258,7 @@ export function VisualizerModule (frameProps: ModuleFrameProps): JSX.Element {
 
   return <SynthModule
     {...frameProps}
-    title='Visualizer'
+    title='Scope'
     outBands={[
       { ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] }
     ]}

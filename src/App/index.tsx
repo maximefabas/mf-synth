@@ -21,8 +21,8 @@ import { MathModule } from '../components/MathModule/index.js'
 import { MergerModule } from '../components/MergerModule/index.js'
 import { NumericToCvModule } from '../components/NumericToCvModule/index.js'
 import { NumericToGateModule } from '../components/NumericToGateModule/index.js'
-import { VcoModule } from '../components/VcoModule/index.js'
 import { PolyVcoModule } from '../components/PolyVcoModule/index.js'
+import { ScopeModule } from '../components/ScopeModule/index.js'
 import { SplitterModule } from '../components/SplitterModule/index.js'
 import {
   type ModuleFrameProps,
@@ -35,7 +35,7 @@ import {
   type PortDirection
 } from '../components/SynthModule/index.js'
 import { VcaModule } from '../components/VcaModule/index.js'
-import { VisualizerModule } from '../components/VisualizerModule/index.js'
+import { VcoModule } from '../components/VcoModule/index.js'
 import {
   type CableKind,
   cableKindAcceptedBy,
@@ -193,7 +193,7 @@ function renderModule (
   if (kind === 'gate-to-numeric') return <GateToNumericModule key={id} {...frameProps} />
   if (kind === 'numeric-to-gate') return <NumericToGateModule key={id} {...frameProps} />
   if (kind === 'math') return <MathModule key={id} {...frameProps} />
-  if (kind === 'visualizer') return <VisualizerModule key={id} {...frameProps} />
+  if (kind === 'scope') return <ScopeModule key={id} {...frameProps} />
   return <ChannelModule key={id} {...frameProps} />
 }
 

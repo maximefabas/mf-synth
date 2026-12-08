@@ -1,29 +1,29 @@
-.visualizer-module {
+.scope-module {
   display: flex;
   flex-direction: column;
   row-gap: 8px;
 }
 
-.visualizer-module__reading {
+.scope-module__reading {
   display: flex;
   align-items: center;
   column-gap: 4px;
 }
 
-.visualizer-module__reading-name {
+.scope-module__reading-name {
   flex-grow: 0;
   flex-shrink: 0;
   min-width: 6ch;
 }
 
-.visualizer-module__value {
+.scope-module__value {
   flex-grow: 1;
   flex-shrink: 1;
   min-width: 0;
   text-align: right;
 }
 
-.visualizer-module__scope {
+.scope-module__scope {
   box-sizing: border-box;
   display: block;
   width: 100%;
@@ -35,7 +35,7 @@
 
 /* Short, because a gate is one bit: it needs height enough to be read at a glance and
    no more. */
-.visualizer-module__gate-timeline {
+.scope-module__gate-timeline {
   box-sizing: border-box;
   display: block;
   width: 100%;
@@ -47,7 +47,7 @@
 
 /* The name of a control that reads two ways. The dotted underline is the only thing
    that says so, since nothing else distinguishes it from a plain name. */
-.visualizer-module__reading-name.visualizer-module__reading-name--toggle {
+.scope-module__reading-name.scope-module__reading-name--toggle {
   padding: 0;
   border-width: 0;
   border-style: none;
