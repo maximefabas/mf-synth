@@ -11,21 +11,19 @@ import {
   readPatch
 } from '../patch/index.js'
 import { ChannelModule } from '../components/ChannelModule/index.js'
+import { ClipperModule } from '../components/ClipperModule/index.js'
 import { CvToNumericModule } from '../components/CvToNumericModule/index.js'
+import { EnvelopeModule } from '../components/EnvelopeModule/index.js'
 import { GateToNumericModule } from '../components/GateToNumericModule/index.js'
-import { MathModule } from '../components/MathModule/index.js'
-import { NumericToCvModule } from '../components/NumericToCvModule/index.js'
-import { NumericToGateModule } from '../components/NumericToGateModule/index.js'
 import { KeyboardModule } from '../components/KeyboardModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
+import { MathModule } from '../components/MathModule/index.js'
 import { MergerModule } from '../components/MergerModule/index.js'
+import { NumericToCvModule } from '../components/NumericToCvModule/index.js'
+import { NumericToGateModule } from '../components/NumericToGateModule/index.js'
 import { OscillatorModule } from '../components/OscillatorModule/index.js'
 import { PolyOscillatorModule } from '../components/PolyOscillatorModule/index.js'
-import { AmplifierModule } from '../components/AmplifierModule/index.js'
-import { ClipperModule } from '../components/ClipperModule/index.js'
-import { EnvelopeModule } from '../components/EnvelopeModule/index.js'
 import { SplitterModule } from '../components/SplitterModule/index.js'
-import { VisualizerModule } from '../components/VisualizerModule/index.js'
 import {
   type ModuleFrameProps,
   moduleInPortPosition,
@@ -36,6 +34,8 @@ import {
   type PortAvailability,
   type PortDirection
 } from '../components/SynthModule/index.js'
+import { VcaModule } from '../components/VcaModule/index.js'
+import { VisualizerModule } from '../components/VisualizerModule/index.js'
 import {
   type CableKind,
   cableKindAcceptedBy,
@@ -185,7 +185,7 @@ function renderModule (
   if (kind === 'poly-oscillator') return <PolyOscillatorModule key={id} {...frameProps} />
   if (kind === 'merger') return <MergerModule key={id} {...frameProps} />
   if (kind === 'splitter') return <SplitterModule key={id} {...frameProps} />
-  if (kind === 'amplifier') return <AmplifierModule key={id} {...frameProps} />
+  if (kind === 'vca') return <VcaModule key={id} {...frameProps} />
   if (kind === 'clipper') return <ClipperModule key={id} {...frameProps} />
   if (kind === 'envelope') return <EnvelopeModule key={id} {...frameProps} />
   if (kind === 'cv-to-numeric') return <CvToNumericModule key={id} {...frameProps} />
