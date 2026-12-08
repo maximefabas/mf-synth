@@ -73,10 +73,10 @@ would break the moment the link does.
 
 | | scope | what to do |
 | --- | --- | --- |
-| 1 | clipping | **The `Distortion` module, and the clipper every block shares.** It stands where a real circuit's ceiling stands, which is why it comes first: `Merger`, `Numeric -> CV` and the output all clip, and three separate `min`/`max` calls would be three ceilings drifting apart. One curve generator, called with the hard curve and no drive by the blocks that only need safety, exposed as controls by this one — `Tone.WaveShaper` with the curve written out, hard, `tanh` or the cubic `x - x³/3`, never `Tone.Distortion` and its single recipe-book k. **Drive goes above unity inside the block**, since pushing a signal into the ceiling is where the harmonics come from, so the ±1 rule reads as what *leaves* a block and the clipper is the last stage. `oversample` is a control, not a constant: hard clipping folds harmonics back under Nyquist as grit, `4x` is where the real cost sits, and a converter's safety clamp wants `none` while a driven distortion wants `4x` |
+| 1 | clipping | **The `Clipper`, and the curve every block's ceiling calls.** It stands where a real circuit's ceiling stands, which is why it comes first: `Merger`, `Numeric -> CV` and the output all clip, and three separate `min`/`max` calls would be three ceilings drifting apart. One curve generator, called with the hard curve and no drive by the blocks that only need safety, exposed as controls by this one — `Tone.WaveShaper` with the curve written out, never `Tone.Distortion` and its single recipe-book k. **A rail is what this block models**, and a rail is a hard clip: an output stage driven past its supply flattens. So the default curve is the exact corner, the one a safety clamp wants, and a **rounded knee** sits beside it because a real op-amp rounds the last few percent and often cannot quite reach the supply. The softer characters are chosen components rather than limits being hit, so they are their own blocks — see row 4. **Drive goes above unity inside the block**, since pushing a signal into the ceiling is where the harmonics come from, so the ±1 rule reads as what *leaves* a block and the clipper is the last stage. `oversample` is a control, not a constant: hard clipping folds harmonics back under Nyquist as grit, `4x` is where the real cost sits, and a converter's safety clamp wants `none` while a driven clipper wants `4x`. **Saved boards are thrown away rather than migrated** — no aliases over the row 2 renames, no version field: the one that existed was a test and is gone |
 | 2 | modules, units & naming | **The modular pass** — what a rack does, done the way a rack does it, in this order: the **`Envelope`** first, since gate -> envelope -> `VCA` gain is the one thing that ends a note and nothing else is playable without it; then the renames, `Amplifier` -> **`VCA`** capped at ×1, `Oscillator` -> **`VCO`** minus its `volume` and `mute` — a `numeric`-only jack is an attenuator, and no rack VCO carries one — and `Visualizer` -> **`Scope`**; then the calibration, where **scaling lives at the destination jack** rather than in the cable, which is what ends the `Amplifier`'s ±20000: `detune` takes ±100 cents with a **coarse control in semitones** beside it and the multiplication moves inside the module; then `reference` takes **400-480 Hz** and the numeric jack its eight siblings all have, and a pitch cable takes the interval scale « A pitch cable » below settles |
 | 3 | taxonomy | **Three kinds of block, a visual style each** — REAL (`VCO`, `VCA`, `Master`…), COMPOSED (`PolyOscillator`), NUMERIC (`Math`, the four converters). A real module takes numeric inputs **without becoming numeric**: a knob being automated breaks nothing |
-| 4 | modules | **Go up the chain** — filter, LFO, noise, and a **`Limiter`**, which is the honest form of the fit-the-signal-in option: a static scale is `IN / peak` in a `Math` block already, so what is missing is the one that tracks the peak and reduces gain over an attack and a release. Built from Tone's *components* tier rather than `Tone.Synth`, so the modular metaphor is literal. Each designed when it is wanted, not ahead of it |
+| 4 | modules | **Go up the chain** — filter, LFO, noise, a **`Limiter`**, which is the honest form of the fit-the-signal-in option (a static scale is `IN / peak` in a `Math` block already, so what is missing is the one that tracks the peak and reduces gain over an attack and a release), and the three colors row 1 does not cover, each a chosen component rather than a ceiling: **`Overdrive`**, whose knee is a curve because diodes conduct gradually, **`Saturator`**, which compresses peaks progressively from well below full scale the way tape and a transformer do, and **`Wavefolder`**, which reflects the signal back down instead of flattening it, so one cycle comes out with several peaks. Built from Tone's *components* tier rather than `Tone.Synth`, so the modular metaphor is literal. Each designed when it is wanted, not ahead of it |
 | 5 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
 | 6 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of oscillator + envelope + gain, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
 | 7 | scope | **The timelines are counted in frames, not seconds.** Both histories are 360 samples pushed one per `requestAnimationFrame`, so a strip covers six seconds at 60 Hz, three at 120, and minutes in a throttled tab. Stamp each sample, keep a window in seconds, label each strip with the span it covers |
@@ -133,6 +133,16 @@ then **the audible ten octaves**, 20 Hz to 20 kHz being 9.97 of them — not the
 which is 10.583 and whose bottom nine semitones, 8 to 13 Hz, therefore fall outside ±1
 inaudibly. A pitch jack clamping behaves the way a hardware VCO does at the end of its
 range: the note stops rising.
+
+**Which leaves two anchors, and that is the hardware's own arrangement.** A cable adds to
+the parameter it lands on, so a pitch cable into `detune` is read *relative to* the
+`VCO`'s own `frequency`: the keyboard's `reference` decides which note is 0.0, and each
+oscillator's knob decides what frequency 0.0 comes out as. Tune a `VCO` to 300 Hz and a
+keyboard patched into it plays every interval correctly around a wrong absolute pitch —
+which is how two of them end up a fifth apart, or a few cents off each other, from one
+keyboard. The knob therefore stops being an offset and becomes the oscillator's tuning,
+**and it defaults to 440 rather than today's 0**, so a fresh block sounds on its own and a
+keyboard patched into it is in tune at once.
 
 ## No Tone.js shorthands
 
@@ -492,7 +502,7 @@ in the wire rather than what may be plugged in — and it is what gets drawn: **
 signal, yellow-orange for an event.** A jack lights up in the colour of the cable it
 would take, so what a port carries is legible before anything reaches it; a port
 refusing the cable being pulled stays black, since lighting it up would be an
-invitation. The two colours live on `:root` because the cable and the jack must not
+invitation. The two colors live on `:root` because the cable and the jack must not
 drift apart.
 So **nothing accepts them yet** — a `gate` or `notes` jack refuses every in port on the
 artboard today, and opens the moment an envelope and a `PolySynth` exist. An in port
@@ -791,7 +801,7 @@ made big enough to mean something to a parameter.
 
 **`components/LevelMeter/`** draws a level the way a desk does: twenty small rectangles,
 green while there is headroom, amber over the last twelve decibels of it, red past unity
-where the strip is adding gain it cannot give back. The colours are literal — a lit
+where the strip is adding gain it cannot give back. The colors are literal — a lit
 segment's class says which of the three it is, rather than a value being computed into a
 colour.
 
