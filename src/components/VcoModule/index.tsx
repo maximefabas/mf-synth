@@ -5,9 +5,11 @@ import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
   type ControlJack,
   createControlJack,
+  createSampledControlJack,
   registerModuleAudio,
+  type SampledControlJack,
   unregisterModuleAudio,
-  useDrivenPortValue
+  useDrivenControlValue
 } from '../../audio/index.js'
 import {
   type ParameterDisplay,
@@ -32,7 +34,7 @@ import {
 } from '../../synth/index.js'
 import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
-import { type ControlScale, valueAtFullScale } from '../../control-scale/index.js'
+import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('vco-module')
@@ -91,6 +93,10 @@ const DEFAULT_PORT_DISPLAYS: Record<PortId, ParameterDisplay> = {
   frequency: 'range'
 }
 
+const COARSE_PORT_ID = 'coarse'
+const FINE_PORT_ID = 'fine'
+const PHASE_PORT_ID = 'phase'
+
 /** Tone spells the waveform and its partial count into one string — `sine4` — and reads
  * `custom` off the `partials` array instead of a named curve. */
 function composeOscillatorType (
@@ -122,14 +128,15 @@ type Settings = {
 }
 
 /** A voltage-controlled oscillator and nothing more: it makes a waveform at a frequency
- * and two jacks move that frequency. It carries no level and no mute — a numeric-only
- * attenuator is not something a rack VCO has, and what a signal is worth downstream is a
- * `VCA`'s business.
+ * and a patch moves that frequency three ways. It carries no level and no mute — a
+ * numeric-only attenuator is not something a rack VCO has, and what a signal is worth
+ * downstream is a `VCA`'s business.
  *
- * **`frequency` is its one jack**, in hertz, and it is a keyboard's pitch out that lands
- * there. `coarse` and `fine` sit with the controls instead, being the tuning rather than
- * something a patch drives — whether a `VCO` wants a pitch jack of its own, to bend a
- * note a keyboard is already deciding, is not settled. */
+ * **`frequency` is where a keyboard's pitch out lands**, in hertz. `coarse` and `fine`
+ * are the tuning, in semitones and in cents, and both take a cable of their own — which
+ * is how a note a keyboard is already deciding gets bent without `frequency` being
+ * touched. `type` and `partials` stay numeric, being a choice in a list and a count of
+ * whole partials. */
 export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [oscillatorType, setOscillatorType] = useState(loaded?.oscillatorType ?? DEFAULT_OSCILLATOR_TYPE)
@@ -144,13 +151,13 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const [portDisplays, setPortDisplays] = useState(DEFAULT_PORT_DISPLAYS)
   const oscillatorRef = useRef<Tone.Oscillator | null>(null)
   const frequencyJackRef = useRef<ControlJack | null>(null)
+  const coarseJackRef = useRef<ControlJack | null>(null)
+  const fineJackRef = useRef<ControlJack | null>(null)
+  const phaseJackRef = useRef<SampledControlJack | null>(null)
 
   const { moduleId } = frameProps
   const numericValues = useNumericControls(moduleId, {
     partials: { min: 0, max: MAX_PARTIAL_COUNT, step: 1, apply: setPartialCount },
-    phase: { min: 0, max: 360, step: 1, apply: setPhaseDegrees },
-    coarse: { min: MIN_COARSE_SEMITONES, max: MAX_COARSE_SEMITONES, step: 1, apply: setCoarseSemitones },
-    fine: { min: MIN_DETUNE_CENTS, max: MAX_DETUNE_CENTS, step: 1, apply: setDetuneCents },
     type: {
       min: 0,
       max: OSCILLATOR_TYPE_CHOICES.length - 1,
@@ -161,25 +168,64 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
       }
     }
   })
-  const drivenFrequency = useDrivenPortValue(moduleId, 'frequency', frameProps.isPortDriven('frequency'))
+  const isCoarseDriven = frameProps.isPortDriven(COARSE_PORT_ID)
+  const isFineDriven = frameProps.isPortDriven(FINE_PORT_ID)
+  const drivenFrequency = useDrivenControlValue(
+    moduleId,
+    'frequency',
+    OSCILLATOR_FREQUENCY_SCALE,
+    frameProps.isPortDriven('frequency')
+  )
+  const drivenCoarse = useDrivenControlValue(moduleId, COARSE_PORT_ID, COARSE_SCALE, isCoarseDriven)
+  const drivenFine = useDrivenControlValue(moduleId, FINE_PORT_ID, FINE_SCALE, isFineDriven)
+  const drivenPhase = useDrivenControlValue(
+    moduleId,
+    PHASE_PORT_ID,
+    PHASE_SCALE,
+    frameProps.isPortDriven(PHASE_PORT_ID)
+  )
 
   useEffect(() => {
     const oscillator = new Tone.Oscillator({ frequency: DEFAULT_FREQUENCY_HERTZ, type: DEFAULT_OSCILLATOR_TYPE })
     oscillator.start()
     const frequencyJack = createControlJack(OSCILLATOR_FREQUENCY_SCALE)
     frequencyJack.gate.connect(oscillator.frequency)
+    // `coarse` reads in semitones and `detune` takes cents, so the jack converts twice:
+    // the shaper into the control's own terms, then this gain into the parameter's.
+    const coarseJack = createControlJack(COARSE_SCALE)
+    const coarseCents = new Tone.Gain(CENTS_PER_SEMITONE)
+    coarseJack.gate.connect(coarseCents)
+    coarseCents.connect(oscillator.detune)
+    const fineJack = createControlJack(FINE_SCALE)
+    fineJack.gate.connect(oscillator.detune)
+    const phaseJack = createSampledControlJack()
     oscillatorRef.current = oscillator
     frequencyJackRef.current = frequencyJack
+    coarseJackRef.current = coarseJack
+    fineJackRef.current = fineJack
+    phaseJackRef.current = phaseJack
     registerModuleAudio(moduleId, {
       outputs: { [OUTPUT_PORT_ID]: oscillator },
-      inputs: { frequency: frequencyJack.input }
+      inputs: {
+        frequency: frequencyJack.input,
+        [COARSE_PORT_ID]: coarseJack.input,
+        [FINE_PORT_ID]: fineJack.input,
+        [PHASE_PORT_ID]: phaseJack.input
+      }
     })
     return () => {
       unregisterModuleAudio(moduleId)
       frequencyJack.dispose()
+      coarseJack.dispose()
+      coarseCents.dispose()
+      fineJack.dispose()
+      phaseJack.dispose()
       oscillator.dispose()
       oscillatorRef.current = null
       frequencyJackRef.current = null
+      coarseJackRef.current = null
+      fineJackRef.current = null
+      phaseJackRef.current = null
     }
   }, [moduleId])
 
@@ -194,19 +240,28 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
     oscillator.frequency.value = isFrequencyDriven ? 0 : frequencyHertz
   }, [isFrequencyDriven, frequencyHertz])
 
+  // **Two parameters, one `Param`.** `coarse` and `fine` both land on `detune`, so each
+  // speaks into it exactly once — as a value while its own jack is empty, as a signal
+  // while a cable is in. What the `Param` holds is the sum of the undriven ones.
   useEffect(() => {
     const oscillator = oscillatorRef.current
-    if (oscillator === null) return
-    oscillator.detune.value = (coarseSemitones * CENTS_PER_SEMITONE) + (detuneCents ?? 0)
-  }, [coarseSemitones, detuneCents])
+    const coarseJack = coarseJackRef.current
+    const fineJack = fineJackRef.current
+    if (oscillator === null || coarseJack === null || fineJack === null) return
+    coarseJack.gate.gain.value = isCoarseDriven ? 1 : 0
+    fineJack.gate.gain.value = isFineDriven ? 1 : 0
+    oscillator.detune.value = (isCoarseDriven ? 0 : coarseSemitones * CENTS_PER_SEMITONE)
+      + (isFineDriven ? 0 : (detuneCents ?? 0))
+  }, [isCoarseDriven, isFineDriven, coarseSemitones, detuneCents])
 
+  const phaseInUse = drivenPhase ?? phaseDegrees
   useEffect(() => {
     const oscillator = oscillatorRef.current
     if (oscillator === null) return
     if (oscillatorType === 'custom') oscillator.partials = parsePartials(partials)
     else oscillator.type = composeOscillatorType(oscillatorType, partialCount)
-    oscillator.phase = phaseDegrees
-  }, [oscillatorType, partialCount, partials, phaseDegrees])
+    oscillator.phase = phaseInUse
+  }, [oscillatorType, partialCount, partials, phaseInUse])
   const [partialCountDisplay, setPartialCountDisplay] = useState<ParameterDisplay>('range')
   const [phaseDisplay, setPhaseDisplay] = useState<ParameterDisplay>('range')
 
@@ -241,9 +296,7 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           controlScale={OSCILLATOR_FREQUENCY_SCALE}
           value={frequencyHertz}
           display={portDisplays.frequency}
-          drivenValue={drivenFrequency === null
-            ? null
-            : valueAtFullScale(OSCILLATOR_FREQUENCY_SCALE, drivenFrequency)}
+          drivenValue={drivenFrequency}
           unsetSliderValue={DEFAULT_FREQUENCY_HERTZ}
           onChanged={value => setFrequencyHertz(value ?? DEFAULT_FREQUENCY_HERTZ)}
         />
@@ -288,7 +341,7 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
         />
       </label>}
       <div className={c('control')}>
-        <ControlPort portId='coarse' accepts={['numeric']} />
+        <ControlPort portId={COARSE_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -300,13 +353,13 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           value={coarseSemitones}
           showsPositiveSign
           display={coarseDisplay}
-          drivenValue={numericValues.coarse ?? null}
+          drivenValue={drivenCoarse}
           unsetSliderValue={DEFAULT_COARSE_SEMITONES}
           onChanged={value => setCoarseSemitones(value ?? DEFAULT_COARSE_SEMITONES)}
         />
       </div>
       <div className={c('control')}>
-        <ControlPort portId='fine' accepts={['numeric']} />
+        <ControlPort portId={FINE_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -318,13 +371,13 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           value={detuneCents}
           showsPositiveSign
           display={fineDisplay}
-          drivenValue={numericValues.fine ?? null}
+          drivenValue={drivenFine}
           unsetSliderValue={0}
           onChanged={setDetuneCents}
         />
       </div>
       <div className={c('control')}>
-        <ControlPort portId='phase' accepts={['numeric']} />
+        <ControlPort portId={PHASE_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -335,7 +388,7 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           controlScale={PHASE_SCALE}
           value={phaseDegrees}
           display={phaseDisplay}
-          drivenValue={numericValues.phase ?? null}
+          drivenValue={drivenPhase}
           unsetSliderValue={DEFAULT_PHASE_DEGREES}
           onChanged={value => setPhaseDegrees(value ?? DEFAULT_PHASE_DEGREES)}
         />
