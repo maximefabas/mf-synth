@@ -47,8 +47,15 @@ const MAX_FREQUENCY_HERTZ = 20000
  * control is the oscillator's tuning rather than an offset under a cable. */
 const DEFAULT_FREQUENCY_HERTZ = 440
 
-const MIN_DETUNE_CENTS = -1200
-const MAX_DETUNE_CENTS = 1200
+/** A hundred cents each way, which is a semitone: the fine control is for tuning an
+ * oscillator against another, and whole semitones are the coarse control's to carry. */
+const MIN_DETUNE_CENTS = -100
+const MAX_DETUNE_CENTS = 100
+
+const MIN_COARSE_SEMITONES = -24
+const MAX_COARSE_SEMITONES = 24
+const DEFAULT_COARSE_SEMITONES = 0
+const CENTS_PER_SEMITONE = 100
 
 type PortId = 'frequency' | 'detune'
 
@@ -83,6 +90,7 @@ type Settings = {
   partials: string
   phaseDegrees: number
   frequencyHertz: number
+  coarseSemitones: number
   detuneCents: number | null
 }
 
@@ -97,6 +105,8 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const [partials, setPartials] = useState(loaded?.partials ?? DEFAULT_PARTIALS)
   const [phaseDegrees, setPhaseDegrees] = useState(loaded?.phaseDegrees ?? DEFAULT_PHASE_DEGREES)
   const [frequencyHertz, setFrequencyHertz] = useState(loaded?.frequencyHertz ?? DEFAULT_FREQUENCY_HERTZ)
+  const [coarseSemitones, setCoarseSemitones] = useState(loaded?.coarseSemitones ?? DEFAULT_COARSE_SEMITONES)
+  const [coarseDisplay, setCoarseDisplay] = useState<ParameterDisplay>('range')
   const [detuneCents, setDetuneCents] = useState<number | null>(loaded?.detuneCents ?? null)
   const [portDisplays, setPortDisplays] = useState(DEFAULT_PORT_DISPLAYS)
   const oscillatorRef = useRef<Tone.Oscillator | null>(null)
@@ -106,6 +116,7 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const numericValues = useNumericControls(moduleId, {
     partials: { min: 0, max: MAX_PARTIAL_COUNT, step: 1, apply: setPartialCount },
     phase: { min: 0, max: 360, step: 1, apply: setPhaseDegrees },
+    coarse: { min: MIN_COARSE_SEMITONES, max: MAX_COARSE_SEMITONES, step: 1, apply: setCoarseSemitones },
     type: {
       min: 0,
       max: OSCILLATOR_TYPE_CHOICES.length - 1,
@@ -148,8 +159,8 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
     const oscillator = oscillatorRef.current
     if (oscillator === null) return
     oscillator.frequency.value = frequencyHertz
-    oscillator.detune.value = detuneCents ?? 0
-  }, [frequencyHertz, detuneCents])
+    oscillator.detune.value = (coarseSemitones * CENTS_PER_SEMITONE) + (detuneCents ?? 0)
+  }, [frequencyHertz, coarseSemitones, detuneCents])
 
   useEffect(() => {
     const oscillator = oscillatorRef.current
@@ -174,6 +185,7 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
     partials,
     phaseDegrees,
     frequencyHertz,
+    coarseSemitones,
     detuneCents
   })
 
@@ -259,6 +271,27 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           onInput={e => setPartials(e.currentTarget.value)}
         />
       </label>}
+      <div className={c('control')}>
+        <ControlPort portId='coarse' accepts={['numeric']} />
+        <button
+          className={c('control-name', 'toggle')}
+          type='button'
+          onClick={() => setCoarseDisplay(toggledParameterDisplay(coarseDisplay))}>
+          coarse
+        </button>
+        <ParameterField
+          value={coarseSemitones}
+          min={MIN_COARSE_SEMITONES}
+          max={MAX_COARSE_SEMITONES}
+          step={1}
+          unit='semitones'
+          showsPositiveSign
+          display={coarseDisplay}
+          drivenValue={numericValues.coarse ?? null}
+          unsetSliderValue={DEFAULT_COARSE_SEMITONES}
+          onChanged={value => setCoarseSemitones(value ?? DEFAULT_COARSE_SEMITONES)}
+        />
+      </div>
       <div className={c('control')}>
         <ControlPort portId='phase' accepts={['numeric']} />
         <button
