@@ -73,17 +73,51 @@ would break the moment the link does.
 
 | | scope | what to do |
 | --- | --- | --- |
-| 1 | modules, units & naming | **The modular pass** — what a rack does, done the way a rack does it, in this order: the **`AmplitudeEnvelope`** first, since gate -> envelope -> `VCA` gain is the one thing that ends a note and nothing else is playable without it; then the renames, `Amplifier` -> **`VCA`** with a narrowed range, `Oscillator` -> **`VCO`** minus its `volume` and `mute` — a `numeric`-only jack is an attenuator, and no rack VCO carries one — and `Visualizer` -> **`Scope`**; then the calibration, where **scaling lives at the destination jack** rather than in the cable, so `detune` becomes ±100 cents with a coarse control beside it and the ×1200 moves inside the module, which is what ends the `Amplifier`'s ±20000; then `reference` takes **400-480 Hz** and the numeric jack its eight siblings all have. Still to decide: coarse in semitones or in octaves, a `VCA` capped at ×1 or at ×2, and whether pitch travels as **1 V/oct** — 1.0 per octave through the already-exponential `detune` — rather than in hertz |
+| 1 | modules, units & naming | **The modular pass** — what a rack does, done the way a rack does it, in this order: the **`Envelope`** first, since gate -> envelope -> `VCA` gain is the one thing that ends a note and nothing else is playable without it; then the renames, `Amplifier` -> **`VCA`** capped at ×1, `Oscillator` -> **`VCO`** minus its `volume` and `mute` — a `numeric`-only jack is an attenuator, and no rack VCO carries one — and `Visualizer` -> **`Scope`**; then the calibration, where **scaling lives at the destination jack** rather than in the cable, which is what ends the `Amplifier`'s ±20000: `detune` takes ±100 cents with a **coarse control in semitones** beside it and the multiplication moves inside the module; then `reference` takes **400-480 Hz** and the numeric jack its eight siblings all have. Still to decide: what a pitch cable carries, which the ceiling below forces — see « A pitch cable » |
 | 2 | taxonomy | **Three kinds of block, a visual style each** — REAL (`VCO`, `VCA`, `Master`…), COMPOSED (`PolyOscillator`), NUMERIC (`Math`, the four converters). A real module takes numeric inputs **without becoming numeric**: a knob being automated breaks nothing |
 | 3 | modules | **Go up the chain** — filter, LFO, noise — built from Tone's *components* tier rather than `Tone.Synth`, so the modular metaphor is literal. Each designed when it is wanted, not ahead of it |
 | 4 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
+| 6 | scope | **The timelines are counted in frames, not seconds.** Both histories are 360 samples pushed one per `requestAnimationFrame`, so a strip covers six seconds at 60 Hz, three at 120, and minutes in a throttled tab. Stamp each sample, keep a window in seconds, label each strip with the span it covers |
+| 7 | patching | **A cycle is still allowed.** `canConnect` never sees the cables already on the board, so A into B into A passes — and Web Audio mutes a loop holding no delay, silently. Hand it the connections and refuse an **all-audio** cycle unless a delay module sits on it, which is the engine's own rule. A numeric loop is left alone: every hop is a frame late by construction, so it iterates rather than going silent |
 | 5 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of oscillator + envelope + gain, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
 
 **Simulating the analog circuit is out of scope, decided rather than postponed.** No volt as
 a unit, no ±5 V domain, no clipping at every jack: they buy the symptom of power rails
 this synth does not have, and a clipper on a cable would silently saturate CV and hide
-bugs. Hard clipping stays where it already is — at the DAC, the only ceiling a float32
-graph has — and joins whatever later module exists to saturate on purpose.
+bugs.
+
+**What replaces the rails is a ceiling: ±1 is full scale, and no module emits more than
+that.** A float32 graph clips nowhere on its own, so the ceiling is a rule about what a
+block is allowed to put on a cable rather than something the engine enforces. A `VCA`
+therefore attenuates and never amplifies — louder than the source is `Channel` and
+`Master`'s business, as it is a rack's mixer and output stage — and a `Gain` or a
+`Distortion`, when one exists, clips at ±1 and takes its harmonics from the clipping
+rather than exceeding it. Inversion is not a `VCA`'s job either: that is an attenuverter.
+
+**`numeric` is the one domain outside the ceiling**, since an expression yields whatever
+arithmetic gives it, so **`Numeric -> CV` is where the clamp belongs** — the single
+boundary where an unbounded number becomes a signal. A hard clamp and a guard against
+`NaN` and `Infinity`, which a `Param` written either of poisons; saturating on purpose
+stays a module one patches deliberately.
+
+**Summing is the one place the ceiling breaks with nothing amplifying**: a `Merger` fed two
+full-scale signals emits ±2 with every control at unity. A rack's answer is a level per
+channel and the rail as a backstop — an active mixer sums at unity and saturates when
+driven, and the ÷N of a passive mixer is a side-effect of its resistors, not a design. So
+`Merger` takes a level per input and clips at ±1.
+
+**A pitch cable, and what it carries — the one thing still open.** The keyboard's `pitch`
+is a `Tone.Signal` in hertz: a constant sitting at 440 for an A4, a true CV in every
+respect but its scale, and 440 is through the ceiling by a factor of four hundred. Patched
+anywhere other than a `VCO`'s frequency it is a DC offset that pins the output to full
+scale. Hertz is also non-linear in pitch, so a `Math` block adding a constant transposes
+by a different interval in each register and an LFO's vibrato thins out as the note
+rises. The alternative is an **interval from the reference**, exponential through `detune`
+and therefore linear in pitch, scaled so a full-scale cable stays inside ±1 — one octave
+at 0.1 puts ±1 at twenty octaves and the whole MIDI range inside ±0.6, and the
+destination jack multiplies by 12000 into cents. Addition is transposition at any scale;
+what the scale decides is only how legible the number is. Settling this rewrites « Two
+kinds of cable » below, which argues the hertz route.
 
 ## No Tone.js shorthands
 
@@ -147,7 +181,8 @@ In hardware the distinction does not exist — a keyboard emits CV and Gate as r
 voltages, and the cable to a VCO's 1V/oct input is a genuine patch. **The keyboard takes
 the purist route**: its `pitch` is a frequency in hertz and connects into
 `oscillator.frequency` as any signal would, its `gate` is an event and waits for an
-envelope. Both halves of one voice, patched separately, which is also what makes
+envelope. That hertz is what the roadmap's « A pitch cable » reopens: it breaks the ±1
+ceiling and makes transposition something other than addition. Both halves of one voice, patched separately, which is also what makes
 polyphony N copies of the whole chain rather than one box.
 
 A pitch cable reads nicely against the rule that a cable **sums** with the parameter's
