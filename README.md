@@ -73,10 +73,17 @@ would break the moment the link does.
 
 | | scope | what to do |
 | --- | --- | --- |
-| 1 | modules | **`Gain` and `AmplitudeEnvelope`, in that order** — the two that turn a drone into notes. The transport they need exists: `events/` carries gates, the keyboard fires them per voice, and the envelope has only to listen. Until they exist a patched oscillator sounds continuously and the keyboard only changes its pitch |
-| 2 | modules | **Go up the chain** — filter, LFO, noise — built from Tone's *components* tier rather than `Tone.Synth`, so the modular metaphor is literal. Each designed when it is wanted, not ahead of it |
-| 3 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
-| 4 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of oscillator + envelope + gain, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
+| 1 | modules, units & naming | **The modular pass** — what a rack does, done the way a rack does it, in this order: the **`AmplitudeEnvelope`** first, since gate -> envelope -> `VCA` gain is the one thing that ends a note and nothing else is playable without it; then the renames, `Amplifier` -> **`VCA`** with a narrowed range, `Oscillator` -> **`VCO`** minus its `volume` and `mute` — a `numeric`-only jack is an attenuator, and no rack VCO carries one — and `Visualizer` -> **`Scope`**; then the calibration, where **scaling lives at the destination jack** rather than in the cable, so `detune` becomes ±100 cents with a coarse control beside it and the ×1200 moves inside the module, which is what ends the `Amplifier`'s ±20000; then `reference` takes **400-480 Hz** and the numeric jack its eight siblings all have. Still to decide: coarse in semitones or in octaves, a `VCA` capped at ×1 or at ×2, and whether pitch travels as **1 V/oct** — 1.0 per octave through the already-exponential `detune` — rather than in hertz |
+| 2 | taxonomy | **Three kinds of block, a visual style each** — REAL (`VCO`, `VCA`, `Master`…), COMPOSED (`PolyOscillator`), NUMERIC (`Math`, the four converters). A real module takes numeric inputs **without becoming numeric**: a knob being automated breaks nothing |
+| 3 | modules | **Go up the chain** — filter, LFO, noise — built from Tone's *components* tier rather than `Tone.Synth`, so the modular metaphor is literal. Each designed when it is wanted, not ahead of it |
+| 4 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
+| 5 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of oscillator + envelope + gain, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
+
+**Simulating the analog circuit is out of scope, decided rather than postponed.** No volt as
+a unit, no ±5 V domain, no clipping at every jack: they buy the symptom of power rails
+this synth does not have, and a clipper on a cable would silently saturate CV and hide
+bugs. Hard clipping stays where it already is — at the DAC, the only ceiling a float32
+graph has — and joins whatever later module exists to saturate on purpose.
 
 ## No Tone.js shorthands
 
