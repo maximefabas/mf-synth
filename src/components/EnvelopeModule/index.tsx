@@ -2,7 +2,12 @@ import { type JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
-import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
+import {
+  createSampledControlJack,
+  registerModuleAudio,
+  unregisterModuleAudio,
+  useDrivenControlValue
+} from '../../audio/index.js'
 import {
   type PortEvent,
   registerModuleEvents,
@@ -19,7 +24,6 @@ import {
   SynthModule
 } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
-import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
@@ -27,6 +31,11 @@ import './styles.css'
 const c = clss('envelope-module')
 
 const GATE_PORT_ID = 'gate'
+
+const ATTACK_PORT_ID = 'attack'
+const DECAY_PORT_ID = 'decay'
+const SUSTAIN_PORT_ID = 'sustain'
+const RELEASE_PORT_ID = 'release'
 
 const MIN_STAGE_SECONDS = 0.001
 const MAX_STAGE_SECONDS = 10
@@ -68,12 +77,14 @@ type Settings = {
  * with its own gain stage, sitting in the audio path, which no rack has and which would
  * make the `VCA` beside it redundant. Nothing audio passes through here.
  *
- * **A cable sums with the control it lands on**, so a `VCA` an envelope is to open wants
- * its own gain at 0 — the knob is what the voltage is added to, not a limit on it.
+ * **A cable takes the place of the control it lands on**, so a `VCA` an envelope is to
+ * open needs nothing done to its gain knob: the knob stops speaking for as long as the
+ * cable is in.
  *
- * Its four stages are plain Tone properties rather than `Param`s, so they are numeric
- * controls: there is nothing for a `connect()` call to reach, and a number written
- * through the setter is unit correct where a signal summed into it would not be. */
+ * **Its four stages are plain Tone properties rather than `Param`s**, so each jack is a
+ * sampled one: the voltage is read once a frame and written through the setter, there
+ * being nothing for a `connect()` call to reach. Nobody modulates an attack time at
+ * audio rate, so control rate is all these ever needed. */
 export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [attackSeconds, setAttackSeconds] = useState(loaded?.attackSeconds ?? DEFAULT_ATTACK_SECONDS)
@@ -110,12 +121,30 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
   })
 
   const { moduleId } = frameProps
-  const numericValues = useNumericControls(moduleId, {
-    attack: { min: MIN_STAGE_SECONDS, max: MAX_STAGE_SECONDS, step: 0.001, apply: setAttackSeconds },
-    decay: { min: MIN_STAGE_SECONDS, max: MAX_STAGE_SECONDS, step: 0.001, apply: setDecaySeconds },
-    sustain: { min: 0, max: 1, step: 0.01, apply: setSustain },
-    release: { min: MIN_STAGE_SECONDS, max: MAX_STAGE_SECONDS, step: 0.001, apply: setReleaseSeconds }
-  })
+  const drivenAttack = useDrivenControlValue(
+    moduleId,
+    ATTACK_PORT_ID,
+    STAGE_SCALE,
+    frameProps.isPortDriven(ATTACK_PORT_ID)
+  )
+  const drivenDecay = useDrivenControlValue(
+    moduleId,
+    DECAY_PORT_ID,
+    STAGE_SCALE,
+    frameProps.isPortDriven(DECAY_PORT_ID)
+  )
+  const drivenSustain = useDrivenControlValue(
+    moduleId,
+    SUSTAIN_PORT_ID,
+    SUSTAIN_SCALE,
+    frameProps.isPortDriven(SUSTAIN_PORT_ID)
+  )
+  const drivenRelease = useDrivenControlValue(
+    moduleId,
+    RELEASE_PORT_ID,
+    STAGE_SCALE,
+    frameProps.isPortDriven(RELEASE_PORT_ID)
+  )
 
   useEffect(() => {
     const envelope = new Tone.Envelope({
@@ -124,26 +153,44 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
       sustain: DEFAULT_SUSTAIN,
       release: DEFAULT_RELEASE_SECONDS
     })
+    const stageJacks = {
+      [ATTACK_PORT_ID]: createSampledControlJack(),
+      [DECAY_PORT_ID]: createSampledControlJack(),
+      [SUSTAIN_PORT_ID]: createSampledControlJack(),
+      [RELEASE_PORT_ID]: createSampledControlJack()
+    }
     envelopeRef.current = envelope
-    registerModuleAudio(moduleId, { outputs: { [OUTPUT_PORT_ID]: envelope }, inputs: {} })
+    registerModuleAudio(moduleId, {
+      outputs: { [OUTPUT_PORT_ID]: envelope },
+      inputs: Object.fromEntries(Object.entries(stageJacks)
+        .map(([portId, stageJack]) => [portId, stageJack.input]))
+    })
     registerModuleEvents(moduleId, { emitters: {}, listeners: { [GATE_PORT_ID]: listenerRef.current } })
     return () => {
       unregisterModuleAudio(moduleId)
       unregisterModuleEvents(moduleId)
+      Object.values(stageJacks).forEach(stageJack => stageJack.dispose())
       envelope.dispose()
       envelopeRef.current = null
       heldNoteNumbersRef.current = []
     }
   }, [moduleId])
 
+  // A cable and a control are the same quantity, so only one of them ever reaches the
+  // stage: a sampled jack has nothing to open, so what arrives replaces the control's
+  // own figure rather than being summed with it.
+  const attackInUse = drivenAttack ?? attackSeconds
+  const decayInUse = drivenDecay ?? decaySeconds
+  const sustainInUse = drivenSustain ?? sustain
+  const releaseInUse = drivenRelease ?? releaseSeconds
   useEffect(() => {
     const envelope = envelopeRef.current
     if (envelope === null) return
-    envelope.attack = attackSeconds
-    envelope.decay = decaySeconds
-    envelope.sustain = sustain
-    envelope.release = releaseSeconds
-  }, [attackSeconds, decaySeconds, sustain, releaseSeconds])
+    envelope.attack = attackInUse
+    envelope.decay = decayInUse
+    envelope.sustain = sustainInUse
+    envelope.release = releaseInUse
+  }, [attackInUse, decayInUse, sustainInUse, releaseInUse])
 
   useModuleSettingsReader<Settings>(moduleId, {
     attackSeconds,
@@ -159,7 +206,7 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
     inPorts={[{ id: GATE_PORT_ID, name: 'gate', accepts: ['gate', 'note-stream'] }]}>
     <div className={c()}>
       <div className={c('control')}>
-        <ControlPort portId='attack' accepts={['numeric']} />
+        <ControlPort portId={ATTACK_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -170,13 +217,13 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
           controlScale={STAGE_SCALE}
           value={attackSeconds}
           display={attackDisplay}
-          drivenValue={numericValues.attack ?? null}
+          drivenValue={drivenAttack}
           unsetSliderValue={DEFAULT_ATTACK_SECONDS}
           onChanged={value => setAttackSeconds(value ?? DEFAULT_ATTACK_SECONDS)}
         />
       </div>
       <div className={c('control')}>
-        <ControlPort portId='decay' accepts={['numeric']} />
+        <ControlPort portId={DECAY_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -187,13 +234,13 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
           controlScale={STAGE_SCALE}
           value={decaySeconds}
           display={decayDisplay}
-          drivenValue={numericValues.decay ?? null}
+          drivenValue={drivenDecay}
           unsetSliderValue={DEFAULT_DECAY_SECONDS}
           onChanged={value => setDecaySeconds(value ?? DEFAULT_DECAY_SECONDS)}
         />
       </div>
       <div className={c('control')}>
-        <ControlPort portId='sustain' accepts={['numeric']} />
+        <ControlPort portId={SUSTAIN_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -204,13 +251,13 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
           controlScale={SUSTAIN_SCALE}
           value={sustain}
           display={sustainDisplay}
-          drivenValue={numericValues.sustain ?? null}
+          drivenValue={drivenSustain}
           unsetSliderValue={DEFAULT_SUSTAIN}
           onChanged={value => setSustain(value ?? DEFAULT_SUSTAIN)}
         />
       </div>
       <div className={c('control')}>
-        <ControlPort portId='release' accepts={['numeric']} />
+        <ControlPort portId={RELEASE_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -221,7 +268,7 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
           controlScale={STAGE_SCALE}
           value={releaseSeconds}
           display={releaseDisplay}
-          drivenValue={numericValues.release ?? null}
+          drivenValue={drivenRelease}
           unsetSliderValue={DEFAULT_RELEASE_SECONDS}
           onChanged={value => setReleaseSeconds(value ?? DEFAULT_RELEASE_SECONDS)}
         />
