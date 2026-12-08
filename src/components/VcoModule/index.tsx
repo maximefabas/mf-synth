@@ -28,7 +28,7 @@ import {
   type OscillatorTypeChoice
 } from '../../synth/index.js'
 import { useNumericControls } from '../../numeric/index.js'
-import { CENTS_PER_FULL_SCALE } from '../../temperament/index.js'
+import { CENTS_PER_FULL_SCALE, CENTS_PER_OCTAVE } from '../../temperament/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import './styles.css'
 
@@ -97,7 +97,13 @@ type Settings = {
 /** A voltage-controlled oscillator and nothing more: it makes a waveform at a frequency
  * and two jacks move that frequency. It carries no level and no mute — a numeric-only
  * attenuator is not something a rack VCO has, and what a signal is worth downstream is a
- * `VCA`'s business. */
+ * `VCA`'s business.
+ *
+ * **Neither pitch jack takes its control out of anyone's hands**, which every other
+ * drivable in does: a cable here *sums* with the tuning beside it rather than standing in
+ * for it, so the slider stays a slider under a cable and the `playing` reading is where
+ * the result is read. `frequency` is the tuning in hertz, `pitch` an interval scaled into
+ * cents on the way in. */
 export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [oscillatorType, setOscillatorType] = useState(loaded?.oscillatorType ?? DEFAULT_OSCILLATOR_TYPE)
@@ -179,6 +185,15 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
     }))
   }
 
+  // What the block is actually playing, which neither jack can show on its own: a cable
+  // sums with the control beside it rather than replacing it, so the tuning, the coarse,
+  // the fine and whatever arrives all have a say and only their result is a frequency.
+  const playingCents = (coarseSemitones * CENTS_PER_SEMITONE)
+    + (detuneCents ?? 0)
+    + ((drivenPitch ?? 0) * CENTS_PER_FULL_SCALE)
+  const playingFrequencyHertz = (frequencyHertz + (drivenFrequency ?? 0))
+    * Math.pow(2, playingCents / CENTS_PER_OCTAVE)
+
   useModuleSettingsReader<Settings>(frameProps.moduleId, {
     oscillatorType,
     partialCount,
@@ -207,7 +222,6 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           unit='Hz'
           scale='logarithmic'
           display={portDisplays.frequency}
-          drivenValue={drivenFrequency}
           unsetSliderValue={DEFAULT_FREQUENCY_HERTZ}
           onChanged={value => setFrequencyHertz(value ?? DEFAULT_FREQUENCY_HERTZ)}
         />
@@ -225,13 +239,16 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           unit='cents'
           showsPositiveSign
           display={portDisplays.pitch}
-          drivenValue={drivenPitch}
           unsetSliderValue={0}
           onChanged={setDetuneCents}
         />
       }
     ]}>
     <div className={c()}>
+      <div className={c('reading')}>
+        <span className={c('control-name')}>playing</span>
+        <span className={c('value')}>{`${playingFrequencyHertz.toFixed(2)} Hz`}</span>
+      </div>
       <div className={c('control')}>
         <ControlPort portId='type' accepts={['numeric']} />
         <span className={c('control-name')}>type</span>

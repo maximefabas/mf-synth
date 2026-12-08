@@ -46,3 +46,16 @@
   flex-grow: 0;
   flex-shrink: 0;
 }
+
+.vco-module__reading {
+  display: flex;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.vco-module__value {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+  text-align: right;
+}
