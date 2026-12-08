@@ -2,7 +2,12 @@ import { type JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
-import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
+import {
+  createSampledControlJack,
+  registerModuleAudio,
+  unregisterModuleAudio,
+  useDrivenControlValue
+} from '../../audio/index.js'
 import {
   createPortEventEmitter,
   type PortEventEmitter,
@@ -101,6 +106,9 @@ const MAX_VELOCITY = 127
 
 const MIN_MIDI_NOTE_NUMBER = 0
 const MAX_MIDI_NOTE_NUMBER = 127
+
+const VELOCITY_PORT_ID = 'velocity'
+const REFERENCE_PORT_ID = 'reference'
 
 const VOICE_COUNT_SCALE: ControlScale = {
   min: MIN_VOICE_COUNT,
@@ -270,7 +278,6 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   const numericValues = useNumericControls(moduleId, {
     voices: { min: MIN_VOICE_COUNT, max: MAX_VOICE_COUNT, step: 1, apply: setVoiceCount },
     octave: { min: MIN_OCTAVE_SHIFT, max: MAX_OCTAVE_SHIFT, step: 1, apply: setOctaveShift },
-    velocity: { min: MIN_VELOCITY, max: MAX_VELOCITY, step: 1, apply: setVelocity },
     priority: {
       min: 0,
       max: NOTE_PRIORITIES.length - 1,
@@ -299,14 +306,22 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
         if (chosen !== undefined) setTemperament(chosen)
       }
     },
-    root: { min: 0, max: PITCH_CLASS_NAMES.length - 1, step: 1, apply: setRootPitchClass },
-    reference: {
-      min: MIN_REFERENCE_FREQUENCY_HERTZ,
-      max: MAX_REFERENCE_FREQUENCY_HERTZ,
-      step: 1,
-      apply: setReferenceFrequency
-    }
+    root: { min: 0, max: PITCH_CLASS_NAMES.length - 1, step: 1, apply: setRootPitchClass }
   })
+  const drivenVelocity = useDrivenControlValue(
+    moduleId,
+    VELOCITY_PORT_ID,
+    VELOCITY_SCALE,
+    frameProps.isPortDriven(VELOCITY_PORT_ID)
+  )
+  const drivenReference = useDrivenControlValue(
+    moduleId,
+    REFERENCE_PORT_ID,
+    REFERENCE_SCALE,
+    frameProps.isPortDriven(REFERENCE_PORT_ID)
+  )
+  const velocityInUse = drivenVelocity ?? velocity
+  const referenceFrequencyInUse = drivenReference ?? referenceFrequency
 
   useEffect(() => {
     const voiceSignals: VoiceSignals[] = Array.from({ length: voiceCount }, () => ({
@@ -319,7 +334,12 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       outputs[voicePitchPortId(voiceIndex)] = signals.pitch
       outputs[voiceVelocityPortId(voiceIndex)] = signals.velocity
     })
-    registerModuleAudio(moduleId, { outputs, inputs: {} })
+    const velocityJack = createSampledControlJack()
+    const referenceJack = createSampledControlJack()
+    registerModuleAudio(moduleId, {
+      outputs,
+      inputs: { [VELOCITY_PORT_ID]: velocityJack.input, [REFERENCE_PORT_ID]: referenceJack.input }
+    })
     const emitters: Record<string, PortEventEmitter> = {
       [NOTE_STREAM_PORT_ID]: emitterFor(NOTE_STREAM_PORT_ID)
     }
@@ -330,6 +350,8 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
     return () => {
       unregisterModuleAudio(moduleId)
       unregisterModuleEvents(moduleId)
+      velocityJack.dispose()
+      referenceJack.dispose()
       voiceSignals.forEach(signals => {
         signals.pitch.dispose()
         signals.velocity.dispose()
@@ -344,19 +366,19 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   // time.
   const liveControlsRef = useRef({
     octaveShift,
-    velocity,
+    velocity: velocityInUse,
     shortcuts,
     temperament,
     rootPitchClass,
-    referenceFrequency
+    referenceFrequency: referenceFrequencyInUse
   })
   liveControlsRef.current = {
     octaveShift,
-    velocity,
+    velocity: velocityInUse,
     shortcuts,
     temperament,
     rootPitchClass,
-    referenceFrequency
+    referenceFrequency: referenceFrequencyInUse
   }
 
   /** A pitch out carries full scale like every other cable, read against the scale of
@@ -414,7 +436,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       signals.pitch.value = pitchOf(heldKey.noteNumber)
       signals.velocity.value = heldKey.velocity / MAX_VELOCITY
     })
-  }, [allocation, temperament, rootPitchClass, referenceFrequency])
+  }, [allocation, temperament, rootPitchClass, referenceFrequencyInUse])
 
   useEffect(() => {
     function refreshHeldKeys (): void {
@@ -582,7 +604,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
         />
       </div>
       <div className={c('control')}>
-        <ControlPort portId='velocity' accepts={['numeric']} />
+        <ControlPort portId={VELOCITY_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -593,7 +615,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           controlScale={VELOCITY_SCALE}
           value={velocity}
           display={velocityDisplay}
-          drivenValue={numericValues.velocity ?? null}
+          drivenValue={drivenVelocity}
           unsetSliderValue={DEFAULT_VELOCITY}
           onChanged={value => setVelocity(value ?? DEFAULT_VELOCITY)}
         />
@@ -629,7 +651,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
         />
       </div>
       <div className={c('control')}>
-        <ControlPort portId='reference' accepts={['numeric']} />
+        <ControlPort portId={REFERENCE_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -640,7 +662,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           controlScale={REFERENCE_SCALE}
           value={referenceFrequency}
           display={referenceFrequencyDisplay}
-          drivenValue={numericValues.reference ?? null}
+          drivenValue={drivenReference}
           unsetSliderValue={DEFAULT_REFERENCE_FREQUENCY_HERTZ}
           onChanged={value => setReferenceFrequency(value ?? DEFAULT_REFERENCE_FREQUENCY_HERTZ)}
         />
