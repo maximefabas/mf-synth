@@ -22,3 +22,20 @@
   min-width: 0;
   text-align: right;
 }
+
+.numeric-to-cv-module__control {
+  display: flex;
+  align-items: center;
+  column-gap: 4px;
+}
+
+.numeric-to-cv-module__note {
+  flex-grow: 0;
+  flex-shrink: 0;
+}
+
+/* A value arithmetic could not answer for, so the signal kept what it had. The same
+   color an unparseable formula takes, being the same kind of refusal. */
+.numeric-to-cv-module__value.numeric-to-cv-module__value--refused {
+  color: var(--cable-numeric-color);
+}
