@@ -268,7 +268,13 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
         if (chosen !== undefined) setTemperament(chosen)
       }
     },
-    root: { min: 0, max: PITCH_CLASS_NAMES.length - 1, step: 1, apply: setRootPitchClass }
+    root: { min: 0, max: PITCH_CLASS_NAMES.length - 1, step: 1, apply: setRootPitchClass },
+    reference: {
+      min: MIN_REFERENCE_FREQUENCY_HERTZ,
+      max: MAX_REFERENCE_FREQUENCY_HERTZ,
+      step: 1,
+      apply: setReferenceFrequency
+    }
   })
 
   useEffect(() => {
@@ -601,6 +607,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
         />
       </div>
       <div className={c('control')}>
+        <ControlPort portId='reference' accepts={['numeric']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -614,6 +621,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           step={1}
           unit='Hz at A4'
           display={referenceFrequencyDisplay}
+          drivenValue={numericValues.reference ?? null}
           unsetSliderValue={DEFAULT_REFERENCE_FREQUENCY_HERTZ}
           onChanged={value => setReferenceFrequency(value ?? DEFAULT_REFERENCE_FREQUENCY_HERTZ)}
         />

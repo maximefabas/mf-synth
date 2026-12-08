@@ -58,8 +58,11 @@ export const CENTS_PER_FULL_SCALE = CENTS_PER_OCTAVE / FULL_SCALE_PER_OCTAVE
  * off it and carry every note with it. */
 export const CONCERT_PITCH_HERTZ = 440
 
-export const MIN_REFERENCE_FREQUENCY_HERTZ = 380
-export const MAX_REFERENCE_FREQUENCY_HERTZ = 500
+/** The range a tuning reference is actually set within — baroque pitch at one end,
+ * sharp orchestral pitch at the other. Wider than that is a transpose, not a reference,
+ * and the coarse control is where a transpose belongs. */
+export const MIN_REFERENCE_FREQUENCY_HERTZ = 400
+export const MAX_REFERENCE_FREQUENCY_HERTZ = 480
 export const DEFAULT_REFERENCE_FREQUENCY_HERTZ = CONCERT_PITCH_HERTZ
 
 function degreeAboveRoot (noteNumber: number, rootPitchClass: number): number {
