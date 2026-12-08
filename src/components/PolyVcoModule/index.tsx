@@ -5,8 +5,7 @@ import type { ToneOscillatorType } from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
   registerModuleAudio,
-  unregisterModuleAudio,
-  useDrivenPortValue
+  unregisterModuleAudio
 } from '../../audio/index.js'
 import {
   type ParameterDisplay,
