@@ -69,6 +69,24 @@ would break the moment the link does.
 - Components come from `@mxfb/tools`, written against React and run under Preact through
   the four aliases that `scripts/build-src` and `src/tsconfig.json` both declare.
 
+## A jack and its control
+
+**A cable carries -1 to +1, and the jack converts.** Behind each one sits a `WaveShaper`
+whose curve is built from the parameter's own `ControlScale` — full scale in, hertz or
+cents or a gain out — and the slider beside it travels in full scale too, converting
+through that same scale. So a cable and a slider are one quantity rather than two kept in
+agreement, and **only one of them ever reaches the parameter**: the jack's gate opens only
+while a cable is in, and the parameter's own value is zeroed for as long as that lasts.
+Never a sum, never a modulation around a base.
+
+The rule, what it costs and where it does not apply are in
+[`CLAUDE.md`](./CLAUDE.md). `control-scale/` holds the conversion,
+`audio/`'s `createControlJack` the stage that does it.
+
+**An oscillator's frequency covers ten octaves — 20 Hz to 20480** — because that is the
+audible range, and because full scale spanning it makes **a fifth of the scale exactly one
+octave**, under a finger as down a cable.
+
 ## The full-scale ceiling
 
 **Simulating the analog circuit is out of scope, decided rather than postponed.** No volt as
@@ -831,11 +849,10 @@ to empty.
 
 | | scope | what to do |
 | --- | --- | --- |
-| 1 | jacks | **A jack and its control cover the same amplitude, and one excludes the other.** A cable carries ±1, so the jack maps −1 onto the control's minimum and +1 onto its maximum, following the control's own scale — logarithmic on a frequency as the slider is. **Driven, the control is out of the picture**, not summed with: Web Audio adds a connected signal to a parameter's intrinsic value, so a driven jack has to zero that base and put it back when the cable leaves. The numeric field keeps showing the converted figure — hertz, cents, degrees — never ±1. This is what makes a patch legible: what a cable can reach is exactly what the slider beside it can reach, and nothing happens behind it |
-| 2 | taxonomy | **Three kinds of block, a visual style each** — REAL (`VCO`, `VCA`, `Master`…), COMPOSED (`PolyVco`), NUMERIC (`Math`, the four converters). A real module takes numeric inputs **without becoming numeric**: a knob being automated breaks nothing |
-| 3 | modules | **Go up the chain**, each designed when it is wanted rather than ahead of it, and each built from Tone's *components* tier rather than `Tone.Synth` so the modular metaphor stays literal. Filter, LFO and noise first. Then a **`Delay`**, which `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the list is empty, so every audio loop is refused until one exists. Then a **`Limiter`**, the honest form of the fit-the-signal-in option: a static scale is `IN / peak` in a `Math` block already, so what is missing is the one that tracks the peak and reduces gain over an attack and a release. And the three colors the `Clipper` does not cover, each a chosen component rather than a ceiling being hit: **`Overdrive`**, whose knee is a curve because diodes conduct gradually, **`Saturator`**, which compresses peaks progressively from well below full scale the way tape and a transformer do, and **`Wavefolder`**, which reflects the signal back down instead of flattening it, so one cycle comes out with several peaks |
-| 4 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
-| 5 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of `VCO` + `Envelope` + `VCA`, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
+| 1 | taxonomy | **Three kinds of block, a visual style each** — REAL (`VCO`, `VCA`, `Master`…), COMPOSED (`PolyVco`), NUMERIC (`Math`, the four converters). A real module takes numeric inputs **without becoming numeric**: a knob being automated breaks nothing |
+| 2 | modules | **Go up the chain**, each designed when it is wanted rather than ahead of it, and each built from Tone's *components* tier rather than `Tone.Synth` so the modular metaphor stays literal. Filter, LFO and noise first. Then a **`Delay`**, which `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the list is empty, so every audio loop is refused until one exists. Then a **`Limiter`**, the honest form of the fit-the-signal-in option: a static scale is `IN / peak` in a `Math` block already, so what is missing is the one that tracks the peak and reduces gain over an attack and a release. And the three colors the `Clipper` does not cover, each a chosen component rather than a ceiling being hit: **`Overdrive`**, whose knee is a curve because diodes conduct gradually, **`Saturator`**, which compresses peaks progressively from well below full scale the way tape and a transformer do, and **`Wavefolder`**, which reflects the signal back down instead of flattening it, so one cycle comes out with several peaks |
+| 3 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
+| 4 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of `VCO` + `Envelope` + `VCA`, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
 
 **The modular pass closed on 2026-12-08**, and what it settled is described above rather
 than here: the `Clipper` and the curve every ceiling calls, the `Envelope` that ends a
@@ -844,11 +861,11 @@ note, `Amplifier` → `VCA` at unity, `Oscillator` → `VCO` without level or mu
 narrowed to 400-480 Hz with a jack of its own. The scope's timelines became time-based
 and `canConnect` stopped allowing audio loops in the same pass.
 
-**Two things from that pass were taken back out the same day.** A pitch cable carrying an
-interval, and a `VCO` whose two pitch jacks summed with their controls instead of
-replacing them: both were opaque — a jack reaching ten octaves beside a slider reaching a
-semitone, and a reading that answered for the knob while the cable did the work. A
-keyboard's pitch out carries hertz into a `VCO`'s `frequency`, as it did before, and row 1
-above is the rule that settles what a jack may do at all. **Whether a `VCO` wants a pitch
-or detune jack of its own** — to bend a note a keyboard is already deciding — waits for
-that rule rather than coming before it.
+**What a jack may do was settled on 2026-12-08 and the whole app brought to it**, after a
+first attempt had quietly made a cable sum with the control beside it: a cable carries
+-1 to +1 and nothing else, the jack converts through the parameter's own `ControlScale`,
+the slider travels in full scale and converts through the same one, and a cable and a
+control never both reach a parameter. It is written in [`CLAUDE.md`](./CLAUDE.md), which
+is the file to read before touching a drivable parameter. **Whether a `VCO` wants a pitch
+or detune jack of its own** — to bend a note a keyboard is already deciding — is open, and
+is now a question about adding a second parameter rather than about what one jack means.
