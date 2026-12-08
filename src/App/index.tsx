@@ -23,6 +23,7 @@ import { OscillatorModule } from '../components/OscillatorModule/index.js'
 import { PolyOscillatorModule } from '../components/PolyOscillatorModule/index.js'
 import { AmplifierModule } from '../components/AmplifierModule/index.js'
 import { ClipperModule } from '../components/ClipperModule/index.js'
+import { EnvelopeModule } from '../components/EnvelopeModule/index.js'
 import { SplitterModule } from '../components/SplitterModule/index.js'
 import { VisualizerModule } from '../components/VisualizerModule/index.js'
 import {
@@ -186,6 +187,7 @@ function renderModule (
   if (kind === 'splitter') return <SplitterModule key={id} {...frameProps} />
   if (kind === 'amplifier') return <AmplifierModule key={id} {...frameProps} />
   if (kind === 'clipper') return <ClipperModule key={id} {...frameProps} />
+  if (kind === 'envelope') return <EnvelopeModule key={id} {...frameProps} />
   if (kind === 'cv-to-numeric') return <CvToNumericModule key={id} {...frameProps} />
   if (kind === 'numeric-to-cv') return <NumericToCvModule key={id} {...frameProps} />
   if (kind === 'gate-to-numeric') return <GateToNumericModule key={id} {...frameProps} />
