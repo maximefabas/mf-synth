@@ -1,10 +1,10 @@
-.oscillator-module {
+.poly-vco-module {
   display: flex;
   flex-direction: column;
   row-gap: 8px;
 }
 
-.oscillator-module__control {
+.poly-vco-module__control {
   display: flex;
   align-items: center;
   column-gap: 4px;
@@ -13,7 +13,7 @@
 /* Wide enough for the longest name, `partials`, so every field starts on the same
    column. A `min-width` rather than a `width` so a longer name pushes the field right
    instead of running underneath it. */
-.oscillator-module__control-name {
+.poly-vco-module__control-name {
   flex-grow: 0;
   flex-shrink: 0;
   min-width: 8ch;
@@ -21,7 +21,7 @@
 
 /* The name of a control that reads two ways. The dotted underline is the only thing
    that says so, since nothing else distinguishes it from a plain name. */
-.oscillator-module__control-name.oscillator-module__control-name--toggle {
+.poly-vco-module__control-name.poly-vco-module__control-name--toggle {
   padding: 0;
   border-width: 0;
   border-style: none;
@@ -36,13 +36,13 @@
   cursor: pointer;
 }
 
-.oscillator-module__control-wide-field {
+.poly-vco-module__control-wide-field {
   flex-grow: 1;
   flex-shrink: 1;
   min-width: 0;
 }
 
-.oscillator-module__control-hint {
+.poly-vco-module__control-hint {
   flex-grow: 0;
   flex-shrink: 0;
 }

@@ -30,7 +30,7 @@ import {
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import './styles.css'
 
-const c = clss('poly-oscillator-module')
+const c = clss('poly-vco-module')
 
 const DEFAULT_OSCILLATOR_TYPE: OscillatorTypeChoice = 'sine'
 const DEFAULT_PARTIAL_COUNT = 0
@@ -44,9 +44,6 @@ const UNSET_SLIDER_FREQUENCY_HERTZ = 440
 const MIN_DETUNE_CENTS = -1200
 const MAX_DETUNE_CENTS = 1200
 
-const MIN_VOLUME_DECIBELS = -60
-const MAX_VOLUME_DECIBELS = 6
-const DEFAULT_VOLUME_DECIBELS = 0
 
 function voiceFrequencyPortId (voiceIndex: number): string {
   return `frequency-${voiceIndex}`
@@ -76,9 +73,7 @@ type Settings = {
   partialCount: number
   partials: string
   phaseDegrees: number
-  volumeDecibels: number
   detuneCents: number | null
-  isMuted: boolean
 }
 
 /** One set of controls, several oscillators. Every voice is the same waveform, the same
@@ -91,7 +86,7 @@ type Settings = {
  * day it has its own envelope and gain. Nothing stops a patch using some of each.
  *
  * A frequency in grows the way a merger's inputs do: one free past the last in use. */
-export function PolyOscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
+export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [oscillatorType, setOscillatorType] = useState(loaded?.oscillatorType ?? DEFAULT_OSCILLATOR_TYPE)
   const [partialCount, setPartialCount] = useState(loaded?.partialCount ?? DEFAULT_PARTIAL_COUNT)
@@ -99,11 +94,8 @@ export function PolyOscillatorModule (frameProps: ModuleFrameProps): JSX.Element
   const [partials, setPartials] = useState(loaded?.partials ?? DEFAULT_PARTIALS)
   const [phaseDegrees, setPhaseDegrees] = useState(loaded?.phaseDegrees ?? DEFAULT_PHASE_DEGREES)
   const [phaseDisplay, setPhaseDisplay] = useState<ParameterDisplay>('range')
-  const [volumeDecibels, setVolumeDecibels] = useState(loaded?.volumeDecibels ?? DEFAULT_VOLUME_DECIBELS)
-  const [volumeDisplay, setVolumeDisplay] = useState<ParameterDisplay>('range')
   const [detuneCents, setDetuneCents] = useState<number | null>(loaded?.detuneCents ?? null)
   const [detuneDisplay, setDetuneDisplay] = useState<ParameterDisplay>('range')
-  const [isMuted, setIsMuted] = useState(loaded?.isMuted ?? false)
   const [voiceCount, setVoiceCount] = useState(1)
 
   const oscillatorsRef = useRef<Tone.Oscillator[]>([])
@@ -149,19 +141,15 @@ export function PolyOscillatorModule (frameProps: ModuleFrameProps): JSX.Element
       else oscillator.type = composeOscillatorType(oscillatorType, partialCount)
       oscillator.phase = phaseDegrees
       oscillator.detune.value = detuneCents ?? 0
-      oscillator.volume.value = volumeDecibels
-      oscillator.mute = isMuted
     })
-  }, [oscillatorType, partialCount, partials, phaseDegrees, detuneCents, volumeDecibels, isMuted, voiceCount])
+  }, [oscillatorType, partialCount, partials, phaseDegrees, detuneCents, voiceCount])
 
   useModuleSettingsReader<Settings>(moduleId, {
     oscillatorType,
     partialCount,
     partials,
     phaseDegrees,
-    volumeDecibels,
-    detuneCents,
-    isMuted
+    detuneCents
   })
 
   const outBands: ModuleOutBand[] = [
@@ -183,7 +171,7 @@ export function PolyOscillatorModule (frameProps: ModuleFrameProps): JSX.Element
 
   return <SynthModule
     {...frameProps}
-    title='Poly oscillator'
+    title='Poly VCO'
     outBands={outBands}
     inPorts={inPorts}>
     <div className={c()}>
@@ -266,33 +254,6 @@ export function PolyOscillatorModule (frameProps: ModuleFrameProps): JSX.Element
           onChanged={setDetuneCents}
         />
       </div>
-      <div className={c('control')}>
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setVolumeDisplay(toggledParameterDisplay(volumeDisplay))}>
-          volume
-        </button>
-        <ParameterField
-          value={volumeDecibels}
-          min={MIN_VOLUME_DECIBELS}
-          max={MAX_VOLUME_DECIBELS}
-          step={1}
-          unit='dB'
-          showsPositiveSign
-          display={volumeDisplay}
-          unsetSliderValue={DEFAULT_VOLUME_DECIBELS}
-          onChanged={value => setVolumeDecibels(value ?? DEFAULT_VOLUME_DECIBELS)}
-        />
-      </div>
-      <label className={c('control')}>
-        <span className={c('control-name')}>mute</span>
-        <input
-          type='checkbox'
-          checked={isMuted}
-          onInput={e => setIsMuted(e.currentTarget.checked)}
-        />
-      </label>
       <div className={c('control')}>
         <span className={c('control-name')}>voices</span>
         <span>{drivenFrequencies.filter(isDriven => isDriven).length}</span>

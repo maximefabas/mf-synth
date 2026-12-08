@@ -13,7 +13,6 @@ import {
   toggledParameterDisplay
 } from '../ParameterField/index.js'
 import { ChoiceField } from '../ChoiceField/index.js'
-import { ToggleField } from '../ToggleField/index.js'
 import {
   ControlPort,
   type ModuleFrameProps,
@@ -32,7 +31,7 @@ import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import './styles.css'
 
-const c = clss('oscillator-module')
+const c = clss('vco-module')
 
 const DEFAULT_OSCILLATOR_TYPE: OscillatorTypeChoice = 'sine'
 const DEFAULT_PARTIAL_COUNT = 0
@@ -41,14 +40,14 @@ const DEFAULT_PHASE_DEGREES = 0
 
 const MIN_FREQUENCY_HERTZ = 1
 const MAX_FREQUENCY_HERTZ = 20000
-const UNSET_SLIDER_FREQUENCY_HERTZ = 440
+
+/** The frequency the block plays with nothing patched into it, which is also what a
+ * pitch cable is read against: an interval arrives at `detune` and shifts this, so the
+ * control is the oscillator's tuning rather than an offset under a cable. */
+const DEFAULT_FREQUENCY_HERTZ = 440
 
 const MIN_DETUNE_CENTS = -1200
 const MAX_DETUNE_CENTS = 1200
-
-const MIN_VOLUME_DECIBELS = -60
-const MAX_VOLUME_DECIBELS = 6
-const DEFAULT_VOLUME_DECIBELS = 0
 
 type PortId = 'frequency' | 'detune'
 
@@ -74,10 +73,6 @@ function parsePartials (partials: string): number[] {
     .filter(amplitude => Number.isFinite(amplitude))
 }
 
-// [WIP] `volume` is a control rather than a drivable in, and the reason is a unit
-// mismatch: Tone's is a `Param<"decibels">` whose underlying AudioParam is a gain node's
-// linear gain, so a cable would add linear where the control sets decibels. Amplitude
-// modulation belongs on a `Gain` module, whose gain is linear on both sides.
 // [WIP] Tone holds one `type` string where this holds two fields: the waveform and the
 // partial count are spelled into it together ("sine4"), and `custom` reads the shape off
 // `partials` instead. Composing the string belongs with building the node.
@@ -86,23 +81,22 @@ type Settings = {
   partialCount: number
   partials: string
   phaseDegrees: number
-  volumeDecibels: number
-  isMuted: boolean
-  frequencyHertz: number | null
+  frequencyHertz: number
   detuneCents: number | null
 }
 
-export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
+/** A voltage-controlled oscillator and nothing more: it makes a waveform at a frequency
+ * and two jacks move that frequency. It carries no level and no mute — a numeric-only
+ * attenuator is not something a rack VCO has, and what a signal is worth downstream is a
+ * `VCA`'s business. */
+export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [oscillatorType, setOscillatorType] = useState(loaded?.oscillatorType ?? DEFAULT_OSCILLATOR_TYPE)
   const [partialCount, setPartialCount] = useState(loaded?.partialCount ?? DEFAULT_PARTIAL_COUNT)
   const [partials, setPartials] = useState(loaded?.partials ?? DEFAULT_PARTIALS)
   const [phaseDegrees, setPhaseDegrees] = useState(loaded?.phaseDegrees ?? DEFAULT_PHASE_DEGREES)
-  const [isMuted, setIsMuted] = useState(loaded?.isMuted ?? false)
-  const [frequencyHertz, setFrequencyHertz] = useState<number | null>(loaded?.frequencyHertz ?? null)
+  const [frequencyHertz, setFrequencyHertz] = useState(loaded?.frequencyHertz ?? DEFAULT_FREQUENCY_HERTZ)
   const [detuneCents, setDetuneCents] = useState<number | null>(loaded?.detuneCents ?? null)
-  const [volumeDecibels, setVolumeDecibels] = useState(loaded?.volumeDecibels ?? DEFAULT_VOLUME_DECIBELS)
-  const [volumeDisplay, setVolumeDisplay] = useState<ParameterDisplay>('range')
   const [portDisplays, setPortDisplays] = useState(DEFAULT_PORT_DISPLAYS)
   const oscillatorRef = useRef<Tone.Oscillator | null>(null)
 
@@ -110,7 +104,6 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
   const numericValues = useNumericControls(moduleId, {
     partials: { min: 0, max: MAX_PARTIAL_COUNT, step: 1, apply: setPartialCount },
     phase: { min: 0, max: 360, step: 1, apply: setPhaseDegrees },
-    volume: { min: MIN_VOLUME_DECIBELS, max: MAX_VOLUME_DECIBELS, step: 1, apply: setVolumeDecibels },
     type: {
       min: 0,
       max: OSCILLATOR_TYPE_CHOICES.length - 1,
@@ -119,14 +112,13 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
         const chosen = OSCILLATOR_TYPE_CHOICES[index]
         if (chosen !== undefined) setOscillatorType(chosen)
       }
-    },
-    mute: { min: 0, max: 1, step: 1, apply: value => setIsMuted(value >= 1) }
+    }
   })
   const drivenFrequency = useDrivenPortValue(moduleId, 'frequency', frameProps.isPortDriven('frequency'))
   const drivenDetune = useDrivenPortValue(moduleId, 'detune', frameProps.isPortDriven('detune'))
 
   useEffect(() => {
-    const oscillator = new Tone.Oscillator({ frequency: 0, type: DEFAULT_OSCILLATOR_TYPE })
+    const oscillator = new Tone.Oscillator({ frequency: DEFAULT_FREQUENCY_HERTZ, type: DEFAULT_OSCILLATOR_TYPE })
     oscillator.start()
     oscillatorRef.current = oscillator
     registerModuleAudio(moduleId, {
@@ -140,12 +132,13 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
     }
   }, [moduleId])
 
-  // An unset drivable parameter is zero, not a default nobody picked — and zero is the
-  // right base under a cable, since Web Audio sums the two.
+  // Detune is zero when unset, not a default nobody picked, since Web Audio sums a cable
+  // with the base it lands on. Frequency is the exception: it is the tuning, so it holds
+  // a real note rather than silence.
   useEffect(() => {
     const oscillator = oscillatorRef.current
     if (oscillator === null) return
-    oscillator.frequency.value = frequencyHertz ?? 0
+    oscillator.frequency.value = frequencyHertz
     oscillator.detune.value = detuneCents ?? 0
   }, [frequencyHertz, detuneCents])
 
@@ -155,9 +148,7 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
     if (oscillatorType === 'custom') oscillator.partials = parsePartials(partials)
     else oscillator.type = composeOscillatorType(oscillatorType, partialCount)
     oscillator.phase = phaseDegrees
-    oscillator.volume.value = volumeDecibels
-    oscillator.mute = isMuted
-  }, [oscillatorType, partialCount, partials, phaseDegrees, volumeDecibels, isMuted])
+  }, [oscillatorType, partialCount, partials, phaseDegrees])
   const [partialCountDisplay, setPartialCountDisplay] = useState<ParameterDisplay>('range')
   const [phaseDisplay, setPhaseDisplay] = useState<ParameterDisplay>('range')
 
@@ -173,15 +164,13 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
     partialCount,
     partials,
     phaseDegrees,
-    volumeDecibels,
-    isMuted,
     frequencyHertz,
     detuneCents
   })
 
   return <SynthModule
     {...frameProps}
-    title='Oscillator'
+    title='VCO'
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] }]}
     inPorts={[
       {
@@ -198,8 +187,8 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
           scale='logarithmic'
           display={portDisplays.frequency}
           drivenValue={drivenFrequency}
-          unsetSliderValue={UNSET_SLIDER_FREQUENCY_HERTZ}
-          onChanged={setFrequencyHertz}
+          unsetSliderValue={DEFAULT_FREQUENCY_HERTZ}
+          onChanged={value => setFrequencyHertz(value ?? DEFAULT_FREQUENCY_HERTZ)}
         />
       },
       {
@@ -279,36 +268,6 @@ export function OscillatorModule (frameProps: ModuleFrameProps): JSX.Element {
           drivenValue={numericValues.phase ?? null}
           unsetSliderValue={DEFAULT_PHASE_DEGREES}
           onChanged={value => setPhaseDegrees(value ?? DEFAULT_PHASE_DEGREES)}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId='volume' accepts={['numeric']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setVolumeDisplay(toggledParameterDisplay(volumeDisplay))}>
-          volume
-        </button>
-        <ParameterField
-          value={volumeDecibels}
-          min={MIN_VOLUME_DECIBELS}
-          max={MAX_VOLUME_DECIBELS}
-          step={1}
-          unit='dB'
-          showsPositiveSign
-          display={volumeDisplay}
-          drivenValue={numericValues.volume ?? null}
-          unsetSliderValue={DEFAULT_VOLUME_DECIBELS}
-          onChanged={value => setVolumeDecibels(value ?? DEFAULT_VOLUME_DECIBELS)}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId='mute' accepts={['numeric']} />
-        <span className={c('control-name')}>mute</span>
-        <ToggleField
-          isOn={isMuted}
-          isDriven={frameProps.isPortDriven('mute')}
-          onChanged={setIsMuted}
         />
       </div>
     </div>

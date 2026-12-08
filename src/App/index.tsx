@@ -21,8 +21,8 @@ import { MathModule } from '../components/MathModule/index.js'
 import { MergerModule } from '../components/MergerModule/index.js'
 import { NumericToCvModule } from '../components/NumericToCvModule/index.js'
 import { NumericToGateModule } from '../components/NumericToGateModule/index.js'
-import { OscillatorModule } from '../components/OscillatorModule/index.js'
-import { PolyOscillatorModule } from '../components/PolyOscillatorModule/index.js'
+import { VcoModule } from '../components/VcoModule/index.js'
+import { PolyVcoModule } from '../components/PolyVcoModule/index.js'
 import { SplitterModule } from '../components/SplitterModule/index.js'
 import {
   type ModuleFrameProps,
@@ -116,7 +116,7 @@ function pulledBackTowards (
 const INITIAL_MODULES: PlacedModule[] = [
   { id: MASTER_MODULE_ID, kind: 'master', x: ARTBOARD_MARGIN, y: ARTBOARD_MARGIN },
   { id: 'initial-keyboard', kind: 'keyboard', x: 460, y: ARTBOARD_MARGIN },
-  { id: 'initial-oscillator', kind: 'oscillator', x: 880, y: ARTBOARD_MARGIN },
+  { id: 'initial-vco', kind: 'vco', x: 880, y: ARTBOARD_MARGIN },
   { id: 'initial-channel', kind: 'channel', x: 1300, y: ARTBOARD_MARGIN }
 ]
 
@@ -181,8 +181,8 @@ function renderModule (
   const id = `${placedModule.id}-${loadGeneration}`
   if (kind === 'master') return <MasterModule key={id} {...frameProps} />
   if (kind === 'keyboard') return <KeyboardModule key={id} {...frameProps} />
-  if (kind === 'oscillator') return <OscillatorModule key={id} {...frameProps} />
-  if (kind === 'poly-oscillator') return <PolyOscillatorModule key={id} {...frameProps} />
+  if (kind === 'vco') return <VcoModule key={id} {...frameProps} />
+  if (kind === 'poly-vco') return <PolyVcoModule key={id} {...frameProps} />
   if (kind === 'merger') return <MergerModule key={id} {...frameProps} />
   if (kind === 'splitter') return <SplitterModule key={id} {...frameProps} />
   if (kind === 'vca') return <VcaModule key={id} {...frameProps} />
