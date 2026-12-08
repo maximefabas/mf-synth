@@ -40,6 +40,20 @@ const TEMPERAMENT_CENT_OFFSETS: Record<Temperament, number[]> = {
 export const DEFAULT_TEMPERAMENT: Temperament = 'equal'
 export const DEFAULT_ROOT_PITCH_CLASS = 0
 
+export const CENTS_PER_OCTAVE = 1200
+
+/** A pitch cable carries an interval rather than a frequency, and this is the scale it
+ * carries it on: 0.0 at the reference, 0.2 per octave, so full scale covers the audible
+ * ten octaves — 20 Hz to 20 kHz being 9.97 of them. Addition is transposition at any
+ * scale; what the scale decides is only how far a full-scale cable reaches. */
+export const FULL_SCALE_PER_OCTAVE = 0.2
+
+/** What a pitch jack multiplies an arriving cable by. **Scaling lives at the destination
+ * jack**, never in the cable: a cable carries full scale and the jack knows what its own
+ * parameter is counted in, which is what ends the days of a wide gain block standing
+ * between the two. */
+export const CENTS_PER_FULL_SCALE = CENTS_PER_OCTAVE / FULL_SCALE_PER_OCTAVE
+
 export const MIN_REFERENCE_FREQUENCY_HERTZ = 380
 export const MAX_REFERENCE_FREQUENCY_HERTZ = 500
 export const DEFAULT_REFERENCE_FREQUENCY_HERTZ = 440
@@ -63,5 +77,5 @@ export function noteNumberToFrequency (
   const centsFromReference = ((noteNumber - REFERENCE_MIDI_NOTE_NUMBER) * 100)
     + noteOffset
     - referenceOffset
-  return referenceFrequencyHertz * Math.pow(2, centsFromReference / 1200)
+  return referenceFrequencyHertz * Math.pow(2, centsFromReference / CENTS_PER_OCTAVE)
 }

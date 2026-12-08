@@ -28,6 +28,7 @@ import {
   type OscillatorTypeChoice
 } from '../../synth/index.js'
 import { useNumericControls } from '../../numeric/index.js'
+import { CENTS_PER_FULL_SCALE } from '../../temperament/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import './styles.css'
 
@@ -99,6 +100,7 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const [detuneCents, setDetuneCents] = useState<number | null>(loaded?.detuneCents ?? null)
   const [portDisplays, setPortDisplays] = useState(DEFAULT_PORT_DISPLAYS)
   const oscillatorRef = useRef<Tone.Oscillator | null>(null)
+  const detuneScalerRef = useRef<Tone.Gain | null>(null)
 
   const { moduleId } = frameProps
   const numericValues = useNumericControls(moduleId, {
@@ -120,15 +122,22 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   useEffect(() => {
     const oscillator = new Tone.Oscillator({ frequency: DEFAULT_FREQUENCY_HERTZ, type: DEFAULT_OSCILLATOR_TYPE })
     oscillator.start()
+    // The jack a cable lands on is a gain of its own, which is where the scaling into
+    // cents happens: what arrives is full scale and the parameter behind it is not.
+    const detuneScaler = new Tone.Gain(CENTS_PER_FULL_SCALE)
+    detuneScaler.connect(oscillator.detune)
     oscillatorRef.current = oscillator
+    detuneScalerRef.current = detuneScaler
     registerModuleAudio(moduleId, {
       outputs: { [OUTPUT_PORT_ID]: oscillator },
-      inputs: { frequency: oscillator.frequency, detune: oscillator.detune }
+      inputs: { frequency: oscillator.frequency, detune: detuneScaler }
     })
     return () => {
       unregisterModuleAudio(moduleId)
+      detuneScaler.dispose()
       oscillator.dispose()
       oscillatorRef.current = null
+      detuneScalerRef.current = null
     }
   }, [moduleId])
 
