@@ -28,7 +28,6 @@ import {
   type OscillatorTypeChoice
 } from '../../synth/index.js'
 import { useNumericControls } from '../../numeric/index.js'
-import { CENTS_PER_FULL_SCALE, CENTS_PER_OCTAVE } from '../../temperament/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import './styles.css'
 
@@ -42,13 +41,10 @@ const DEFAULT_PHASE_DEGREES = 0
 const MIN_FREQUENCY_HERTZ = 1
 const MAX_FREQUENCY_HERTZ = 20000
 
-/** The frequency the block plays with nothing patched into it, which is also what a
- * pitch cable is read against: an interval arrives at `detune` and shifts this, so the
- * control is the oscillator's tuning rather than an offset under a cable. */
 const DEFAULT_FREQUENCY_HERTZ = 440
 
-/** A hundred cents each way, which is a semitone: the fine control is for tuning an
- * oscillator against another, and whole semitones are the coarse control's to carry. */
+/** A hundred cents each way, which is a semitone: `fine` tunes an oscillator against
+ * another, and whole semitones are `coarse`'s to carry. */
 const MIN_DETUNE_CENTS = -100
 const MAX_DETUNE_CENTS = 100
 
@@ -57,11 +53,10 @@ const MAX_COARSE_SEMITONES = 24
 const DEFAULT_COARSE_SEMITONES = 0
 const CENTS_PER_SEMITONE = 100
 
-type PortId = 'frequency' | 'pitch'
+type PortId = 'frequency'
 
 const DEFAULT_PORT_DISPLAYS: Record<PortId, ParameterDisplay> = {
-  frequency: 'range',
-  pitch: 'range'
+  frequency: 'range'
 }
 
 /** Tone spells the waveform and its partial count into one string — `sine4` — and reads
@@ -99,11 +94,10 @@ type Settings = {
  * attenuator is not something a rack VCO has, and what a signal is worth downstream is a
  * `VCA`'s business.
  *
- * **Neither pitch jack takes its control out of anyone's hands**, which every other
- * drivable in does: a cable here *sums* with the tuning beside it rather than standing in
- * for it, so the slider stays a slider under a cable and the `playing` reading is where
- * the result is read. `frequency` is the tuning in hertz, `pitch` an interval scaled into
- * cents on the way in. */
+ * **`frequency` is its one jack**, in hertz, and it is a keyboard's pitch out that lands
+ * there. `coarse` and `fine` sit with the controls instead, being the tuning rather than
+ * something a patch drives — whether a `VCO` wants a pitch jack of its own, to bend a
+ * note a keyboard is already deciding, is not settled. */
 export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [oscillatorType, setOscillatorType] = useState(loaded?.oscillatorType ?? DEFAULT_OSCILLATOR_TYPE)
@@ -113,16 +107,17 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const [frequencyHertz, setFrequencyHertz] = useState(loaded?.frequencyHertz ?? DEFAULT_FREQUENCY_HERTZ)
   const [coarseSemitones, setCoarseSemitones] = useState(loaded?.coarseSemitones ?? DEFAULT_COARSE_SEMITONES)
   const [coarseDisplay, setCoarseDisplay] = useState<ParameterDisplay>('range')
+  const [fineDisplay, setFineDisplay] = useState<ParameterDisplay>('range')
   const [detuneCents, setDetuneCents] = useState<number | null>(loaded?.detuneCents ?? null)
   const [portDisplays, setPortDisplays] = useState(DEFAULT_PORT_DISPLAYS)
   const oscillatorRef = useRef<Tone.Oscillator | null>(null)
-  const detuneScalerRef = useRef<Tone.Gain | null>(null)
 
   const { moduleId } = frameProps
   const numericValues = useNumericControls(moduleId, {
     partials: { min: 0, max: MAX_PARTIAL_COUNT, step: 1, apply: setPartialCount },
     phase: { min: 0, max: 360, step: 1, apply: setPhaseDegrees },
     coarse: { min: MIN_COARSE_SEMITONES, max: MAX_COARSE_SEMITONES, step: 1, apply: setCoarseSemitones },
+    fine: { min: MIN_DETUNE_CENTS, max: MAX_DETUNE_CENTS, step: 1, apply: setDetuneCents },
     type: {
       min: 0,
       max: OSCILLATOR_TYPE_CHOICES.length - 1,
@@ -134,33 +129,24 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
     }
   })
   const drivenFrequency = useDrivenPortValue(moduleId, 'frequency', frameProps.isPortDriven('frequency'))
-  const drivenPitch = useDrivenPortValue(moduleId, 'pitch', frameProps.isPortDriven('pitch'))
 
   useEffect(() => {
     const oscillator = new Tone.Oscillator({ frequency: DEFAULT_FREQUENCY_HERTZ, type: DEFAULT_OSCILLATOR_TYPE })
     oscillator.start()
-    // The jack a cable lands on is a gain of its own, which is where the scaling into
-    // cents happens: what arrives is full scale and the parameter behind it is not.
-    const detuneScaler = new Tone.Gain(CENTS_PER_FULL_SCALE)
-    detuneScaler.connect(oscillator.detune)
     oscillatorRef.current = oscillator
-    detuneScalerRef.current = detuneScaler
     registerModuleAudio(moduleId, {
       outputs: { [OUTPUT_PORT_ID]: oscillator },
-      inputs: { frequency: oscillator.frequency, pitch: detuneScaler }
+      inputs: { frequency: oscillator.frequency }
     })
     return () => {
       unregisterModuleAudio(moduleId)
-      detuneScaler.dispose()
       oscillator.dispose()
       oscillatorRef.current = null
-      detuneScalerRef.current = null
     }
   }, [moduleId])
 
-  // Detune is zero when unset, not a default nobody picked, since Web Audio sums a cable
-  // with the base it lands on. Frequency is the exception: it is the tuning, so it holds
-  // a real note rather than silence.
+  // An unset drivable parameter is zero, not a default nobody picked — and zero is the
+  // right base under a cable, since Web Audio sums the two.
   useEffect(() => {
     const oscillator = oscillatorRef.current
     if (oscillator === null) return
@@ -184,15 +170,6 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
       [portId]: toggledParameterDisplay(current[portId])
     }))
   }
-
-  // What the block is actually playing, which neither jack can show on its own: a cable
-  // sums with the control beside it rather than replacing it, so the tuning, the coarse,
-  // the fine and whatever arrives all have a say and only their result is a frequency.
-  const playingCents = (coarseSemitones * CENTS_PER_SEMITONE)
-    + (detuneCents ?? 0)
-    + ((drivenPitch ?? 0) * CENTS_PER_FULL_SCALE)
-  const playingFrequencyHertz = (frequencyHertz + (drivenFrequency ?? 0))
-    * Math.pow(2, playingCents / CENTS_PER_OCTAVE)
 
   useModuleSettingsReader<Settings>(frameProps.moduleId, {
     oscillatorType,
@@ -222,33 +199,13 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           unit='Hz'
           scale='logarithmic'
           display={portDisplays.frequency}
+          drivenValue={drivenFrequency}
           unsetSliderValue={DEFAULT_FREQUENCY_HERTZ}
           onChanged={value => setFrequencyHertz(value ?? DEFAULT_FREQUENCY_HERTZ)}
-        />
-      },
-      {
-        id: 'pitch',
-        name: 'pitch',
-        accepts: ['signal'],
-        onNameClicked: () => togglePortDisplay('pitch'),
-        control: <ParameterField
-          value={detuneCents}
-          min={MIN_DETUNE_CENTS}
-          max={MAX_DETUNE_CENTS}
-          step={1}
-          unit='cents'
-          showsPositiveSign
-          display={portDisplays.pitch}
-          unsetSliderValue={0}
-          onChanged={setDetuneCents}
         />
       }
     ]}>
     <div className={c()}>
-      <div className={c('reading')}>
-        <span className={c('control-name')}>playing</span>
-        <span className={c('value')}>{`${playingFrequencyHertz.toFixed(2)} Hz`}</span>
-      </div>
       <div className={c('control')}>
         <ControlPort portId='type' accepts={['numeric']} />
         <span className={c('control-name')}>type</span>
@@ -307,6 +264,27 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           drivenValue={numericValues.coarse ?? null}
           unsetSliderValue={DEFAULT_COARSE_SEMITONES}
           onChanged={value => setCoarseSemitones(value ?? DEFAULT_COARSE_SEMITONES)}
+        />
+      </div>
+      <div className={c('control')}>
+        <ControlPort portId='fine' accepts={['numeric']} />
+        <button
+          className={c('control-name', 'toggle')}
+          type='button'
+          onClick={() => setFineDisplay(toggledParameterDisplay(fineDisplay))}>
+          fine
+        </button>
+        <ParameterField
+          value={detuneCents}
+          min={MIN_DETUNE_CENTS}
+          max={MAX_DETUNE_CENTS}
+          step={1}
+          unit='cents'
+          showsPositiveSign
+          display={fineDisplay}
+          drivenValue={numericValues.fine ?? null}
+          unsetSliderValue={0}
+          onChanged={setDetuneCents}
         />
       </div>
       <div className={c('control')}>

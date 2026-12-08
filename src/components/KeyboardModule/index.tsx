@@ -44,7 +44,6 @@ import {
   MAX_REFERENCE_FREQUENCY_HERTZ,
   MIN_REFERENCE_FREQUENCY_HERTZ,
   noteNumberToFrequency,
-  noteNumberToPitchInterval,
   type Temperament,
   TEMPERAMENTS,
   TEMPERAMENTS_NEEDING_A_ROOT
@@ -124,7 +123,7 @@ function isTypingTarget (target: EventTarget | null): boolean {
 }
 
 type VoiceSignals = {
-  pitch: Tone.Signal<'number'>
+  pitch: Tone.Signal<'frequency'>
   velocity: Tone.Signal<'number'>
 }
 
@@ -279,11 +278,11 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
 
   useEffect(() => {
     const voiceSignals: VoiceSignals[] = Array.from({ length: voiceCount }, () => ({
-      pitch: new Tone.Signal({ value: 0, units: 'number' }),
+      pitch: new Tone.Signal({ value: 0, units: 'frequency' }),
       velocity: new Tone.Signal({ value: 0, units: 'number' })
     }))
     voiceSignalsRef.current = voiceSignals
-    const outputs: Record<string, Tone.Signal<'number'>> = {}
+    const outputs: Record<string, Tone.Signal<'frequency'> | Tone.Signal<'number'>> = {}
     voiceSignals.forEach((signals, voiceIndex) => {
       outputs[voicePitchPortId(voiceIndex)] = signals.pitch
       outputs[voiceVelocityPortId(voiceIndex)] = signals.velocity
@@ -338,16 +337,6 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
     )
   }
 
-  function pitchIntervalOf (noteNumber: number): number {
-    const liveControls = liveControlsRef.current
-    return noteNumberToPitchInterval(
-      noteNumber,
-      liveControls.temperament,
-      liveControls.rootPitchClass,
-      liveControls.referenceFrequency
-    )
-  }
-
   useEffect(() => {
     setAllocation(current => allocateVoices(heldKeys, voiceCount, notePriority, voiceOverflow, current))
   }, [heldKeys, voiceCount, notePriority, voiceOverflow])
@@ -383,7 +372,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
     voiceSignalsRef.current.forEach((signals, voiceIndex) => {
       const heldKey = allocation[voiceIndex] ?? null
       if (heldKey === null) return
-      signals.pitch.value = pitchIntervalOf(heldKey.noteNumber)
+      signals.pitch.value = frequencyOf(heldKey.noteNumber)
       signals.velocity.value = heldKey.velocity / MAX_VELOCITY
     })
   }, [allocation, temperament, rootPitchClass, referenceFrequency])

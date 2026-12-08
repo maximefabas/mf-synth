@@ -42,20 +42,6 @@ export const DEFAULT_ROOT_PITCH_CLASS = 0
 
 export const CENTS_PER_OCTAVE = 1200
 
-/** A pitch cable carries an interval rather than a frequency, and this is the scale it
- * carries it on: 0.0 at the reference, 0.2 per octave, so full scale covers the audible
- * ten octaves — 20 Hz to 20 kHz being 9.97 of them. Addition is transposition at any
- * scale; what the scale decides is only how far a full-scale cable reaches. */
-export const FULL_SCALE_PER_OCTAVE = 0.2
-
-/** What a pitch jack multiplies an arriving cable by. **Scaling lives at the destination
- * jack**, never in the cable: a cable carries full scale and the jack knows what its own
- * parameter is counted in, which is what ends the days of a wide gain block standing
- * between the two. */
-export const CENTS_PER_FULL_SCALE = CENTS_PER_OCTAVE / FULL_SCALE_PER_OCTAVE
-
-/** What an interval of 0.0 is measured against, so that the reference control can move
- * off it and carry every note with it. */
 export const CONCERT_PITCH_HERTZ = 440
 
 /** The range a tuning reference is actually set within — baroque pitch at one end,
@@ -63,7 +49,7 @@ export const CONCERT_PITCH_HERTZ = 440
  * and the coarse control is where a transpose belongs. */
 export const MIN_REFERENCE_FREQUENCY_HERTZ = 400
 export const MAX_REFERENCE_FREQUENCY_HERTZ = 480
-export const DEFAULT_REFERENCE_FREQUENCY_HERTZ = CONCERT_PITCH_HERTZ
+export const DEFAULT_REFERENCE_FREQUENCY_HERTZ = 440
 
 function degreeAboveRoot (noteNumber: number, rootPitchClass: number): number {
   return (((noteNumber - rootPitchClass) % 12) + 12) % 12
@@ -93,24 +79,4 @@ export function noteNumberToFrequency (
 ): number {
   const cents = centsFromReference(noteNumber, temperament, rootPitchClass)
   return referenceFrequencyHertz * Math.pow(2, cents / CENTS_PER_OCTAVE)
-}
-
-/** What a pitch cable actually carries: a distance from concert pitch in full-scale
- * units, never a frequency. A frequency would make a cable's arithmetic lie — the same
- * number of hertz is an octave in one register and a fifth in the next — where an
- * interval adds the way intervals do, so a transpose is a constant and an oscillator's
- * own tuning stays its own.
- *
- * **The reference travels in it**, which is what keeps that control meaningful once the
- * cable stops carrying hertz: a keyboard set to 432 plays flat against an oscillator
- * tuned to concert pitch, the way a master tune does. */
-export function noteNumberToPitchInterval (
-  noteNumber: number,
-  temperament: Temperament,
-  rootPitchClass: number,
-  referenceFrequencyHertz: number
-): number {
-  const cents = centsFromReference(noteNumber, temperament, rootPitchClass)
-  const referenceCents = CENTS_PER_OCTAVE * Math.log2(referenceFrequencyHertz / CONCERT_PITCH_HERTZ)
-  return (cents + referenceCents) / CENTS_PER_FULL_SCALE
 }
