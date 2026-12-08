@@ -69,18 +69,7 @@ would break the moment the link does.
 - Components come from `@mxfb/tools`, written against React and run under Preact through
   the four aliases that `scripts/build-src` and `src/tsconfig.json` both declare.
 
-# Roadmap
-
-| | scope | what to do |
-| --- | --- | --- |
-| 1 | clipping | **The `Clipper`, and the curve every block's ceiling calls.** It stands where a real circuit's ceiling stands, which is why it comes first: `Merger`, `Numeric -> CV` and the output all clip, and three separate `min`/`max` calls would be three ceilings drifting apart. One curve generator, called with the hard curve and no drive by the blocks that only need safety, exposed as controls by this one — `Tone.WaveShaper` with the curve written out, never `Tone.Distortion` and its single recipe-book k. **A rail is what this block models**, and a rail is a hard clip: an output stage driven past its supply flattens. So the default curve is the exact corner, the one a safety clamp wants, and a **rounded knee** sits beside it because a real op-amp rounds the last few percent and often cannot quite reach the supply. The softer characters are chosen components rather than limits being hit, so they are their own blocks — see row 4. **Drive goes above unity inside the block**, since pushing a signal into the ceiling is where the harmonics come from, so the ±1 rule reads as what *leaves* a block and the clipper is the last stage. `oversample` is a control, not a constant: hard clipping folds harmonics back under Nyquist as grit, `4x` is where the real cost sits, and a converter's safety clamp wants `none` while a driven clipper wants `4x`. **Saved boards are thrown away rather than migrated** — no aliases over the row 2 renames, no version field: the one that existed was a test and is gone |
-| 2 | modules, units & naming | **The modular pass** — what a rack does, done the way a rack does it, in this order: the **`Envelope`** first, since gate -> envelope -> `VCA` gain is the one thing that ends a note and nothing else is playable without it; then the renames, `Amplifier` -> **`VCA`** capped at ×1, `Oscillator` -> **`VCO`** minus its `volume` and `mute` — a `numeric`-only jack is an attenuator, and no rack VCO carries one — and `Visualizer` -> **`Scope`**; then the calibration, where **scaling lives at the destination jack** rather than in the cable, which is what ends the `Amplifier`'s ±20000: `detune` takes ±100 cents with a **coarse control in semitones** beside it and the multiplication moves inside the module; then `reference` takes **400-480 Hz** and the numeric jack its eight siblings all have, and a pitch cable takes the interval scale « A pitch cable » below settles |
-| 3 | taxonomy | **Three kinds of block, a visual style each** — REAL (`VCO`, `VCA`, `Master`…), COMPOSED (`PolyOscillator`), NUMERIC (`Math`, the four converters). A real module takes numeric inputs **without becoming numeric**: a knob being automated breaks nothing |
-| 4 | modules | **Go up the chain** — filter, LFO, noise, a **`Limiter`**, which is the honest form of the fit-the-signal-in option (a static scale is `IN / peak` in a `Math` block already, so what is missing is the one that tracks the peak and reduces gain over an attack and a release), and the three colors row 1 does not cover, each a chosen component rather than a ceiling: **`Overdrive`**, whose knee is a curve because diodes conduct gradually, **`Saturator`**, which compresses peaks progressively from well below full scale the way tape and a transformer do, and **`Wavefolder`**, which reflects the signal back down instead of flattening it, so one cycle comes out with several peaks. Built from Tone's *components* tier rather than `Tone.Synth`, so the modular metaphor is literal. Each designed when it is wanted, not ahead of it |
-| 5 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
-| 6 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of oscillator + envelope + gain, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
-| 7 | scope | **The timelines are counted in frames, not seconds.** Both histories are 360 samples pushed one per `requestAnimationFrame`, so a strip covers six seconds at 60 Hz, three at 120, and minutes in a throttled tab. Stamp each sample, keep a window in seconds, label each strip with the span it covers |
-| 8 | patching | **A cycle is still allowed.** `canConnect` never sees the cables already on the board, so A into B into A passes — and Web Audio mutes a loop holding no delay, silently. Hand it the connections and refuse an **all-audio** cycle unless a delay module sits on it, which is the engine's own rule. A numeric loop is left alone: every hop is a frame late by construction, so it iterates rather than going silent |
+## The full-scale ceiling
 
 **Simulating the analog circuit is out of scope, decided rather than postponed.** No volt as
 a unit, no ±5 V domain, no clipping at every jack: they buy the symptom of power rails
@@ -91,9 +80,20 @@ bugs.
 that.** A float32 graph clips nowhere on its own, so the ceiling is a rule about what a
 block is allowed to put on a cable rather than something the engine enforces. A `VCA`
 therefore attenuates and never amplifies — louder than the source is `Channel` and
-`Master`'s business, as it is a rack's mixer and output stage — and a `Gain` or a
-`Distortion`, when one exists, clips at ±1 and takes its harmonics from the clipping
-rather than exceeding it. Inversion is not a `VCA`'s job either: that is an attenuverter.
+`Master`'s business, as it is a rack's mixer and output stage — and the `Clipper` clips at
+±1 and takes its harmonics from the clipping rather than exceeding it. Inversion is not a
+`VCA`'s job either: that is an attenuverter.
+
+**The `Clipper` owns the curve, and `clipping/` owns the shape.** One scalar function
+defines it and two consumers read it: the `Float32Array` a `WaveShaper` runs on a signal,
+and the clamp `Numeric -> CV` applies to a number. The default curve is the exact corner,
+which is what a rail gives when an output stage is driven past its supply and what a
+safety clamp wants since it alters nothing below full scale; the rounded knee beside it is
+what a real op-amp does over the last tenth. **Drive goes above unity inside the block**,
+since pushing a signal into the ceiling is where the harmonics come from — the rule is
+about what *leaves* a block, and the shaper is the last stage. `oversample` is a control
+rather than a constant: a corner folds harmonics back under Nyquist as grit, `4x` is where
+the cost sits, and a safety clamp wants `none` where a driven clipper wants `4x`.
 
 **`numeric` is the one domain outside the ceiling**, since an expression yields whatever
 arithmetic gives it, so **`Numeric -> CV` is where the clamp belongs** — the single
@@ -102,11 +102,9 @@ a float32 graph clips nowhere, so an over-range CV travels intact and takes the 
 down at the DAC rather than announcing itself. A hard clamp, then, and a guard against
 `NaN` and `Infinity`, which a `Param` written either of poisons without recovering — on
 a bad value the converter holds its last and reddens its field, the way an unparseable
-expression already does. Past that floor the converter **also offers to saturate** rather than
-clamp — the same curve the `Distortion` module owns, which is what a real circuit's
-ceiling would do to the voltage, with the character either fixed in the code or exposed
-on the block, making it a distortion as much as a converter. That is why `Distortion` is
-row 1: the question is answered by the module, not before it.
+expression already does. Past that floor the converter **also offers to saturate** rather
+than clamp, taking the `Clipper`'s own knee — which is what a real circuit's ceiling does
+to a voltage, and what makes the block a clipper as much as a converter.
 
 **Summing is the one place the ceiling breaks with nothing amplifying**: a `Merger` fed two
 full-scale signals emits ±2 with every control at unity. A rack's answer is a level per
@@ -120,15 +118,17 @@ and no third argument, so `disableNormalization` stays false and the engine norm
 waveform to a peak of about 1 whatever the partials say. Losing `volume` leaves nothing
 else on the block that could push it over.
 
-**A pitch cable carries an interval, 0.2 per octave.** The keyboard's `pitch` is a
-`Tone.Signal` in hertz today — a constant sitting at 440 for an A4, a true CV in every
-respect but its scale, and 440 is through the ceiling by a factor of four hundred. Patched
-anywhere other than a `VCO`'s frequency it is a DC offset that pins the output to full
-scale. Hertz is non-linear in pitch besides, so a `Math` block adding a constant
-transposes by a different interval in each register and an LFO's vibrato thins out as the
-note rises. So a pitch cable carries **an interval from the reference**, exponential
-through `detune` and therefore linear in pitch: **0.0 at the reference, 0.2 per octave,
-1/60 per semitone**, and the destination jack multiplies by 6000 into cents. Full scale is
+## A pitch cable
+
+**A pitch cable carries an interval, 0.2 per octave.** It once carried hertz — a constant
+sitting at 440 for an A4, a true CV in every respect but its scale, and 440 is through the
+ceiling by a factor of four hundred; patched anywhere other than a `VCO` it was a DC
+offset that pinned the output to full scale. Hertz is non-linear in pitch besides, so a
+`Math` block adding a constant transposed by a different interval in each register and an
+LFO's vibrato thinned out as the note rose. So a pitch cable carries **an interval from
+the reference**, exponential through `detune` and therefore linear in pitch: **0.0 at the
+reference, 0.2 per octave, 1/60 per semitone**, and the destination jack multiplies by
+6000 into cents. Full scale is
 then **the audible ten octaves**, 20 Hz to 20 kHz being 9.97 of them — not the MIDI range,
 which is 10.583 and whose bottom nine semitones, 8 to 13 Hz, therefore fall outside ±1
 inaudibly. A pitch jack clamping behaves the way a hardware VCO does at the end of its
@@ -140,9 +140,11 @@ the parameter it lands on, so a pitch cable into `detune` is read *relative to* 
 oscillator's knob decides what frequency 0.0 comes out as. Tune a `VCO` to 300 Hz and a
 keyboard patched into it plays every interval correctly around a wrong absolute pitch —
 which is how two of them end up a fifth apart, or a few cents off each other, from one
-keyboard. The knob therefore stops being an offset and becomes the oscillator's tuning,
-**and it defaults to 440 rather than today's 0**, so a fresh block sounds on its own and a
-keyboard patched into it is in tune at once.
+keyboard. The knob is therefore the oscillator's tuning rather than an
+offset, **and it defaults to 440**, so a fresh block sounds on its own and a keyboard
+patched into it is in tune at once. The reference travels in the interval, which is what
+keeps that control meaningful once the cable stops carrying hertz: a keyboard set to 432
+plays flat against an oscillator tuned to concert pitch, the way a master tune does.
 
 ## No Tone.js shorthands
 
@@ -210,8 +212,7 @@ patched separately, which is also what makes polyphony N copies of the whole cha
 than one box.
 
 **That pitch voltage is an interval, not a frequency** — 0.2 per octave from the
-reference, which the roadmap's « A pitch cable » settles and `pitch` does not yet
-implement. It reads against the rule that a cable **sums** with the parameter's base
+reference, as « A pitch cable » above describes. It reads against the rule that a cable **sums** with the parameter's base
 value: the cable says how far from the reference the note is, and the control beside it
 becomes a tuning offset in the same units, which is what the knob does on a hardware
 oscillator. The sensible base under a pitch cable is therefore 0.
@@ -333,14 +334,14 @@ and nothing else in the application touches Web Audio.
   So a module builds them once, keyed by port, and hands the same ones back.
 
 **An unset drivable parameter is zero**, not a default nobody picked — and zero is also
-the right base under a cable, since Web Audio sums the two. So an oscillator nobody has
-tuned sits at 0 Hz and is silent until something gives it a frequency.
+the right base under a cable, since Web Audio sums the two. **A `VCO`'s frequency is the
+exception**: it is the oscillator's tuning rather than an offset under a cable, so it
+holds 440 and a fresh block sounds.
 
 **A released voice keeps the pitch it was last given**, as a keyboard's CV out does: it
-is the gate that says a note has ended, not the pitch going anywhere. Until an envelope
-exists to be closed by that gate, **a patched oscillator drones** — which is exactly
-what a VCO wired to an output does on a rack, and is the shape of the thing rather than
-a gap in it.
+is the gate that says a note has ended, not the pitch going anywhere. So **a `VCO` wired
+straight to an output drones**, which is what one does on a rack: it is an `Envelope`
+between the gate and a `VCA` that makes a note end.
 
 `components/SynthModule/` is the block every module is drawn in: 1px black border, a
 header band carrying only the name and the `x`, then **out bands stacked under it**, a
@@ -349,7 +350,7 @@ that run edge to edge.
 
 ```
 +--------------------------------------+
-|                         Oscillator x |
+|                                VCO x |
 +--------------------------------------+
 | O <- output                          |
 +--------------------------------------+
@@ -423,9 +424,10 @@ they stop being controls the way a number field does — `components/ChoiceField
 the chosen option as plain text, `components/ToggleField/` shows `on` or `off`. A box
 nobody can tick is worse than no box.
 
-So: the oscillator's `type`, `partials`, `phase`, `volume` and `mute`; the keyboard's
-`voices`, `priority`, `overflow`, `octave`, `velocity`, `retrigger`, `temperament` and
-`root`; a channel's `volume` and `mute`; the master's `volume`, `balance` and `mute`.
+So: a `VCO`'s `type`, `partials`, `phase` and `coarse`; an `Envelope`'s four stages; a
+`Clipper`'s `curve` and `oversampling`; the keyboard's `voices`, `priority`, `overflow`,
+`octave`, `velocity`, `retrigger`, `temperament`, `root` and `reference`; a channel's
+`volume` and `mute`; the master's `volume`, `balance` and `mute`.
 
 **Where CV or a gate will do, they are preferred.** A `Signal` or a `Param` in honest
 units takes a band of its own and a CV cable: that path is audio rate and sample
@@ -451,8 +453,8 @@ otherwise reach for a cable, so the jack beside it keeps its own meaning. In sli
 form, the reading sits between the slider and the unit, fixed at the width of the
 longest figure the bounds can produce so the slider never resizes mid-drag.
 `components/ParameterField/` is that control, and it is the same one in a parameter band
-and in a controls band — `frequency`, `detune` and `volume` on the oscillator, its
-`phase` and its `partials` count, and the channel's `volume`. It takes no unit where the
+and in a controls band — `frequency` and `pitch` on a `VCO`, its `coarse`, its `phase`
+and its `partials` count, and the channel's `volume`. It takes no unit where the
 figure stands on its own, or where what follows it belongs to the module: `partials`
 reads `all` at 0, which is a meaning rather than a unit.
 
@@ -473,8 +475,8 @@ mean the same thing.** A cable reaches the native `AudioParam` underneath, where
 `.value` goes through Tone's unit conversion first — so on a `Param<"decibels">` the
 control sets decibels while the cable adds linear gain, and the two do not sum in the
 same space. That breaks the rule every in band rests on, so **a `volume` is a control
-here, never a port**, on the oscillator as on the channel. Amplitude modulation belongs
-on a `Gain`, whose gain is linear on both sides. A `Param<"audioRange">` like the
+here, never a port**, on the channel as on the master. Amplitude modulation belongs on a
+`VCA`, whose gain is linear on both sides. A `Param<"audioRange">` like the
 channel's `pan` has no conversion in the way, and is a port.
 
 **Three things travel down a cable, and a port says which.** `synth/`'s `SignalKind` is
@@ -482,9 +484,9 @@ the whole of what makes two ports compatible:
 
 | kind | what it is | who connects |
 | --- | --- | --- |
-| `signal` | a Web Audio stream `connect()` reaches, audio or control rate | an oscillator's out, a keyboard's pitch and velocity → any parameter in |
+| `signal` | a Web Audio stream `connect()` reaches, audio or control rate | a `VCO`'s out, a keyboard's pitch and velocity, an `Envelope`'s out → any parameter in |
 | `note-stream` | a whole keyboard's worth of notes, left for the receiver to allocate | a keyboard's `notes` → a future `PolySynth` |
-| `gate` | one voice going down and up | a keyboard's `gate` → a future envelope |
+| `gate` | one voice going down and up | a keyboard's `gate` → an `Envelope` |
 
 A fourth, `numeric`, is neither a stream nor an edge: a plain number, held rather than
 sampled, read whenever anyone asks. **`numeric/` carries it**, the third transport beside
@@ -554,14 +556,21 @@ A settled cable drops to `opacity: 0.6`; hovering it brings it back to full with
 inert by default — a settled one opts back in with `pointer-events: stroke`, and carries
 a transparent 14px line for the hit area, since two pixels of stroke is not a target.
 
-**Two refusals today** — a module cannot feed itself, and an in port refuses a kind it
-does not accept. **An in port still holds one cable at a time** — no jack anywhere takes
-two plugs, and summing is what a `Merger` is for — but a second cable arriving
-**replaces** the one already there rather than being refused, which is what a hand would
-do with one plug and one hole. Replugging the cable already in place changes nothing, and
-must not, or the signal would be cut and remade for no reason. A longer cycle, A into B into A, is still allowed,
-and Web Audio drops a feedback loop holding no delay, so that one needs deciding.
+**Three refusals** — a module cannot feed itself, an in port refuses a kind it does not
+accept, and an audio cable cannot close a loop. **An in port still holds one cable at a
+time** — no jack anywhere takes two plugs, and summing is what a `Merger` is for — but a
+second cable arriving **replaces** the one already there rather than being refused, which
+is what a hand would do with one plug and one hole. Replugging the cable already in place
+changes nothing, and must not, or the signal would be cut and remade for no reason.
 Deleting a module takes its cables with it.
+
+**A loop is refused because Web Audio mutes it**, silently and whole, unless something on
+it delays by a render quantum — and a patch that stops sounding with no cable looking
+wrong is worse than a cable that will not land. So a landing cable walks the audio cables
+already on the board, and a path back to its own source refuses it unless a delaying
+module sits on that path. **Only audio counts**: a `numeric` hop is a frame late by
+construction and an event is not a stream at all, so neither can starve the engine, and
+a numeric loop is left alone to iterate.
 
 **An out feeds as many destinations as it likes**, and that is settled rather than
 pending: a rack's one-plug-per-hole is a physical fact with nothing behind it here, and
@@ -576,8 +585,8 @@ custom properties. Only the module's total height is measured, since it is free.
 
 Sources feed a **`Channel`**, several channels meet in a **`Merger`**, and that reaches
 **`Master`**, which reaches the speakers. A `Splitter` runs the other way, one source to
-several destinations at a level each, and an `Amplifier` sits wherever a signal has to be
-made big enough to mean something to a parameter.
+several destinations at a level each; a `VCA` sits wherever a signal's level is something
+else's to decide, and a `Clipper` wherever full scale is to be hit on purpose.
 
 - **`KeyboardModule`** — the only source of note events on the artboard, and the only
   module with more than one out. **No in ports at all**: every control it carries is a
@@ -684,27 +693,31 @@ made big enough to mean something to a parameter.
   voice holds is listed in the controls area, in the bands' own order, which shows the
   whole allocation at once — and under a temperament it doubles as a tuning readout,
   C3 at 130.81 in equal against 130.65 in meantone being visible.
-- **`OscillatorModule`** — `frequency` (Hz, 1-20000) and `detune` (cents, ±1200) as
-  drivable ins, each a slider that clicking its name turns into a number field, and that
-  goes disabled under a cable. **Frequency's slider is
-  logarithmic**, 1 Hz to 20 kHz: a linear one spends four fifths of its travel above
-  4 kHz and leaves the octaves anyone plays in a few pixels wide. It runs on the unit
-  interval and converts on the way out, since its own step is a distance in hertz while
-  the slider travels in decades. **All three start unset**, not at a default: nothing has
-  chosen a base value and no cable drives them, so an empty field says more than a number
-  nobody picked. `volume` sits with the controls instead, for the unit reason above. Tone will still need a number when the node is built — its own constructor
-  defaults are 440 Hz, 0 cents, 0 dB — but that is the audio layer's business, not the
-  interface's. It has no audio input either, being a source. Its non-drivable controls
-  are ordered by how much they decide, and two of them exclude each other:
+- **`VcoModule`** — `frequency` (Hz, 1-20000) and `pitch` as drivable ins, each a slider
+  that clicking its name turns into a number field, and that becomes a reading under a
+  cable. **Frequency's slider is logarithmic**, 1 Hz to 20 kHz: a linear one spends four
+  fifths of its travel above 4 kHz and leaves the octaves anyone plays in a few pixels
+  wide. It runs on the unit interval and converts on the way out, since its own step is a
+  distance in hertz while the slider travels in decades. **Frequency holds 440 rather
+  than starting unset**, being the oscillator's tuning rather than an offset under a
+  cable; `pitch` starts unset, where an empty field says more than a number nobody
+  picked. It has no audio input, being a source, and **no level and no mute**: a
+  numeric-only attenuator is not something a rack VCO carries, and what a signal is worth
+  downstream is a `VCA`'s business.
+
+  **The `pitch` jack is a gain of its own**, multiplying what lands on it by 6000 into
+  cents before it reaches `detune` — scaling lives at the destination jack, so the cable
+  carries full scale and the module knows what its own parameter is counted in. The
+  control in that band is the fine tuning, ±100 cents, and whole semitones are `coarse`'s
+  to carry.
 
   | | | |
   | --- | --- | --- |
   | `type` | `sine`/`square`/`sawtooth`/`triangle`/`custom` | decides the two below |
   | `partials` | 0-32, a slider, 0 reading as `all` | **only when type is not `custom`** |
   | `partials` | comma-separated amplitudes | **only when type is `custom`** |
+  | `coarse` | ±24 semitones, a slider | always |
   | `phase` | 0-360 degrees, a slider | always |
-  | `volume` | dB, -60..+6 | always |
-  | `mute` | boolean | always |
 
   **Tone holds one string where this holds two fields.** A partial count is spelled into
   the type itself — `"sine4"` — and `custom` means the shape is read off the `partials`
@@ -716,45 +729,64 @@ made big enough to mean something to a parameter.
   hundredths), which is drivable and carries its own field, and **`input`**, an audio
   input carrying no control and sitting at the very bottom of the block. **Its level
   meter is on the `output` line**, so what leaves the module and the jack it leaves by
-  are read together. The volume reads two ways like the oscillator's parameters, its name
+  are read together. The volume reads two ways like a `VCO`'s parameters, its name
   being the switch, and its reading carries a `+` only above unity, where the channel
   genuinely adds gain.
 
   **`mute` is not drivable and cannot be made so** — Tone's is a plain boolean accessor,
-  with no `Param` for a cable to reach, on the channel as on the oscillator. Its drivable
-  equivalent is a gain going to zero, which is an envelope's or a `Gain`'s job rather
-  than a checkbox's.
+  with no `Param` for a cable to reach. Its drivable equivalent is a
+  gain going to zero, which is an `Envelope`'s and a `VCA`'s job rather than a
+  checkbox's.
 
-- **`VisualizerModule`** — **its out replicates its in exactly**, a unity gain with an
+- **`ScopeModule`** — **its out replicates its in exactly**, a unity gain with an
   analyser tapped off it, so it reads a patch without altering it the way a scope's thru
   does. It carries **two pairs**, a signal in and out and a gate in and out, rather than
   one pair whose kind follows whatever is plugged into it — which would have been the
   first polymorphic port in the design, and is a trigger jack of its own on real
-  hardware. A gate has no value to plot, only a history, so it reads as the **last six
-  seconds drawn as a band**, newest at the right: open and closed as a word says nothing
-  about a voice being stolen, and this does. Three readings, **shown together rather than chosen between**, because they
+  hardware. A gate has no value to plot, only a history, so it reads as a **band
+  six seconds wide**, newest at the right: open and closed as a word says nothing about a
+  voice being stolen, and this does. **Both timelines are counted in seconds, never in
+  frames** — a frame is 1/60 of a second on one screen, 1/120 on another and a tenth of
+  one in a backgrounded tab, so a strip measured in frames covered a different span on
+  every machine and said so nowhere. Each sample is stamped and leaves by age, a gate bar
+  is as wide as the time it covered, and each strip states its span beside its reading. Three readings, **shown together rather than chosen between**, because they
   answer different signals: `value`, the mean of the waveform buffer, is the whole of a
   control signal where the buffer holds one number and averages to nothing on an audio
   one; the `scope` is what to read an audio signal by; the meter says how loud it is.
   The scope draws straight to its canvas rather than through state — sixty renders a
   second to move a line is work nobody needs done — and is sized in device pixels so a
   two-pixel line is not drawn blurred on a dense screen.
-- **`AmplifierModule`** — one signal in, the same signal out, multiplied. It is two
-  things at once and they are the same thing: the **scaler** that lets a ±1 source reach
-  a parameter counted in cents, and the **voltage-controlled amplifier** an envelope
-  opens and closes — set the gain to 0 and let a cable do the swinging.
+- **`VcaModule`** — one signal in, the same signal out, scaled between silence and unity.
+  It is what an `Envelope` opens and closes: set the gain to 0 and let a cable do the
+  swinging, the control being what the voltage is added to rather than a limit on it.
 
-  **A source here swings ±1 where a parameter is counted in hundreds or thousands** —
-  cents, hertz, decibels — so an oscillator patched straight into another's `detune`
-  moves it by one cent and is inaudible. A rack never has this problem: its voltages are
-  calibrated to its jacks and ours are not, so the gain runs to ±20000 and the field
-  opens as a number, since the useful settings are 1200 and 0.5 rather than anything a
-  slider across forty thousand could land on.
+  **Unity is the ceiling**, whatever the name says: a voltage-controlled amplifier
+  attenuates, louder than the source is `Channel` and `Master`'s business the way it is a
+  rack's mixer and output stage, and inversion is an attenuverter's. The wide range this
+  block once carried belonged to the scaling that now lives at the destination jack.
 
   **Its `gain` is a drivable in and the units do not lie**: `Tone.Gain`'s is a
   `Param<"gain">`, linear on both sides, so a cable adds to the control in the same terms
   rather than through a conversion only one of them goes through. It is the one parameter
   of this kind that needed no numeric jack.
+- **`ClipperModule`** — the ceiling as a block. A rail is what it models: an output stage
+  driven past its supply flattens, and that flattening is the whole of the sound. `drive`
+  is a drivable in and **the one place a block goes above unity**, since pushing a signal
+  into the ceiling is where the harmonics come from and the shaper after it is what
+  brings the output back under. `curve` picks the exact corner or a rounded knee;
+  `oversampling` picks `none`, `2x` or `4x`, a corner folding harmonics back under
+  Nyquist as grit and `4x` being where the cost sits. The curve itself lives in
+  `clipping/`, which `Merger` and `Numeric -> CV` call with no drive at all.
+- **`EnvelopeModule`** — the block that ends a note. A gate says when, this says how, and
+  what comes out is a control voltage between 0 and full scale, so it drives a `VCA`'s
+  gain, a filter's cutoff or a pitch and the patch says which. **`Tone.Envelope` and not
+  `Tone.AmplitudeEnvelope`**: the second is an envelope fused with its own gain stage,
+  sitting in the audio path, which no rack has and which would make the `VCA` beside it
+  redundant. Nothing audio passes through it. Its four stages are plain Tone properties
+  rather than `Param`s, so they are numeric controls — there is nothing for a `connect()`
+  call to reach. It takes a `gate` or a whole `note-stream`, the stream opening on the
+  first note held and closing on the last released, so a second note under the first does
+  not restart the attack.
 - **`SplitterModule`** — one signal to several destinations, each **at its own depth**. A
   plain split would be ceremony, since an out port already feeds as many places as it
   likes; what earns the block is the level on every branch — one modulation source
@@ -766,21 +798,27 @@ made big enough to mean something to a parameter.
 
   **Its out bands carry a control**, which out bands otherwise never do — an out has
   nothing to set, except here, where what it puts out is exactly the thing being set.
-- **`PolyOscillatorModule`** — one set of controls, several oscillators. Every voice is
+- **`PolyVcoModule`** — one set of controls, several oscillators. Every voice is
   the same waveform, the same partials, the same phase and the same detune; only its
-  frequency differs, which is the point — a chord is one instrument played several times
+  pitch differs, which is the point — a chord is one instrument played several times
   over, not several instruments that happen to agree. **Both kinds of out earn their
   place**: `output` is the voices summed, for the common case where a chord goes to one
   channel, and the per-voice outs are what a voice needs the day it has its own envelope
-  and gain. Nothing stops a patch using some of each. Its frequency ins grow the way a
-  merger's inputs do, one free past the last in use.
+  and gain. Nothing stops a patch using some of each. Its pitch ins grow the way a
+  merger's inputs do, one free past the last in use, and each scales what lands on it the
+  way a `VCO`'s does. **It carries no tuning of its own**, every voice being built at
+  concert pitch with no control saying otherwise — parked as a `[WIP]` and owed.
 - **`MergerModule`** — one jack, one cable, so summing is a module rather than a
   property of a port. It carries **one free input past the last one in use**: a cable
   landing on the last free input grows another, cutting one takes back the free inputs
   behind it, and a gap left in the middle stays a gap — so cutting a cable never shifts
   the ones below it onto other bands. Its input count is derived rather than held: the
-  last input in use, plus one. No controls, since a passive sum has no knobs — the levels
-  are on the `Channel` strips feeding it, which is where a desk puts them.
+  last input in use, plus one. **Each input carries its own level and the sum clips at
+  full scale**, which is the active mixer: unity per channel, a knob to set it by, and the
+  rail as the backstop, since two full-scale sources would otherwise reach ±2 with every
+  control untouched. The level is a control rather than a jack because a
+  voltage-controlled level is a `VCA`, which is its own block and belongs before this
+  one.
 - **`MasterModule`** — the last brick before the speakers: it is the module that holds
   `Tone.getDestination()`, so it has **no out port at all**, and its meter sits with its
   controls for want of an out band to hang it from. Fixed at the artboard's corner, never
@@ -819,3 +857,21 @@ subscribe to.
 The artboard opens with a keyboard, an oscillator and a channel already placed,
 which is a convenience rather than a decision — `INITIAL_MODULES` in `App` is one line
 to empty.
+
+# Roadmap
+
+| | scope | what to do |
+| --- | --- | --- |
+| 1 | taxonomy | **Three kinds of block, a visual style each** — REAL (`VCO`, `VCA`, `Master`…), COMPOSED (`PolyVco`), NUMERIC (`Math`, the four converters). A real module takes numeric inputs **without becoming numeric**: a knob being automated breaks nothing |
+| 2 | modules | **Go up the chain**, each designed when it is wanted rather than ahead of it, and each built from Tone's *components* tier rather than `Tone.Synth` so the modular metaphor stays literal. Filter, LFO and noise first. Then a **`Delay`**, which `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the list is empty, so every audio loop is refused until one exists. Then a **`Limiter`**, the honest form of the fit-the-signal-in option: a static scale is `IN / peak` in a `Math` block already, so what is missing is the one that tracks the peak and reduces gain over an attack and a release. And the three colors the `Clipper` does not cover, each a chosen component rather than a ceiling being hit: **`Overdrive`**, whose knee is a curve because diodes conduct gradually, **`Saturator`**, which compresses peaks progressively from well below full scale the way tape and a transformer do, and **`Wavefolder`**, which reflects the signal back down instead of flattening it, so one cycle comes out with several peaks |
+| 3 | modules | **`PolyVco` has no tuning of its own.** Every voice is built at concert pitch and no control says otherwise, where a `VCO` carries its own — so one shared tuning control is owed, which is what makes a pitch cable read against something |
+| 4 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
+| 5 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of `VCO` + `Envelope` + `VCA`, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
+
+**The modular pass closed on 2026-12-08**, and what it settled is described above rather
+than here: the `Clipper` and the curve every ceiling calls, the `Envelope` that ends a
+note, `Amplifier` → `VCA` at unity, `Oscillator` → `VCO` without level or mute,
+`Visualizer` → `Scope`, scaling moved into the destination jack, coarse tuning in
+semitones, a pitch cable carrying an interval, and the reference narrowed to 400-480 Hz
+with a jack of its own. The scope's timelines became time-based and `canConnect` stopped
+allowing audio loops in the same pass.
