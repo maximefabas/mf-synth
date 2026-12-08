@@ -44,3 +44,13 @@ export function clippingCurve (curveKind: ClippingCurveKind): Float32Array {
   }
   return curve
 }
+
+/** What a `WaveShaper` offers against the aliasing a corner produces: harmonics past
+ * Nyquist fold back as grit, and running the shaper at two or four times the rate pushes
+ * them up out of the way. A safety clamp wants `none`, a driven clipper `4x`, and the
+ * cost sits entirely in the last of those. */
+export const OVERSAMPLINGS: OverSampleType[] = ['none', '2x', '4x']
+
+export function isOversampling (value: string): value is OverSampleType {
+  return OVERSAMPLINGS.includes(value as OverSampleType)
+}
