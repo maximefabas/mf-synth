@@ -118,34 +118,6 @@ and no third argument, so `disableNormalization` stays false and the engine norm
 waveform to a peak of about 1 whatever the partials say. Losing `volume` leaves nothing
 else on the block that could push it over.
 
-## A pitch cable
-
-**A pitch cable carries an interval, 0.2 per octave.** It once carried hertz — a constant
-sitting at 440 for an A4, a true CV in every respect but its scale, and 440 is through the
-ceiling by a factor of four hundred; patched anywhere other than a `VCO` it was a DC
-offset that pinned the output to full scale. Hertz is non-linear in pitch besides, so a
-`Math` block adding a constant transposed by a different interval in each register and an
-LFO's vibrato thinned out as the note rose. So a pitch cable carries **an interval from
-the reference**, exponential through `detune` and therefore linear in pitch: **0.0 at the
-reference, 0.2 per octave, 1/60 per semitone**, and the destination jack multiplies by
-6000 into cents. Full scale is
-then **the audible ten octaves**, 20 Hz to 20 kHz being 9.97 of them — not the MIDI range,
-which is 10.583 and whose bottom nine semitones, 8 to 13 Hz, therefore fall outside ±1
-inaudibly. A pitch jack clamping behaves the way a hardware VCO does at the end of its
-range: the note stops rising.
-
-**Which leaves two anchors, and that is the hardware's own arrangement.** A cable adds to
-the parameter it lands on, so a pitch cable into `detune` is read *relative to* the
-`VCO`'s own `frequency`: the keyboard's `reference` decides which note is 0.0, and each
-oscillator's knob decides what frequency 0.0 comes out as. Tune a `VCO` to 300 Hz and a
-keyboard patched into it plays every interval correctly around a wrong absolute pitch —
-which is how two of them end up a fifth apart, or a few cents off each other, from one
-keyboard. The knob is therefore the oscillator's tuning rather than an
-offset, **and it defaults to 440**, so a fresh block sounds on its own and a keyboard
-patched into it is in tune at once. The reference travels in the interval, which is what
-keeps that control meaningful once the cable stops carrying hertz: a keyboard set to 432
-plays flat against an oscillator tuned to concert pitch, the way a master tune does.
-
 ## No Tone.js shorthands
 
 **Tone objects are written out in full.** Its constructors accept both a positional
@@ -211,8 +183,8 @@ signal would, its `gate` is an event and waits for an envelope. Both halves of o
 patched separately, which is also what makes polyphony N copies of the whole chain rather
 than one box.
 
-**That pitch voltage is an interval, not a frequency** — 0.2 per octave from the
-reference, as « A pitch cable » above describes. It reads against the rule that a cable **sums** with the parameter's base
+**That pitch voltage is a frequency in hertz**, and it connects into a `VCO`'s
+`frequency` as any signal would. It reads against the rule that a cable **sums** with the parameter's base
 value: the cable says how far from the reference the note is, and the control beside it
 becomes a tuning offset in the same units, which is what the knob does on a hardware
 oscillator. The sensible base under a pitch cable is therefore 0.
@@ -335,8 +307,7 @@ and nothing else in the application touches Web Audio.
 
 **An unset drivable parameter is zero**, not a default nobody picked — and zero is also
 the right base under a cable, since Web Audio sums the two. **A `VCO`'s frequency is the
-exception**: it is the oscillator's tuning rather than an offset under a cable, so it
-holds 440 and a fresh block sounds.
+exception**: it holds 440 so that a block nobody has tuned still sounds.
 
 **A released voice keeps the pitch it was last given**, as a keyboard's CV out does: it
 is the gate that says a note has ended, not the pitch going anywhere. So **a `VCO` wired
@@ -424,7 +395,7 @@ they stop being controls the way a number field does — `components/ChoiceField
 the chosen option as plain text, `components/ToggleField/` shows `on` or `off`. A box
 nobody can tick is worse than no box.
 
-So: a `VCO`'s `type`, `partials`, `phase` and `coarse`; an `Envelope`'s four stages; a
+So: a `VCO`'s `type`, `partials`, `phase`, `coarse` and `fine`; an `Envelope`'s four stages; a
 `Clipper`'s `curve` and `oversampling`; the keyboard's `voices`, `priority`, `overflow`,
 `octave`, `velocity`, `retrigger`, `temperament`, `root` and `reference`; a channel's
 `volume` and `mute`; the master's `volume`, `balance` and `mute`.
@@ -453,7 +424,7 @@ otherwise reach for a cable, so the jack beside it keeps its own meaning. In sli
 form, the reading sits between the slider and the unit, fixed at the width of the
 longest figure the bounds can produce so the slider never resizes mid-drag.
 `components/ParameterField/` is that control, and it is the same one in a parameter band
-and in a controls band — `frequency` and `pitch` on a `VCO`, its `coarse`, its `phase`
+and in a controls band — `frequency` on a `VCO`, its `coarse`, its `fine`, its `phase`
 and its `partials` count, and the channel's `volume`. It takes no unit where the
 figure stands on its own, or where what follows it belongs to the module: `partials`
 reads `all` at 0, which is a meaning rather than a unit.
@@ -693,23 +664,20 @@ else's to decide, and a `Clipper` wherever full scale is to be hit on purpose.
   voice holds is listed in the controls area, in the bands' own order, which shows the
   whole allocation at once — and under a temperament it doubles as a tuning readout,
   C3 at 130.81 in equal against 130.65 in meantone being visible.
-- **`VcoModule`** — `frequency` (Hz, 1-20000) and `pitch` as drivable ins, each a slider
-  that clicking its name turns into a number field, and that becomes a reading under a
-  cable. **Frequency's slider is logarithmic**, 1 Hz to 20 kHz: a linear one spends four
+- **`VcoModule`** — `frequency` (Hz, 1-20000) as its one drivable in, a slider that
+  clicking its name turns into a number field, and that becomes a reading under a cable. **Frequency's slider is logarithmic**, 1 Hz to 20 kHz: a linear one spends four
   fifths of its travel above 4 kHz and leaves the octaves anyone plays in a few pixels
   wide. It runs on the unit interval and converts on the way out, since its own step is a
-  distance in hertz while the slider travels in decades. **Frequency holds 440 rather
-  than starting unset**, being the oscillator's tuning rather than an offset under a
-  cable; `pitch` starts unset, where an empty field says more than a number nobody
-  picked. It has no audio input, being a source, and **no level and no mute**: a
+  distance in hertz while the slider travels in decades. **It holds 440 rather than
+  starting unset**, so a block nobody has tuned still sounds. It has no audio input,
+  being a source, and **no level and no mute**: a
   numeric-only attenuator is not something a rack VCO carries, and what a signal is worth
   downstream is a `VCA`'s business.
 
-  **The `pitch` jack is a gain of its own**, multiplying what lands on it by 6000 into
-  cents before it reaches `detune` — scaling lives at the destination jack, so the cable
-  carries full scale and the module knows what its own parameter is counted in. The
-  control in that band is the fine tuning, ±100 cents, and whole semitones are `coarse`'s
-  to carry.
+  **`coarse` and `fine` sit with the controls, not on a jack.** They are the
+  oscillator's tuning — whole semitones and a hundred cents each way — rather than
+  something a patch drives, and whether a `VCO` wants a pitch jack of its own, to bend a
+  note a keyboard is already deciding, is not settled.
 
   | | | |
   | --- | --- | --- |
@@ -717,6 +685,7 @@ else's to decide, and a `Clipper` wherever full scale is to be hit on purpose.
   | `partials` | 0-32, a slider, 0 reading as `all` | **only when type is not `custom`** |
   | `partials` | comma-separated amplitudes | **only when type is `custom`** |
   | `coarse` | ±24 semitones, a slider | always |
+  | `fine` | ±100 cents, a slider | always |
   | `phase` | 0-360 degrees, a slider | always |
 
   **Tone holds one string where this holds two fields.** A partial count is spelled into
@@ -862,16 +831,24 @@ to empty.
 
 | | scope | what to do |
 | --- | --- | --- |
-| 1 | taxonomy | **Three kinds of block, a visual style each** — REAL (`VCO`, `VCA`, `Master`…), COMPOSED (`PolyVco`), NUMERIC (`Math`, the four converters). A real module takes numeric inputs **without becoming numeric**: a knob being automated breaks nothing |
-| 2 | modules | **Go up the chain**, each designed when it is wanted rather than ahead of it, and each built from Tone's *components* tier rather than `Tone.Synth` so the modular metaphor stays literal. Filter, LFO and noise first. Then a **`Delay`**, which `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the list is empty, so every audio loop is refused until one exists. Then a **`Limiter`**, the honest form of the fit-the-signal-in option: a static scale is `IN / peak` in a `Math` block already, so what is missing is the one that tracks the peak and reduces gain over an attack and a release. And the three colors the `Clipper` does not cover, each a chosen component rather than a ceiling being hit: **`Overdrive`**, whose knee is a curve because diodes conduct gradually, **`Saturator`**, which compresses peaks progressively from well below full scale the way tape and a transformer do, and **`Wavefolder`**, which reflects the signal back down instead of flattening it, so one cycle comes out with several peaks |
-| 3 | modules | **`PolyVco` has no tuning of its own.** Every voice is built at concert pitch and no control says otherwise, where a `VCO` carries its own — so one shared tuning control is owed, which is what makes a pitch cable read against something |
+| 1 | jacks | **A jack and its control cover the same amplitude, and one excludes the other.** A cable carries ±1, so the jack maps −1 onto the control's minimum and +1 onto its maximum, following the control's own scale — logarithmic on a frequency as the slider is. **Driven, the control is out of the picture**, not summed with: Web Audio adds a connected signal to a parameter's intrinsic value, so a driven jack has to zero that base and put it back when the cable leaves. The numeric field keeps showing the converted figure — hertz, cents, degrees — never ±1. This is what makes a patch legible: what a cable can reach is exactly what the slider beside it can reach, and nothing happens behind it |
+| 2 | taxonomy | **Three kinds of block, a visual style each** — REAL (`VCO`, `VCA`, `Master`…), COMPOSED (`PolyVco`), NUMERIC (`Math`, the four converters). A real module takes numeric inputs **without becoming numeric**: a knob being automated breaks nothing |
+| 3 | modules | **Go up the chain**, each designed when it is wanted rather than ahead of it, and each built from Tone's *components* tier rather than `Tone.Synth` so the modular metaphor stays literal. Filter, LFO and noise first. Then a **`Delay`**, which `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the list is empty, so every audio loop is refused until one exists. Then a **`Limiter`**, the honest form of the fit-the-signal-in option: a static scale is `IN / peak` in a `Math` block already, so what is missing is the one that tracks the peak and reduces gain over an attack and a release. And the three colors the `Clipper` does not cover, each a chosen component rather than a ceiling being hit: **`Overdrive`**, whose knee is a curve because diodes conduct gradually, **`Saturator`**, which compresses peaks progressively from well below full scale the way tape and a transformer do, and **`Wavefolder`**, which reflects the signal back down instead of flattening it, so one cycle comes out with several peaks |
 | 4 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
 | 5 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of `VCO` + `Envelope` + `VCA`, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
 
 **The modular pass closed on 2026-12-08**, and what it settled is described above rather
 than here: the `Clipper` and the curve every ceiling calls, the `Envelope` that ends a
 note, `Amplifier` → `VCA` at unity, `Oscillator` → `VCO` without level or mute,
-`Visualizer` → `Scope`, scaling moved into the destination jack, coarse tuning in
-semitones, a pitch cable carrying an interval, and the reference narrowed to 400-480 Hz
-with a jack of its own. The scope's timelines became time-based and `canConnect` stopped
-allowing audio loops in the same pass.
+`Visualizer` → `Scope`, coarse and fine tuning in semitones and cents, and the reference
+narrowed to 400-480 Hz with a jack of its own. The scope's timelines became time-based
+and `canConnect` stopped allowing audio loops in the same pass.
+
+**Two things from that pass were taken back out the same day.** A pitch cable carrying an
+interval, and a `VCO` whose two pitch jacks summed with their controls instead of
+replacing them: both were opaque — a jack reaching ten octaves beside a slider reaching a
+semitone, and a reading that answered for the knob while the cable did the work. A
+keyboard's pitch out carries hertz into a `VCO`'s `frequency`, as it did before, and row 1
+above is the rule that settles what a jack may do at all. **Whether a `VCO` wants a pitch
+or detune jack of its own** — to bend a note a keyboard is already deciding — waits for
+that rule rather than coming before it.
