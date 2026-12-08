@@ -57,11 +57,11 @@ const MAX_COARSE_SEMITONES = 24
 const DEFAULT_COARSE_SEMITONES = 0
 const CENTS_PER_SEMITONE = 100
 
-type PortId = 'frequency' | 'detune'
+type PortId = 'frequency' | 'pitch'
 
 const DEFAULT_PORT_DISPLAYS: Record<PortId, ParameterDisplay> = {
   frequency: 'range',
-  detune: 'range'
+  pitch: 'range'
 }
 
 /** Tone spells the waveform and its partial count into one string — `sine4` — and reads
@@ -128,7 +128,7 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
     }
   })
   const drivenFrequency = useDrivenPortValue(moduleId, 'frequency', frameProps.isPortDriven('frequency'))
-  const drivenDetune = useDrivenPortValue(moduleId, 'detune', frameProps.isPortDriven('detune'))
+  const drivenPitch = useDrivenPortValue(moduleId, 'pitch', frameProps.isPortDriven('pitch'))
 
   useEffect(() => {
     const oscillator = new Tone.Oscillator({ frequency: DEFAULT_FREQUENCY_HERTZ, type: DEFAULT_OSCILLATOR_TYPE })
@@ -141,7 +141,7 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
     detuneScalerRef.current = detuneScaler
     registerModuleAudio(moduleId, {
       outputs: { [OUTPUT_PORT_ID]: oscillator },
-      inputs: { frequency: oscillator.frequency, detune: detuneScaler }
+      inputs: { frequency: oscillator.frequency, pitch: detuneScaler }
     })
     return () => {
       unregisterModuleAudio(moduleId)
@@ -213,10 +213,10 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
         />
       },
       {
-        id: 'detune',
-        name: 'detune',
+        id: 'pitch',
+        name: 'pitch',
         accepts: ['signal'],
-        onNameClicked: () => togglePortDisplay('detune'),
+        onNameClicked: () => togglePortDisplay('pitch'),
         control: <ParameterField
           value={detuneCents}
           min={MIN_DETUNE_CENTS}
@@ -224,8 +224,8 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           step={1}
           unit='cents'
           showsPositiveSign
-          display={portDisplays.detune}
-          drivenValue={drivenDetune}
+          display={portDisplays.pitch}
+          drivenValue={drivenPitch}
           unsetSliderValue={0}
           onChanged={setDetuneCents}
         />

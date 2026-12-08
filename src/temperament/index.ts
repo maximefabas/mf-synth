@@ -54,12 +54,29 @@ export const FULL_SCALE_PER_OCTAVE = 0.2
  * between the two. */
 export const CENTS_PER_FULL_SCALE = CENTS_PER_OCTAVE / FULL_SCALE_PER_OCTAVE
 
+/** What an interval of 0.0 is measured against, so that the reference control can move
+ * off it and carry every note with it. */
+export const CONCERT_PITCH_HERTZ = 440
+
 export const MIN_REFERENCE_FREQUENCY_HERTZ = 380
 export const MAX_REFERENCE_FREQUENCY_HERTZ = 500
-export const DEFAULT_REFERENCE_FREQUENCY_HERTZ = 440
+export const DEFAULT_REFERENCE_FREQUENCY_HERTZ = CONCERT_PITCH_HERTZ
 
 function degreeAboveRoot (noteNumber: number, rootPitchClass: number): number {
   return (((noteNumber - rootPitchClass) % 12) + 12) % 12
+}
+
+function centsFromReference (
+  noteNumber: number,
+  temperament: Temperament,
+  rootPitchClass: number
+): number {
+  const centOffsets = TEMPERAMENT_CENT_OFFSETS[temperament]
+  const noteOffset = centOffsets[degreeAboveRoot(noteNumber, rootPitchClass)] ?? 0
+  const referenceOffset = centOffsets[degreeAboveRoot(REFERENCE_MIDI_NOTE_NUMBER, rootPitchClass)] ?? 0
+  return ((noteNumber - REFERENCE_MIDI_NOTE_NUMBER) * 100)
+    + noteOffset
+    - referenceOffset
 }
 
 /** The absolute anchor `mf-tools/music` deliberately does not hold, since it stays
@@ -71,11 +88,26 @@ export function noteNumberToFrequency (
   rootPitchClass: number,
   referenceFrequencyHertz: number
 ): number {
-  const centOffsets = TEMPERAMENT_CENT_OFFSETS[temperament]
-  const noteOffset = centOffsets[degreeAboveRoot(noteNumber, rootPitchClass)] ?? 0
-  const referenceOffset = centOffsets[degreeAboveRoot(REFERENCE_MIDI_NOTE_NUMBER, rootPitchClass)] ?? 0
-  const centsFromReference = ((noteNumber - REFERENCE_MIDI_NOTE_NUMBER) * 100)
-    + noteOffset
-    - referenceOffset
-  return referenceFrequencyHertz * Math.pow(2, centsFromReference / CENTS_PER_OCTAVE)
+  const cents = centsFromReference(noteNumber, temperament, rootPitchClass)
+  return referenceFrequencyHertz * Math.pow(2, cents / CENTS_PER_OCTAVE)
+}
+
+/** What a pitch cable actually carries: a distance from concert pitch in full-scale
+ * units, never a frequency. A frequency would make a cable's arithmetic lie — the same
+ * number of hertz is an octave in one register and a fifth in the next — where an
+ * interval adds the way intervals do, so a transpose is a constant and an oscillator's
+ * own tuning stays its own.
+ *
+ * **The reference travels in it**, which is what keeps that control meaningful once the
+ * cable stops carrying hertz: a keyboard set to 432 plays flat against an oscillator
+ * tuned to concert pitch, the way a master tune does. */
+export function noteNumberToPitchInterval (
+  noteNumber: number,
+  temperament: Temperament,
+  rootPitchClass: number,
+  referenceFrequencyHertz: number
+): number {
+  const cents = centsFromReference(noteNumber, temperament, rootPitchClass)
+  const referenceCents = CENTS_PER_OCTAVE * Math.log2(referenceFrequencyHertz / CONCERT_PITCH_HERTZ)
+  return (cents + referenceCents) / CENTS_PER_FULL_SCALE
 }

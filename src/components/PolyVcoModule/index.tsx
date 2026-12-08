@@ -28,6 +28,7 @@ import {
   OUTPUT_PORT_NAME
 } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
+import { CENTS_PER_FULL_SCALE } from '../../temperament/index.js'
 import './styles.css'
 
 const c = clss('poly-vco-module')
@@ -37,16 +38,16 @@ const DEFAULT_PARTIAL_COUNT = 0
 const DEFAULT_PARTIALS = '1, 0.5, 0.25'
 const DEFAULT_PHASE_DEGREES = 0
 
-const MIN_FREQUENCY_HERTZ = 1
-const MAX_FREQUENCY_HERTZ = 20000
-const UNSET_SLIDER_FREQUENCY_HERTZ = 440
+// [WIP] Every voice is tuned to concert pitch and no control says otherwise, where a
+// `VCO` carries its own tuning. One shared tuning control is owed here.
+const DEFAULT_FREQUENCY_HERTZ = 440
 
-const MIN_DETUNE_CENTS = -1200
-const MAX_DETUNE_CENTS = 1200
+const MIN_DETUNE_CENTS = -100
+const MAX_DETUNE_CENTS = 100
 
 
-function voiceFrequencyPortId (voiceIndex: number): string {
-  return `frequency-${voiceIndex}`
+function voicePitchPortId (voiceIndex: number): string {
+  return `pitch-${voiceIndex}`
 }
 
 function voiceOutputPortId (voiceIndex: number): string {
@@ -77,7 +78,7 @@ type Settings = {
 }
 
 /** One set of controls, several oscillators. Every voice is the same waveform, the same
- * partials, the same phase and the same detune — only its frequency differs — which is
+ * partials, the same phase and the same detune — only its pitch differs — which is
  * the whole point: a chord is one instrument played several times over, not several
  * instruments that happen to agree.
  *
@@ -85,7 +86,7 @@ type Settings = {
  * case where a chord goes to one channel; the per-voice outs are what a voice needs the
  * day it has its own envelope and gain. Nothing stops a patch using some of each.
  *
- * A frequency in grows the way a merger's inputs do: one free past the last in use. */
+ * A pitch in grows the way a merger's inputs do: one free past the last in use. */
 export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [oscillatorType, setOscillatorType] = useState(loaded?.oscillatorType ?? DEFAULT_OSCILLATOR_TYPE)
@@ -101,11 +102,11 @@ export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const oscillatorsRef = useRef<Tone.Oscillator[]>([])
   const { moduleId } = frameProps
 
-  const drivenFrequencies = Array.from(
+  const drivenPitches = Array.from(
     { length: voiceCount },
-    (unusedValue, voiceIndex) => frameProps.isPortDriven(voiceFrequencyPortId(voiceIndex))
+    (unusedValue, voiceIndex) => frameProps.isPortDriven(voicePitchPortId(voiceIndex))
   )
-  const requiredVoiceCount = drivenFrequencies.lastIndexOf(true) + 2
+  const requiredVoiceCount = drivenPitches.lastIndexOf(true) + 2
 
   useEffect(() => {
     if (requiredVoiceCount !== voiceCount) setVoiceCount(requiredVoiceCount)
@@ -114,21 +115,34 @@ export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
   useEffect(() => {
     const summingGain = new Tone.Gain(1)
     const oscillators = Array.from({ length: voiceCount }, () => {
-      const oscillator = new Tone.Oscillator({ frequency: 0, type: DEFAULT_OSCILLATOR_TYPE })
+      const oscillator = new Tone.Oscillator({
+        frequency: DEFAULT_FREQUENCY_HERTZ,
+        type: DEFAULT_OSCILLATOR_TYPE
+      })
       oscillator.connect(summingGain)
       oscillator.start()
       return oscillator
     })
+    // A voice's jack scales what lands on it the way a `VCO`'s does: an interval arrives
+    // and the cents behind it are the module's own business.
+    const pitchScalers = oscillators.map(oscillator => {
+      const pitchScaler = new Tone.Gain(CENTS_PER_FULL_SCALE)
+      pitchScaler.connect(oscillator.detune)
+      return pitchScaler
+    })
     oscillatorsRef.current = oscillators
     const outputs: Record<string, Tone.ToneAudioNode> = { [OUTPUT_PORT_ID]: summingGain }
-    const inputs: Record<string, Tone.Signal<'frequency'>> = {}
+    const inputs: Record<string, Tone.Gain> = {}
     oscillators.forEach((oscillator, voiceIndex) => {
       outputs[voiceOutputPortId(voiceIndex)] = oscillator
-      inputs[voiceFrequencyPortId(voiceIndex)] = oscillator.frequency
+    })
+    pitchScalers.forEach((pitchScaler, voiceIndex) => {
+      inputs[voicePitchPortId(voiceIndex)] = pitchScaler
     })
     registerModuleAudio(moduleId, { outputs, inputs })
     return () => {
       unregisterModuleAudio(moduleId)
+      pitchScalers.forEach(pitchScaler => pitchScaler.dispose())
       oscillators.forEach(oscillator => oscillator.dispose())
       summingGain.dispose()
       oscillatorsRef.current = []
@@ -154,7 +168,7 @@ export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
 
   const outBands: ModuleOutBand[] = [
     { ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] },
-    ...drivenFrequencies.map((unusedValue, voiceIndex) => ({
+    ...drivenPitches.map((unusedValue, voiceIndex) => ({
       ports: [{
         id: voiceOutputPortId(voiceIndex),
         name: `voice ${voiceIndex + 1}`,
@@ -163,9 +177,9 @@ export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
     }))
   ]
 
-  const inPorts: ModuleInPort[] = drivenFrequencies.map((unusedValue, voiceIndex) => ({
-    id: voiceFrequencyPortId(voiceIndex),
-    name: `frequency ${voiceIndex + 1}`,
+  const inPorts: ModuleInPort[] = drivenPitches.map((unusedValue, voiceIndex) => ({
+    id: voicePitchPortId(voiceIndex),
+    name: `pitch ${voiceIndex + 1}`,
     accepts: ['signal']
   }))
 
@@ -256,7 +270,7 @@ export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
       </div>
       <div className={c('control')}>
         <span className={c('control-name')}>voices</span>
-        <span>{drivenFrequencies.filter(isDriven => isDriven).length}</span>
+        <span>{drivenPitches.filter(isDriven => isDriven).length}</span>
       </div>
     </div>
   </SynthModule>
