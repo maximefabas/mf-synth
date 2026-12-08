@@ -853,6 +853,9 @@ to empty.
 | 2 | modules | **Go up the chain**, each designed when it is wanted rather than ahead of it, and each built from Tone's *components* tier rather than `Tone.Synth` so the modular metaphor stays literal. Filter, LFO and noise first. Then a **`Delay`**, which `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the list is empty, so every audio loop is refused until one exists. Then a **`Limiter`**, the honest form of the fit-the-signal-in option: a static scale is `IN / peak` in a `Math` block already, so what is missing is the one that tracks the peak and reduces gain over an attack and a release. And the three colors the `Clipper` does not cover, each a chosen component rather than a ceiling being hit: **`Overdrive`**, whose knee is a curve because diodes conduct gradually, **`Saturator`**, which compresses peaks progressively from well below full scale the way tape and a transformer do, and **`Wavefolder`**, which reflects the signal back down instead of flattening it, so one cycle comes out with several peaks |
 | 3 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
 | 4 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of `VCO` + `Envelope` + `VCA`, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
+| 5 | jacks | **The booleans are still numeric**, and a gate already is a boolean here: `Channel.mute`, `Master.mute` and `Keyboard.retrigger` are owed a gate jack rather than a CV one with a threshold baked in at 0. What is missing for an LFO to reach one is a **`CvToGate`** comparator — a threshold and a hysteresis, so a slow sweep does not chatter on the crossing — and its mirror `GateToCv`. Decided on 2026-12-09, not started |
+| 6 | jacks | **Parameters with no jack at all**, which look like oversights rather than decisions: `Merger`'s and `Splitter`'s per-input levels, `Scope`'s two numeric bounds, and `PolyVco`'s `partials`, `phase` and `detune` — three continuous `Param`s with nothing on them |
+| 7 | voices | **Shrinking a keyboard's voice count strands the cables plugged into the voices that vanish.** `voiceCount` disposes every voice `Signal` and rewrites the out-port list, and nothing prunes the connections that pointed at what is gone |
 
 **The modular pass closed on 2026-12-08**, and what it settled is described above rather
 than here: the `Clipper` and the curve every ceiling calls, the `Envelope` that ends a
@@ -866,6 +869,17 @@ first attempt had quietly made a cable sum with the control beside it: a cable c
 -1 to +1 and nothing else, the jack converts through the parameter's own `ControlScale`,
 the slider travels in full scale and converts through the same one, and a cable and a
 control never both reach a parameter. It is written in [`CLAUDE.md`](./CLAUDE.md), which
-is the file to read before touching a drivable parameter. **Whether a `VCO` wants a pitch
-or detune jack of its own** — to bend a note a keyboard is already deciding — is open, and
-is now a question about adding a second parameter rather than about what one jack means.
+is the file to read before touching a drivable parameter.
+
+**Ten parameters moved from numeric to CV on 2026-12-09**, which is every continuous one
+that could go: a `VCO`'s `coarse`, `fine` and `phase`, an `Envelope`'s four stages, a
+`Keyboard`'s `velocity` and `reference`, and the `Master`'s `balance`. Two things came out
+of it and both are in `CLAUDE.md` — a **sampled jack** for the parameters no `Param`
+stands behind, reading the same `ControlScale` a shaper jack would, and the rule for **two
+parameters landing on one `Param`**, each speaking once. It also answered the question
+this paragraph used to leave open: a `VCO` bends a note a keyboard is deciding through
+`coarse` and `fine`, which now take cables of their own, and `frequency` is untouched.
+
+Fifteen parameters stay numeric and that is the arrangement, not a backlog: the ten
+discrete ones, the two volumes deliberately kept awkward to reach, and the three booleans
+of row 5, which are owed a gate rather than a CV.

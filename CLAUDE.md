@@ -21,14 +21,10 @@ is:
 | `createControlJack` | a `Param` — a frequency, a gain, a detune | a `WaveShaper` whose curve comes from the `ControlScale`, summed into the `Param` |
 | `createSampledControlJack` | a plain JS property — an envelope stage, a phase | a node that goes nowhere; `useDrivenControlValue` taps the cable's source once a frame and the number goes through the setter |
 
-**Both read the same `ControlScale`**, so the two kinds of jack promise exactly the same
-amplitude and a reader never has to know which one a parameter got. A shaper clamps its
-own input, so a cable cannot leave the scale however hard it is driven; the sampled one
-clamps in `valueAtFullScale`.
-
-A sampled jack is a **control rate** and that is the whole of what it gives up. Nobody
-modulates an attack time at audio rate, which is why the parameters that have no `Param`
-are also the parameters that never needed one.
+Neither can leave the scale: a shaper clamps its own input, and the sampled one clamps in
+`valueAtFullScale`. What a sampled jack gives up is the rate, and that is all — nobody
+modulates an attack time at audio rate, which is why the parameters with no `Param` are
+also the ones that never needed one.
 
 **The jack and the control beside it cover exactly the same amplitude**, because both are
 read through that same `ControlScale`:
