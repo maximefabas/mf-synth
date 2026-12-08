@@ -74,6 +74,7 @@ import {
 } from '../../voices/index.js'
 import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
+import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('keyboard-module')
@@ -98,6 +99,35 @@ const MAX_VELOCITY = 127
 
 const MIN_MIDI_NOTE_NUMBER = 0
 const MAX_MIDI_NOTE_NUMBER = 127
+
+const VOICE_COUNT_SCALE: ControlScale = {
+  min: MIN_VOICE_COUNT,
+  max: MAX_VOICE_COUNT,
+  curve: 'linear',
+  step: 1
+}
+
+const OCTAVE_SHIFT_SCALE: ControlScale = {
+  min: MIN_OCTAVE_SHIFT,
+  max: MAX_OCTAVE_SHIFT,
+  curve: 'linear',
+  step: 1
+}
+
+const VELOCITY_SCALE: ControlScale = {
+  min: MIN_VELOCITY,
+  max: MAX_VELOCITY,
+  curve: 'linear',
+  step: 1
+}
+
+const REFERENCE_SCALE: ControlScale = {
+  min: MIN_REFERENCE_FREQUENCY_HERTZ,
+  max: MAX_REFERENCE_FREQUENCY_HERTZ,
+  curve: 'linear',
+  step: 1,
+  unit: 'Hz at A4'
+}
 
 /** An octave shortcut reaches past the control's own range — that is the point of it,
  * the keyboard getting wider rather than moving — so the note it lands on is the one
@@ -496,10 +526,8 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           voices
         </button>
         <ParameterField
+          controlScale={VOICE_COUNT_SCALE}
           value={voiceCount}
-          min={MIN_VOICE_COUNT}
-          max={MAX_VOICE_COUNT}
-          step={1}
           display={voiceCountDisplay}
           drivenValue={numericValues.voices ?? null}
           unsetSliderValue={DEFAULT_VOICE_COUNT}
@@ -535,10 +563,8 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           octave
         </button>
         <ParameterField
+          controlScale={OCTAVE_SHIFT_SCALE}
           value={octaveShift}
-          min={MIN_OCTAVE_SHIFT}
-          max={MAX_OCTAVE_SHIFT}
-          step={1}
           showsPositiveSign
           display={octaveShiftDisplay}
           drivenValue={numericValues.octave ?? null}
@@ -555,10 +581,8 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           velocity
         </button>
         <ParameterField
+          controlScale={VELOCITY_SCALE}
           value={velocity}
-          min={MIN_VELOCITY}
-          max={MAX_VELOCITY}
-          step={1}
           display={velocityDisplay}
           drivenValue={numericValues.velocity ?? null}
           unsetSliderValue={DEFAULT_VELOCITY}
@@ -604,11 +628,8 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           reference
         </button>
         <ParameterField
+          controlScale={REFERENCE_SCALE}
           value={referenceFrequency}
-          min={MIN_REFERENCE_FREQUENCY_HERTZ}
-          max={MAX_REFERENCE_FREQUENCY_HERTZ}
-          step={1}
-          unit='Hz at A4'
           display={referenceFrequencyDisplay}
           drivenValue={numericValues.reference ?? null}
           unsetSliderValue={DEFAULT_REFERENCE_FREQUENCY_HERTZ}

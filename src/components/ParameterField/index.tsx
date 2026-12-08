@@ -1,17 +1,23 @@
 import { type JSX } from 'preact'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
+import {
+  type ControlScale,
+  FULL_SCALE_MAXIMUM,
+  FULL_SCALE_MINIMUM,
+  fullScaleOfValue,
+  valueAtFullScale
+} from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('parameter-field')
 
 export type ParameterDisplay = 'number' | 'range'
 
-export type ParameterScale = 'linear' | 'logarithmic'
-
-/** A logarithmic slider cannot run on the parameter's own step — that step is a
- * distance in hertz while the slider travels in decades — so it runs on the unit
- * interval and converts on the way out. */
-const LOGARITHMIC_SLIDER_STEP = 0.001
+/** **A slider travels in full scale, exactly as a cable does**, and the same conversion
+ * turns its position into the parameter's own terms. Twenty thousand positions is six
+ * tenths of a cent across a ten-octave control, so one resolution serves every scale and
+ * nothing has to be tuned per control. */
+const FULL_SCALE_SLIDER_STEP = 0.0001
 
 const UNSET_VALUE_READING = '—'
 
@@ -32,33 +38,15 @@ function formatValue (value: number, showsPositiveSign: boolean, decimalPlaces: 
   return `${showsPositiveSign && value > 0 ? '+' : ''}${value.toFixed(decimalPlaces)}`
 }
 
-function logarithmicSliderPositionOf (value: number, min: number, max: number): number {
-  const clamped = Math.min(max, Math.max(min, value))
-  return Math.log(clamped / min) / Math.log(max / min)
-}
-
-function valueAtLogarithmicSliderPosition (
-  position: number,
-  min: number,
-  max: number,
-  step: number
-): number {
-  const raw = min * Math.pow(max / min, position)
-  return Math.min(max, Math.max(min, Math.round(raw / step) * step))
-}
-
 type Props = {
   value: number | null
-  min: number
-  max: number
-  step: number
-  /** Left out where the figure stands on its own, or where what follows it is the
-   * module's own business rather than a unit. */
-  unit?: string
-  display: ParameterDisplay
-  scale?: ParameterScale
+  /** The parameter's own terms, and the one thing both the slider and the jack behind it
+   * are read through. */
+  controlScale: ControlScale
   showsPositiveSign?: boolean
-  /** What is arriving down the cable, when one is plugged in. A driven field stops
+  display: ParameterDisplay
+  /** What is arriving down the cable, in the parameter's own terms — the module converts
+   * what it samples before handing it over, through this same scale. A driven field stops
    * being a field: there is nothing left to set, so it is read rather than greyed out. */
   drivenValue?: number | null
   /** Where the slider sits while nothing has been chosen. A range has no position for
@@ -69,18 +57,14 @@ type Props = {
 
 export function ParameterField ({
   value,
-  min,
-  max,
-  step,
-  unit,
-  display,
-  scale = 'linear',
+  controlScale,
   showsPositiveSign = false,
+  display,
   drivenValue = null,
   unsetSliderValue,
   onChanged
 }: Props): JSX.Element {
-  const isLogarithmic = scale === 'logarithmic'
+  const { min, max, step, unit } = controlScale
   const sliderValue = value ?? unsetSliderValue
   const isDriven = drivenValue !== null
   const decimalPlaces = decimalPlacesOf(step)
@@ -90,12 +74,7 @@ export function ParameterField ({
   )
 
   if (isDriven) {
-    const shownValue = isLogarithmic
-      ? Math.min(max, Math.max(min, drivenValue))
-      : drivenValue
-    const position = isLogarithmic
-      ? logarithmicSliderPositionOf(shownValue, min, max)
-      : (shownValue - min) / (max - min)
+    const position = (fullScaleOfValue(controlScale, drivenValue) + 1) / 2
     return <div className={c()}>
       {display === 'range' && <div className={c('driven-track')}>
         <div
@@ -126,16 +105,11 @@ export function ParameterField ({
       <input
         className={c('input')}
         type='range'
-        min={isLogarithmic ? 0 : min}
-        max={isLogarithmic ? 1 : max}
-        step={isLogarithmic ? LOGARITHMIC_SLIDER_STEP : step}
-        value={isLogarithmic ? logarithmicSliderPositionOf(sliderValue, min, max) : sliderValue}
-        onInput={e => {
-          const sliderReading = Number(e.currentTarget.value)
-          onChanged(isLogarithmic
-            ? valueAtLogarithmicSliderPosition(sliderReading, min, max, step)
-            : sliderReading)
-        }}
+        min={FULL_SCALE_MINIMUM}
+        max={FULL_SCALE_MAXIMUM}
+        step={FULL_SCALE_SLIDER_STEP}
+        value={fullScaleOfValue(controlScale, sliderValue)}
+        onInput={e => onChanged(valueAtFullScale(controlScale, Number(e.currentTarget.value)))}
       />
       <span
         className={c('reading')}

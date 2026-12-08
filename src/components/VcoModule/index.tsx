@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
+  type ControlJack,
+  createControlJack,
   registerModuleAudio,
   unregisterModuleAudio,
   useDrivenPortValue
@@ -24,11 +26,13 @@ import {
   OUTPUT_PORT_ID,
   OUTPUT_PORT_NAME,
   MAX_PARTIAL_COUNT,
+  OSCILLATOR_FREQUENCY_SCALE,
   OSCILLATOR_TYPE_CHOICES,
   type OscillatorTypeChoice
 } from '../../synth/index.js'
 import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
+import { type ControlScale, valueAtFullScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('vco-module')
@@ -37,9 +41,6 @@ const DEFAULT_OSCILLATOR_TYPE: OscillatorTypeChoice = 'sine'
 const DEFAULT_PARTIAL_COUNT = 0
 const DEFAULT_PARTIALS = '1, 0.5, 0.25'
 const DEFAULT_PHASE_DEGREES = 0
-
-const MIN_FREQUENCY_HERTZ = 1
-const MAX_FREQUENCY_HERTZ = 20000
 
 const DEFAULT_FREQUENCY_HERTZ = 440
 
@@ -52,6 +53,37 @@ const MIN_COARSE_SEMITONES = -24
 const MAX_COARSE_SEMITONES = 24
 const DEFAULT_COARSE_SEMITONES = 0
 const CENTS_PER_SEMITONE = 100
+
+const PARTIAL_COUNT_SCALE: ControlScale = {
+  min: 0,
+  max: MAX_PARTIAL_COUNT,
+  curve: 'linear',
+  step: 1
+}
+
+const COARSE_SCALE: ControlScale = {
+  min: MIN_COARSE_SEMITONES,
+  max: MAX_COARSE_SEMITONES,
+  curve: 'linear',
+  step: 1,
+  unit: 'semitones'
+}
+
+const FINE_SCALE: ControlScale = {
+  min: MIN_DETUNE_CENTS,
+  max: MAX_DETUNE_CENTS,
+  curve: 'linear',
+  step: 1,
+  unit: 'cents'
+}
+
+const PHASE_SCALE: ControlScale = {
+  min: 0,
+  max: 360,
+  curve: 'linear',
+  step: 1,
+  unit: 'deg'
+}
 
 type PortId = 'frequency'
 
@@ -111,6 +143,7 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const [detuneCents, setDetuneCents] = useState<number | null>(loaded?.detuneCents ?? null)
   const [portDisplays, setPortDisplays] = useState(DEFAULT_PORT_DISPLAYS)
   const oscillatorRef = useRef<Tone.Oscillator | null>(null)
+  const frequencyJackRef = useRef<ControlJack | null>(null)
 
   const { moduleId } = frameProps
   const numericValues = useNumericControls(moduleId, {
@@ -133,26 +166,39 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   useEffect(() => {
     const oscillator = new Tone.Oscillator({ frequency: DEFAULT_FREQUENCY_HERTZ, type: DEFAULT_OSCILLATOR_TYPE })
     oscillator.start()
+    const frequencyJack = createControlJack(OSCILLATOR_FREQUENCY_SCALE)
+    frequencyJack.gate.connect(oscillator.frequency)
     oscillatorRef.current = oscillator
+    frequencyJackRef.current = frequencyJack
     registerModuleAudio(moduleId, {
       outputs: { [OUTPUT_PORT_ID]: oscillator },
-      inputs: { frequency: oscillator.frequency }
+      inputs: { frequency: frequencyJack.input }
     })
     return () => {
       unregisterModuleAudio(moduleId)
+      frequencyJack.dispose()
       oscillator.dispose()
       oscillatorRef.current = null
+      frequencyJackRef.current = null
     }
   }, [moduleId])
 
-  // An unset drivable parameter is zero, not a default nobody picked — and zero is the
-  // right base under a cable, since Web Audio sums the two.
+  // A cable and a control are the same quantity, so only one of them ever reaches the
+  // parameter: the jack opens and the control's own value goes to zero, or the reverse.
+  const isFrequencyDriven = frameProps.isPortDriven('frequency')
+  useEffect(() => {
+    const oscillator = oscillatorRef.current
+    const frequencyJack = frequencyJackRef.current
+    if (oscillator === null || frequencyJack === null) return
+    frequencyJack.gate.gain.value = isFrequencyDriven ? 1 : 0
+    oscillator.frequency.value = isFrequencyDriven ? 0 : frequencyHertz
+  }, [isFrequencyDriven, frequencyHertz])
+
   useEffect(() => {
     const oscillator = oscillatorRef.current
     if (oscillator === null) return
-    oscillator.frequency.value = frequencyHertz
     oscillator.detune.value = (coarseSemitones * CENTS_PER_SEMITONE) + (detuneCents ?? 0)
-  }, [frequencyHertz, coarseSemitones, detuneCents])
+  }, [coarseSemitones, detuneCents])
 
   useEffect(() => {
     const oscillator = oscillatorRef.current
@@ -192,14 +238,12 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
         accepts: ['signal'],
         onNameClicked: () => togglePortDisplay('frequency'),
         control: <ParameterField
+          controlScale={OSCILLATOR_FREQUENCY_SCALE}
           value={frequencyHertz}
-          min={MIN_FREQUENCY_HERTZ}
-          max={MAX_FREQUENCY_HERTZ}
-          step={1}
-          unit='Hz'
-          scale='logarithmic'
           display={portDisplays.frequency}
-          drivenValue={drivenFrequency}
+          drivenValue={drivenFrequency === null
+            ? null
+            : valueAtFullScale(OSCILLATOR_FREQUENCY_SCALE, drivenFrequency)}
           unsetSliderValue={DEFAULT_FREQUENCY_HERTZ}
           onChanged={value => setFrequencyHertz(value ?? DEFAULT_FREQUENCY_HERTZ)}
         />
@@ -225,10 +269,8 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           partials
         </button>
         <ParameterField
+          controlScale={PARTIAL_COUNT_SCALE}
           value={partialCount}
-          min={0}
-          max={MAX_PARTIAL_COUNT}
-          step={1}
           display={partialCountDisplay}
           drivenValue={numericValues.partials ?? null}
           unsetSliderValue={DEFAULT_PARTIAL_COUNT}
@@ -254,11 +296,8 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           coarse
         </button>
         <ParameterField
+          controlScale={COARSE_SCALE}
           value={coarseSemitones}
-          min={MIN_COARSE_SEMITONES}
-          max={MAX_COARSE_SEMITONES}
-          step={1}
-          unit='semitones'
           showsPositiveSign
           display={coarseDisplay}
           drivenValue={numericValues.coarse ?? null}
@@ -275,11 +314,8 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           fine
         </button>
         <ParameterField
+          controlScale={FINE_SCALE}
           value={detuneCents}
-          min={MIN_DETUNE_CENTS}
-          max={MAX_DETUNE_CENTS}
-          step={1}
-          unit='cents'
           showsPositiveSign
           display={fineDisplay}
           drivenValue={numericValues.fine ?? null}
@@ -296,11 +332,8 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           phase
         </button>
         <ParameterField
+          controlScale={PHASE_SCALE}
           value={phaseDegrees}
-          min={0}
-          max={360}
-          step={1}
-          unit='deg'
           display={phaseDisplay}
           drivenValue={numericValues.phase ?? null}
           unsetSliderValue={DEFAULT_PHASE_DEGREES}

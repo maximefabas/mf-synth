@@ -21,9 +21,26 @@ import { ToggleField } from '../ToggleField/index.js'
 import { ControlPort, type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
+import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('master-module')
+
+const VOLUME_SCALE: ControlScale = {
+  min: MIN_STRIP_VOLUME_DECIBELS,
+  max: MAX_STRIP_VOLUME_DECIBELS,
+  curve: 'linear',
+  step: 1,
+  unit: 'dB'
+}
+
+const BALANCE_SCALE: ControlScale = {
+  min: MIN_BALANCE,
+  max: MAX_BALANCE,
+  curve: 'linear',
+  step: BALANCE_STEP,
+  unit: 'L..R'
+}
 
 
 // [WIP] `balance` is a control and not a port: it is two gains moving against each
@@ -78,11 +95,8 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
           volume
         </button>
         <ParameterField
+          controlScale={VOLUME_SCALE}
           value={volumeDecibels}
-          min={MIN_STRIP_VOLUME_DECIBELS}
-          max={MAX_STRIP_VOLUME_DECIBELS}
-          step={1}
-          unit='dB'
           showsPositiveSign
           display={volumeDisplay}
           drivenValue={numericValues.volume ?? null}
@@ -99,11 +113,8 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
           balance
         </button>
         <ParameterField
+          controlScale={BALANCE_SCALE}
           value={balance}
-          min={MIN_BALANCE}
-          max={MAX_BALANCE}
-          step={BALANCE_STEP}
-          unit='L..R'
           showsPositiveSign
           display={balanceDisplay}
           drivenValue={numericValues.balance ?? null}

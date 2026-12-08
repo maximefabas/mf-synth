@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
+  type ControlJack,
+  createControlJack,
   registerModuleAudio,
   unregisterModuleAudio,
   useDrivenPortValue
@@ -29,6 +31,7 @@ import {
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
+import { type ControlScale, valueAtFullScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('clipper-module')
@@ -42,6 +45,15 @@ const DRIVE_PORT_ID = 'drive'
 const MIN_DRIVE = 1
 const MAX_DRIVE = 100
 const DEFAULT_DRIVE = 1
+
+/** Exponential, as a drive knob is: the first doubling has to cost as much travel as the
+ * last one. */
+const DRIVE_SCALE: ControlScale = {
+  min: MIN_DRIVE,
+  max: MAX_DRIVE,
+  curve: 'exponential',
+  step: 0.1
+}
 
 const DEFAULT_CURVE_KIND: ClippingCurveKind = 'hard'
 const DEFAULT_OVERSAMPLING: OverSampleType = 'none'
@@ -64,6 +76,7 @@ export function ClipperModule (frameProps: ModuleFrameProps): JSX.Element {
   const [driveDisplay, setDriveDisplay] = useState<ParameterDisplay>('range')
   const driveNodeRef = useRef<Tone.Gain | null>(null)
   const shaperRef = useRef<Tone.WaveShaper | null>(null)
+  const driveJackRef = useRef<ControlJack | null>(null)
 
   const { moduleId } = frameProps
   const drivenDrive = useDrivenPortValue(moduleId, DRIVE_PORT_ID, frameProps.isPortDriven(DRIVE_PORT_ID))
@@ -94,26 +107,36 @@ export function ClipperModule (frameProps: ModuleFrameProps): JSX.Element {
     const driveNode = new Tone.Gain(DEFAULT_DRIVE)
     const shaper = new Tone.WaveShaper({ mapping: clippingCurve(DEFAULT_CURVE_KIND) })
     driveNode.connect(shaper)
+    const driveJack = createControlJack(DRIVE_SCALE)
+    driveJack.gate.connect(driveNode.gain)
     driveNodeRef.current = driveNode
     shaperRef.current = shaper
+    driveJackRef.current = driveJack
     registerModuleAudio(moduleId, {
       outputs: { [OUTPUT_PORT_ID]: shaper },
-      inputs: { [INPUT_PORT_ID]: driveNode, [DRIVE_PORT_ID]: driveNode.gain }
+      inputs: { [INPUT_PORT_ID]: driveNode, [DRIVE_PORT_ID]: driveJack.input }
     })
     return () => {
       unregisterModuleAudio(moduleId)
+      driveJack.dispose()
       driveNode.dispose()
       shaper.dispose()
       driveNodeRef.current = null
       shaperRef.current = null
+      driveJackRef.current = null
     }
   }, [moduleId])
 
+  // A cable and a control are the same quantity, so only one of them ever reaches the
+  // parameter: the jack opens and the control's own value goes to zero, or the reverse.
+  const isDriveDriven = frameProps.isPortDriven(DRIVE_PORT_ID)
   useEffect(() => {
     const driveNode = driveNodeRef.current
-    if (driveNode === null) return
-    driveNode.gain.value = drive
-  }, [drive])
+    const driveJack = driveJackRef.current
+    if (driveNode === null || driveJack === null) return
+    driveJack.gate.gain.value = isDriveDriven ? 1 : 0
+    driveNode.gain.value = isDriveDriven ? 0 : drive
+  }, [isDriveDriven, drive])
 
   useEffect(() => {
     const shaper = shaperRef.current
@@ -135,13 +158,10 @@ export function ClipperModule (frameProps: ModuleFrameProps): JSX.Element {
         accepts: ['signal'],
         onNameClicked: () => setDriveDisplay(toggledParameterDisplay(driveDisplay)),
         control: <ParameterField
+          controlScale={DRIVE_SCALE}
           value={drive}
-          min={MIN_DRIVE}
-          max={MAX_DRIVE}
-          step={0.1}
-          scale='logarithmic'
           display={driveDisplay}
-          drivenValue={drivenDrive}
+          drivenValue={drivenDrive === null ? null : valueAtFullScale(DRIVE_SCALE, drivenDrive)}
           unsetSliderValue={DEFAULT_DRIVE}
           onChanged={value => setDrive(value ?? DEFAULT_DRIVE)}
         />

@@ -26,6 +26,7 @@ import { ExpressionEditor } from '../ExpressionEditor/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
+import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('numeric-to-gate-module')
@@ -36,6 +37,13 @@ const MIN_THRESHOLD = -1
 const MAX_THRESHOLD = 1
 const THRESHOLD_STEP = 0.01
 const DEFAULT_THRESHOLD = 0.5
+
+const THRESHOLD_SCALE: ControlScale = {
+  min: MIN_THRESHOLD,
+  max: MAX_THRESHOLD,
+  curve: 'linear',
+  step: THRESHOLD_STEP
+}
 
 type Settings = {
   threshold: number
@@ -113,10 +121,8 @@ export function NumericToGateModule (frameProps: ModuleFrameProps): JSX.Element 
           threshold
         </button>
         <ParameterField
+          controlScale={THRESHOLD_SCALE}
           value={threshold}
-          min={MIN_THRESHOLD}
-          max={MAX_THRESHOLD}
-          step={THRESHOLD_STEP}
           showsPositiveSign
           display={thresholdDisplay}
           unsetSliderValue={DEFAULT_THRESHOLD}

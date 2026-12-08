@@ -27,6 +27,7 @@ import {
 import { LevelMeter } from '../LevelMeter/index.js'
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
+import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('scope-module')
@@ -39,6 +40,13 @@ const DEFAULT_NUMERIC_MIN = -1
 const DEFAULT_NUMERIC_MAX = 1
 const NUMERIC_BOUND_LIMIT = 20000
 const NUMERIC_BOUND_STEP = 0.01
+
+const NUMERIC_BOUND_SCALE: ControlScale = {
+  min: -NUMERIC_BOUND_LIMIT,
+  max: NUMERIC_BOUND_LIMIT,
+  curve: 'linear',
+  step: NUMERIC_BOUND_STEP
+}
 const NUMERIC_LINE_COLOR = '#ff3344'
 
 /** How much of the past both timelines hold — long enough to watch a voice be taken and
@@ -341,10 +349,8 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
           min
         </button>
         <ParameterField
+          controlScale={NUMERIC_BOUND_SCALE}
           value={numericMinimum}
-          min={-NUMERIC_BOUND_LIMIT}
-          max={NUMERIC_BOUND_LIMIT}
-          step={NUMERIC_BOUND_STEP}
           showsPositiveSign
           display={numericBoundsDisplay}
           unsetSliderValue={DEFAULT_NUMERIC_MIN}
@@ -359,10 +365,8 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
           max
         </button>
         <ParameterField
+          controlScale={NUMERIC_BOUND_SCALE}
           value={numericMaximum}
-          min={-NUMERIC_BOUND_LIMIT}
-          max={NUMERIC_BOUND_LIMIT}
-          step={NUMERIC_BOUND_STEP}
           showsPositiveSign
           display={numericBoundsDisplay}
           unsetSliderValue={DEFAULT_NUMERIC_MAX}

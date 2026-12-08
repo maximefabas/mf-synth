@@ -14,6 +14,7 @@ import {
   SynthModule
 } from '../SynthModule/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
+import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('splitter-module')
@@ -24,6 +25,13 @@ const MIN_LEVEL = -1
 const MAX_LEVEL = 1
 const LEVEL_STEP = 0.01
 const DEFAULT_LEVEL = 1
+
+const LEVEL_SCALE: ControlScale = {
+  min: MIN_LEVEL,
+  max: MAX_LEVEL,
+  curve: 'linear',
+  step: LEVEL_STEP
+}
 
 function outputPortId (outputIndex: number): string {
   return `output-${outputIndex}`
@@ -108,10 +116,8 @@ export function SplitterModule (frameProps: ModuleFrameProps): JSX.Element {
       signalKind: 'signal'
     }],
     reading: <ParameterField
+          controlScale={LEVEL_SCALE}
       value={level}
-      min={MIN_LEVEL}
-      max={MAX_LEVEL}
-      step={LEVEL_STEP}
       showsPositiveSign
       display={levelDisplay}
       unsetSliderValue={DEFAULT_LEVEL}

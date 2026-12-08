@@ -1,4 +1,5 @@
 import type { ToneOscillatorType } from 'tone'
+import type { ControlScale } from '../control-scale/index.js'
 
 /** The four basic shapes, before any partial count, fat/am/fm prefix or pulse variant.
  * Narrowed out of Tone's own union, so dropping one on its side breaks the build here. */
@@ -22,6 +23,19 @@ export function isOscillatorTypeChoice (value: string): value is OscillatorTypeC
 
 /** Tone accepts 1 to 32 partials, and reads 0 as « as many as the waveform needs ». */
 export const MAX_PARTIAL_COUNT = 32
+
+/** **Ten octaves, 20 Hz to 20480**, which is the audible range and nothing besides: the
+ * bottom is where pitch stops being heard as pitch and the top is past where anyone
+ * hears at all. Exponential, so equal travel is equal multiplication — and since full
+ * scale spans two units over ten octaves, **a fifth of the scale is exactly one
+ * octave**, whether it arrives down a cable or under a finger. */
+export const OSCILLATOR_FREQUENCY_SCALE: ControlScale = {
+  min: 20,
+  max: 20480,
+  curve: 'exponential',
+  step: 1,
+  unit: 'Hz'
+}
 
 export const SYNTH_MODULE_KINDS = ['master', 'keyboard', 'vco', 'poly-vco', 'channel', 'merger', 'splitter', 'vca', 'clipper', 'envelope', 'cv-to-numeric', 'numeric-to-cv', 'gate-to-numeric', 'numeric-to-gate', 'math', 'scope'] as const
 

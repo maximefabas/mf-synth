@@ -3,11 +3,9 @@ import { useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
   DEFAULT_STRIP_VOLUME_DECIBELS,
-  MAX_STRIP_PAN,
   MAX_STRIP_VOLUME_DECIBELS,
-  MIN_STRIP_PAN,
   MIN_STRIP_VOLUME_DECIBELS,
-  STRIP_PAN_STEP,
+  PAN_SCALE,
   useChannelStrip
 } from '../../audio/strip.js'
 import { LevelMeter } from '../LevelMeter/index.js'
@@ -22,9 +20,18 @@ import { ControlPort, type ModuleFrameProps, SynthModule } from '../SynthModule/
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
+import { type ControlScale, valueAtFullScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('channel-module')
+
+const VOLUME_SCALE: ControlScale = {
+  min: MIN_STRIP_VOLUME_DECIBELS,
+  max: MAX_STRIP_VOLUME_DECIBELS,
+  curve: 'linear',
+  step: 1,
+  unit: 'dB'
+}
 
 
 // [WIP] `volume` is a control and not a drivable in, where `pan` is the reverse: Tone's
@@ -60,6 +67,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
     outPortId: OUTPUT_PORT_ID,
     volumeDecibels,
     pan,
+    isPanDriven: frameProps.isPortDriven('pan'),
     isMuted
   })
 
@@ -83,14 +91,11 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
         accepts: ['signal'],
         onNameClicked: () => setPanDisplay(toggledParameterDisplay(panDisplay)),
         control: <ParameterField
+          controlScale={PAN_SCALE}
           value={pan}
-          min={MIN_STRIP_PAN}
-          max={MAX_STRIP_PAN}
-          step={STRIP_PAN_STEP}
-          unit='L..R'
           showsPositiveSign
           display={panDisplay}
-          drivenValue={drivenPan}
+          drivenValue={drivenPan === null ? null : valueAtFullScale(PAN_SCALE, drivenPan)}
           unsetSliderValue={0}
           onChanged={setPan}
         />
@@ -107,11 +112,8 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
           volume
         </button>
         <ParameterField
+          controlScale={VOLUME_SCALE}
           value={volumeDecibels}
-          min={MIN_STRIP_VOLUME_DECIBELS}
-          max={MAX_STRIP_VOLUME_DECIBELS}
-          step={1}
-          unit='dB'
           showsPositiveSign
           display={volumeDisplay}
           drivenValue={numericValues.volume ?? null}

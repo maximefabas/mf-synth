@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import * as Tone from 'tone'
+import { type ControlScale, controlScaleCurve } from '../control-scale/index.js'
 // Tone re-exports its classes from the package root but not the node types its own
 // `connect()` is typed with, so these two come from the path they are declared at.
 import type { InputNode, ToneAudioNode } from 'tone/build/esm/core/context/ToneAudioNode.js'
@@ -161,4 +162,36 @@ export function useDrivenPortValue (
   }, [moduleId, portId, isDriven])
 
   return value
+}
+
+/** The stage between a cable and a parameter, and the reason a jack can promise anything
+ * at all. **A cable carries -1 to +1 and never anything else**; what that means for the
+ * parameter behind it is this curve's business. The shaper clamps its own input, so a
+ * cable cannot leave the scale however hard it is driven.
+ *
+ * **The gate is what makes a jack and its control exclusive.** Web Audio adds a connected
+ * signal to a parameter's own value, so a jack that merely connected would sum with the
+ * slider beside it — two hands on one quantity. Open while a cable is there and shut
+ * otherwise, with the parameter's own value zeroed in the first case, there is only ever
+ * one of them speaking. */
+export type ControlJack = {
+  /** What a cable lands on, and what the module registers as its in port. */
+  input: Tone.ToneAudioNode
+  /** Connected to the parameter by the module, and opened only while a cable is in. */
+  gate: Tone.Gain
+  dispose: () => void
+}
+
+export function createControlJack (scale: ControlScale): ControlJack {
+  const converter = new Tone.WaveShaper({ mapping: controlScaleCurve(scale) })
+  const gate = new Tone.Gain(0)
+  converter.connect(gate)
+  return {
+    input: converter,
+    gate,
+    dispose: () => {
+      converter.dispose()
+      gate.dispose()
+    }
+  }
 }

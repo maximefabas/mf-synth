@@ -21,6 +21,7 @@ import {
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
+import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('envelope-module')
@@ -34,6 +35,23 @@ const DEFAULT_ATTACK_SECONDS = 0.01
 const DEFAULT_DECAY_SECONDS = 0.1
 const DEFAULT_SUSTAIN = 0.5
 const DEFAULT_RELEASE_SECONDS = 1
+
+/** Exponential: a millisecond matters at the short end and a tenth of a second does not
+ * at the long one. */
+const STAGE_SCALE: ControlScale = {
+  min: MIN_STAGE_SECONDS,
+  max: MAX_STAGE_SECONDS,
+  curve: 'exponential',
+  step: 0.001,
+  unit: 's'
+}
+
+const SUSTAIN_SCALE: ControlScale = {
+  min: 0,
+  max: 1,
+  curve: 'linear',
+  step: 0.01
+}
 
 type Settings = {
   attackSeconds: number
@@ -149,12 +167,8 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
           attack
         </button>
         <ParameterField
+          controlScale={STAGE_SCALE}
           value={attackSeconds}
-          min={MIN_STAGE_SECONDS}
-          max={MAX_STAGE_SECONDS}
-          step={0.001}
-          unit='s'
-          scale='logarithmic'
           display={attackDisplay}
           drivenValue={numericValues.attack ?? null}
           unsetSliderValue={DEFAULT_ATTACK_SECONDS}
@@ -170,12 +184,8 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
           decay
         </button>
         <ParameterField
+          controlScale={STAGE_SCALE}
           value={decaySeconds}
-          min={MIN_STAGE_SECONDS}
-          max={MAX_STAGE_SECONDS}
-          step={0.001}
-          unit='s'
-          scale='logarithmic'
           display={decayDisplay}
           drivenValue={numericValues.decay ?? null}
           unsetSliderValue={DEFAULT_DECAY_SECONDS}
@@ -191,10 +201,8 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
           sustain
         </button>
         <ParameterField
+          controlScale={SUSTAIN_SCALE}
           value={sustain}
-          min={0}
-          max={1}
-          step={0.01}
           display={sustainDisplay}
           drivenValue={numericValues.sustain ?? null}
           unsetSliderValue={DEFAULT_SUSTAIN}
@@ -210,12 +218,8 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
           release
         </button>
         <ParameterField
+          controlScale={STAGE_SCALE}
           value={releaseSeconds}
-          min={MIN_STAGE_SECONDS}
-          max={MAX_STAGE_SECONDS}
-          step={0.001}
-          unit='s'
-          scale='logarithmic'
           display={releaseDisplay}
           drivenValue={numericValues.release ?? null}
           unsetSliderValue={DEFAULT_RELEASE_SECONDS}

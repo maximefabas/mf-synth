@@ -16,6 +16,7 @@ import {
 } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
+import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('merger-module')
@@ -24,6 +25,13 @@ const MIN_LEVEL = 0
 const MAX_LEVEL = 1
 const DEFAULT_LEVEL = 1
 const LEVEL_STEP = 0.01
+
+const LEVEL_SCALE: ControlScale = {
+  min: MIN_LEVEL,
+  max: MAX_LEVEL,
+  curve: 'linear',
+  step: LEVEL_STEP
+}
 
 function inputPortId (inputIndex: number): string {
   return `input-${inputIndex}`
@@ -127,10 +135,8 @@ export function MergerModule (frameProps: ModuleFrameProps): JSX.Element {
     accepts: ['signal'],
     onNameClicked: () => setLevelDisplay(toggledParameterDisplay(levelDisplay)),
     control: <ParameterField
+          controlScale={LEVEL_SCALE}
       value={levels[inputIndex] ?? DEFAULT_LEVEL}
-      min={MIN_LEVEL}
-      max={MAX_LEVEL}
-      step={LEVEL_STEP}
       display={levelDisplay}
       drivenValue={null}
       unsetSliderValue={DEFAULT_LEVEL}

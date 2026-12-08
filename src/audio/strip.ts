@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
-import { audioContextState, registerModuleAudio, unregisterModuleAudio } from './index.js'
+import {
+  audioContextState,
+  type ControlJack,
+  createControlJack,
+  registerModuleAudio,
+  unregisterModuleAudio
+} from './index.js'
+import type { ControlScale } from '../control-scale/index.js'
 
 export const MIN_STRIP_VOLUME_DECIBELS = -60
 export const MAX_STRIP_VOLUME_DECIBELS = 6
@@ -18,9 +25,18 @@ export const DEFAULT_BALANCE = 0
 export const MAIN_INPUT_PORT_ID = 'input'
 export const PAN_PORT_ID = 'pan'
 
+export const PAN_SCALE: ControlScale = {
+  min: MIN_STRIP_PAN,
+  max: MAX_STRIP_PAN,
+  curve: 'linear',
+  step: STRIP_PAN_STEP,
+  unit: 'L..R'
+}
+
 export type StripSettings = {
   volumeDecibels: number
   pan: number | null
+  isPanDriven: boolean
   isMuted: boolean
 }
 
@@ -50,9 +66,11 @@ export function useChannelStrip (options: Options): StripReading {
     outPortId,
     volumeDecibels,
     pan,
+    isPanDriven,
     isMuted
   } = options
   const channelRef = useRef<Tone.Channel | null>(null)
+  const panJackRef = useRef<ControlJack | null>(null)
   const [reading, setReading] = useState<StripReading>({
     channelDecibels: Array.from({ length: METER_CHANNEL_COUNT }, () => MIN_STRIP_VOLUME_DECIBELS),
     contextState: audioContextState()
@@ -63,10 +81,13 @@ export function useChannelStrip (options: Options): StripReading {
     const meter = new Tone.Meter({ normalRange: false, channelCount: METER_CHANNEL_COUNT })
     channel.connect(meter)
     if (reachesDestination) channel.connect(Tone.getDestination())
+    const panJack = createControlJack(PAN_SCALE)
+    panJack.gate.connect(channel.pan)
     channelRef.current = channel
+    panJackRef.current = panJack
     registerModuleAudio(moduleId, {
       outputs: outPortId === undefined ? {} : { [outPortId]: channel },
-      inputs: { [MAIN_INPUT_PORT_ID]: channel, [PAN_PORT_ID]: channel.pan }
+      inputs: { [MAIN_INPUT_PORT_ID]: channel, [PAN_PORT_ID]: panJack.input }
     })
 
     let frameRequest = requestAnimationFrame(function read (): void {
@@ -81,19 +102,25 @@ export function useChannelStrip (options: Options): StripReading {
     return () => {
       cancelAnimationFrame(frameRequest)
       unregisterModuleAudio(moduleId)
+      panJack.dispose()
       channel.dispose()
       meter.dispose()
       channelRef.current = null
+      panJackRef.current = null
     }
   }, [moduleId, reachesDestination, outPortId])
 
+  // A cable and a control are the same quantity, so only one of them ever reaches the
+  // parameter: the jack opens and the control's own value goes to zero, or the reverse.
   useEffect(() => {
     const channel = channelRef.current
-    if (channel === null) return
+    const panJack = panJackRef.current
+    if (channel === null || panJack === null) return
     channel.volume.value = volumeDecibels
-    channel.pan.value = pan ?? 0
+    panJack.gate.gain.value = isPanDriven ? 1 : 0
+    channel.pan.value = isPanDriven ? 0 : (pan ?? 0)
     channel.mute = isMuted
-  }, [volumeDecibels, pan, isMuted])
+  }, [volumeDecibels, isPanDriven, pan, isMuted])
 
   return reading
 }

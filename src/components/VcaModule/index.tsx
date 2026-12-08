@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
+  type ControlJack,
+  createControlJack,
   registerModuleAudio,
   unregisterModuleAudio,
   useDrivenPortValue
@@ -15,6 +17,7 @@ import {
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
+import { type ControlScale, valueAtFullScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('vca-module')
@@ -32,6 +35,13 @@ const MAX_GAIN = 1
 const GAIN_STEP = 0.01
 const DEFAULT_GAIN = 1
 
+const GAIN_SCALE: ControlScale = {
+  min: MIN_GAIN,
+  max: MAX_GAIN,
+  curve: 'linear',
+  step: GAIN_STEP
+}
+
 type Settings = {
   gain: number
 }
@@ -48,29 +58,40 @@ export function VcaModule (frameProps: ModuleFrameProps): JSX.Element {
   const [gain, setGain] = useState(loaded?.gain ?? DEFAULT_GAIN)
   const [gainDisplay, setGainDisplay] = useState<ParameterDisplay>('range')
   const gainNodeRef = useRef<Tone.Gain | null>(null)
+  const gainJackRef = useRef<ControlJack | null>(null)
 
   const { moduleId } = frameProps
   const drivenGain = useDrivenPortValue(moduleId, GAIN_PORT_ID, frameProps.isPortDriven(GAIN_PORT_ID))
 
   useEffect(() => {
     const gainNode = new Tone.Gain(DEFAULT_GAIN)
+    const gainJack = createControlJack(GAIN_SCALE)
+    gainJack.gate.connect(gainNode.gain)
     gainNodeRef.current = gainNode
+    gainJackRef.current = gainJack
     registerModuleAudio(moduleId, {
       outputs: { [OUTPUT_PORT_ID]: gainNode },
-      inputs: { [INPUT_PORT_ID]: gainNode, [GAIN_PORT_ID]: gainNode.gain }
+      inputs: { [INPUT_PORT_ID]: gainNode, [GAIN_PORT_ID]: gainJack.input }
     })
     return () => {
       unregisterModuleAudio(moduleId)
+      gainJack.dispose()
       gainNode.dispose()
       gainNodeRef.current = null
+      gainJackRef.current = null
     }
   }, [moduleId])
 
+  // A cable and a control are the same quantity, so only one of them ever reaches the
+  // parameter: the jack opens and the control's own value goes to zero, or the reverse.
+  const isGainDriven = frameProps.isPortDriven(GAIN_PORT_ID)
   useEffect(() => {
     const gainNode = gainNodeRef.current
-    if (gainNode === null) return
-    gainNode.gain.value = gain
-  }, [gain])
+    const gainJack = gainJackRef.current
+    if (gainNode === null || gainJack === null) return
+    gainJack.gate.gain.value = isGainDriven ? 1 : 0
+    gainNode.gain.value = isGainDriven ? 0 : gain
+  }, [isGainDriven, gain])
 
   useModuleSettingsReader<Settings>(moduleId, { gain })
 
@@ -85,13 +106,11 @@ export function VcaModule (frameProps: ModuleFrameProps): JSX.Element {
         accepts: ['signal'],
         onNameClicked: () => setGainDisplay(toggledParameterDisplay(gainDisplay)),
         control: <ParameterField
+          controlScale={GAIN_SCALE}
           value={gain}
-          min={MIN_GAIN}
-          max={MAX_GAIN}
-          step={GAIN_STEP}
           showsPositiveSign
           display={gainDisplay}
-          drivenValue={drivenGain}
+          drivenValue={drivenGain === null ? null : valueAtFullScale(GAIN_SCALE, drivenGain)}
           unsetSliderValue={DEFAULT_GAIN}
           onChanged={value => setGain(value ?? DEFAULT_GAIN)}
         />

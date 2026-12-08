@@ -4,6 +4,8 @@ import * as Tone from 'tone'
 import type { ToneOscillatorType } from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
+  type ControlJack,
+  createControlJack,
   registerModuleAudio,
   unregisterModuleAudio
 } from '../../audio/index.js'
@@ -20,6 +22,7 @@ import {
 } from '../SynthModule/index.js'
 import {
   isOscillatorTypeChoice,
+  OSCILLATOR_FREQUENCY_SCALE,
   MAX_PARTIAL_COUNT,
   OSCILLATOR_TYPE_CHOICES,
   type OscillatorTypeChoice,
@@ -27,6 +30,7 @@ import {
   OUTPUT_PORT_NAME
 } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
+import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('poly-vco-module')
@@ -38,6 +42,29 @@ const DEFAULT_PHASE_DEGREES = 0
 
 const MIN_DETUNE_CENTS = -1200
 const MAX_DETUNE_CENTS = 1200
+
+const PARTIAL_COUNT_SCALE: ControlScale = {
+  min: 0,
+  max: MAX_PARTIAL_COUNT,
+  curve: 'linear',
+  step: 1
+}
+
+const PHASE_SCALE: ControlScale = {
+  min: 0,
+  max: 360,
+  curve: 'linear',
+  step: 1,
+  unit: 'deg'
+}
+
+const DETUNE_SCALE: ControlScale = {
+  min: MIN_DETUNE_CENTS,
+  max: MAX_DETUNE_CENTS,
+  curve: 'linear',
+  step: 1,
+  unit: 'cents'
+}
 
 
 function voiceFrequencyPortId (voiceIndex: number): string {
@@ -94,6 +121,7 @@ export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const [voiceCount, setVoiceCount] = useState(1)
 
   const oscillatorsRef = useRef<Tone.Oscillator[]>([])
+  const frequencyJacksRef = useRef<ControlJack[]>([])
   const { moduleId } = frameProps
 
   const drivenFrequencies = Array.from(
@@ -114,21 +142,42 @@ export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
       oscillator.start()
       return oscillator
     })
+    // A voice's jack converts what lands on it exactly as a `VCO`'s does: full scale in,
+    // the oscillator's own ten octaves out.
+    const frequencyJacks = oscillators.map(oscillator => {
+      const frequencyJack = createControlJack(OSCILLATOR_FREQUENCY_SCALE)
+      frequencyJack.gate.connect(oscillator.frequency)
+      return frequencyJack
+    })
     oscillatorsRef.current = oscillators
+    frequencyJacksRef.current = frequencyJacks
     const outputs: Record<string, Tone.ToneAudioNode> = { [OUTPUT_PORT_ID]: summingGain }
-    const inputs: Record<string, Tone.Signal<'frequency'>> = {}
+    const inputs: Record<string, Tone.ToneAudioNode> = {}
     oscillators.forEach((oscillator, voiceIndex) => {
       outputs[voiceOutputPortId(voiceIndex)] = oscillator
-      inputs[voiceFrequencyPortId(voiceIndex)] = oscillator.frequency
+    })
+    frequencyJacks.forEach((frequencyJack, voiceIndex) => {
+      inputs[voiceFrequencyPortId(voiceIndex)] = frequencyJack.input
     })
     registerModuleAudio(moduleId, { outputs, inputs })
     return () => {
       unregisterModuleAudio(moduleId)
+      frequencyJacks.forEach(frequencyJack => frequencyJack.dispose())
       oscillators.forEach(oscillator => oscillator.dispose())
       summingGain.dispose()
       oscillatorsRef.current = []
+      frequencyJacksRef.current = []
     }
   }, [moduleId, voiceCount])
+
+  // A voice carries no tuning control, so a jack with nothing in it leaves its
+  // oscillator at nothing rather than at the middle of the scale.
+  const drivenVoicesKey = drivenFrequencies.map(isDriven => isDriven ? '1' : '0').join('')
+  useEffect(() => {
+    frequencyJacksRef.current.forEach((frequencyJack, voiceIndex) => {
+      frequencyJack.gate.gain.value = drivenVoicesKey[voiceIndex] === '1' ? 1 : 0
+    })
+  }, [drivenVoicesKey, voiceCount])
 
   useEffect(() => {
     oscillatorsRef.current.forEach(oscillator => {
@@ -193,10 +242,8 @@ export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
           partials
         </button>
         <ParameterField
+          controlScale={PARTIAL_COUNT_SCALE}
           value={partialCount}
-          min={0}
-          max={MAX_PARTIAL_COUNT}
-          step={1}
           display={partialCountDisplay}
           unsetSliderValue={DEFAULT_PARTIAL_COUNT}
           onChanged={value => setPartialCount(value ?? DEFAULT_PARTIAL_COUNT)}
@@ -220,11 +267,8 @@ export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
           phase
         </button>
         <ParameterField
+          controlScale={PHASE_SCALE}
           value={phaseDegrees}
-          min={0}
-          max={360}
-          step={1}
-          unit='deg'
           display={phaseDisplay}
           unsetSliderValue={DEFAULT_PHASE_DEGREES}
           onChanged={value => setPhaseDegrees(value ?? DEFAULT_PHASE_DEGREES)}
@@ -238,11 +282,8 @@ export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
           detune
         </button>
         <ParameterField
+          controlScale={DETUNE_SCALE}
           value={detuneCents}
-          min={MIN_DETUNE_CENTS}
-          max={MAX_DETUNE_CENTS}
-          step={1}
-          unit='cents'
           showsPositiveSign
           display={detuneDisplay}
           unsetSliderValue={0}
