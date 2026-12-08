@@ -39,13 +39,40 @@ const DEFAULT_NUMERIC_MIN = -1
 const DEFAULT_NUMERIC_MAX = 1
 const NUMERIC_BOUND_LIMIT = 20000
 const NUMERIC_BOUND_STEP = 0.01
-const NUMERIC_HISTORY_LENGTH = 360
 const NUMERIC_LINE_COLOR = '#ff3344'
 
-/** How many frames of gate state the timeline keeps, which at sixty a second is about
- * six seconds of history — long enough to watch a voice be taken and given back. */
-const GATE_HISTORY_LENGTH = 360
+/** How much of the past both timelines hold — long enough to watch a voice be taken and
+ * given back. **Counted in seconds and not in frames**: a frame is 1/60 of a second on
+ * one screen, 1/120 on another and a tenth of one in a backgrounded tab, so a strip
+ * measured in frames showed a different span on every machine and said so nowhere. */
+const TIMELINE_WINDOW_SECONDS = 6
 const GATE_OPEN_COLOR = '#ffaa00'
+
+type GateSample = {
+  atSeconds: number
+  isOpen: boolean
+}
+
+type NumericSample = {
+  atSeconds: number
+  value: number | null
+}
+
+function nowInSeconds (): number {
+  return performance.now() / 1000
+}
+
+/** Samples leave by age rather than by count, which is the whole of what makes the span
+ * a span. They arrive in order, so the oldest are always at the front. */
+function dropSamplesBeforeWindow (samples: Array<{ atSeconds: number }>, nowSeconds: number): void {
+  const windowStart = nowSeconds - TIMELINE_WINDOW_SECONDS
+  while (samples.length > 0 && (samples[0]?.atSeconds ?? nowSeconds) < windowStart) samples.shift()
+}
+
+function timelineOffsetX (atSeconds: number, nowSeconds: number, width: number): number {
+  const windowStart = nowSeconds - TIMELINE_WINDOW_SECONDS
+  return ((atSeconds - windowStart) / TIMELINE_WINDOW_SECONDS) * width
+}
 
 const WAVEFORM_SAMPLE_COUNT = 1024
 const SCOPE_LINE_WIDTH = 2
@@ -72,17 +99,24 @@ function resizeScope (canvas: HTMLCanvasElement): void {
 /** A gate has no value to plot, only a history: the last few seconds drawn as a band,
  * newest at the right. Open and closed as a word says nothing about a voice being
  * stolen; this does. */
-function drawGateHistory (canvas: HTMLCanvasElement, history: boolean[]): void {
+function drawGateHistory (
+  canvas: HTMLCanvasElement,
+  history: GateSample[],
+  nowSeconds: number
+): void {
   resizeScope(canvas)
   const context = canvas.getContext('2d')
   if (context === null) return
   context.clearRect(0, 0, canvas.width, canvas.height)
   context.fillStyle = GATE_OPEN_COLOR
-  const columnWidth = canvas.width / GATE_HISTORY_LENGTH
-  history.forEach((isOpen, historyIndex) => {
-    if (!isOpen) return
-    const x = (historyIndex + GATE_HISTORY_LENGTH - history.length) * columnWidth
-    context.fillRect(x, 0, Math.ceil(columnWidth), canvas.height)
+  // A sample holds until the next one, so a bar is as wide as the time it covered rather
+  // than as wide as one frame — which is what keeps a throttled tab honest.
+  history.forEach((sample, sampleIndex) => {
+    if (!sample.isOpen) return
+    const until = history[sampleIndex + 1]?.atSeconds ?? nowSeconds
+    const x = timelineOffsetX(sample.atSeconds, nowSeconds, canvas.width)
+    const width = timelineOffsetX(until, nowSeconds, canvas.width) - x
+    context.fillRect(x, 0, Math.max(1, Math.ceil(width)), canvas.height)
   })
 }
 
@@ -90,9 +124,10 @@ function drawGateHistory (canvas: HTMLCanvasElement, history: boolean[]): void {
  * a number has no natural range, so the graph has to be given one. */
 function drawNumericHistory (
   canvas: HTMLCanvasElement,
-  history: Array<number | null>,
+  history: NumericSample[],
   minimum: number,
-  maximum: number
+  maximum: number,
+  nowSeconds: number
 ): void {
   resizeScope(canvas)
   const context = canvas.getContext('2d')
@@ -103,11 +138,10 @@ function drawNumericHistory (
   context.strokeStyle = NUMERIC_LINE_COLOR
   const span = maximum - minimum
   let hasMoved = false
-  history.forEach((value, historyIndex) => {
-    if (value === null) return
-    const ratio = span === 0 ? 0.5 : (value - minimum) / span
-    const x = ((historyIndex + NUMERIC_HISTORY_LENGTH - history.length) / NUMERIC_HISTORY_LENGTH)
-      * canvas.width
+  history.forEach(sample => {
+    if (sample.value === null) return
+    const ratio = span === 0 ? 0.5 : (sample.value - minimum) / span
+    const x = timelineOffsetX(sample.atSeconds, nowSeconds, canvas.width)
     const y = (1 - Math.min(1, Math.max(0, ratio))) * canvas.height
     if (hasMoved) context.lineTo(x, y)
     else {
@@ -156,9 +190,9 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
   const scopeRef = useRef<HTMLCanvasElement>(null)
   const gateTimelineRef = useRef<HTMLCanvasElement>(null)
   const gateStateRef = useRef(false)
-  const gateHistoryRef = useRef<boolean[]>([])
+  const gateHistoryRef = useRef<GateSample[]>([])
   const numericTimelineRef = useRef<HTMLCanvasElement>(null)
-  const numericHistoryRef = useRef<Array<number | null>>([])
+  const numericHistoryRef = useRef<NumericSample[]>([])
   const numericValueRef = useRef<number | null>(null)
   const numericBoundsRef = useRef({ minimum: DEFAULT_NUMERIC_MIN, maximum: DEFAULT_NUMERIC_MAX })
   const [numericMinimum, setNumericMinimum] = useState(DEFAULT_NUMERIC_MIN)
@@ -240,16 +274,19 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
         setValue(meanOf(samples))
         if (scopeRef.current !== null) drawScope(scopeRef.current, samples)
       }
+      const nowSeconds = nowInSeconds()
       const history = gateHistoryRef.current
-      history.push(gateStateRef.current)
-      if (history.length > GATE_HISTORY_LENGTH) history.shift()
-      if (gateTimelineRef.current !== null) drawGateHistory(gateTimelineRef.current, history)
+      history.push({ atSeconds: nowSeconds, isOpen: gateStateRef.current })
+      dropSamplesBeforeWindow(history, nowSeconds)
+      if (gateTimelineRef.current !== null) {
+        drawGateHistory(gateTimelineRef.current, history, nowSeconds)
+      }
       const numericHistory = numericHistoryRef.current
-      numericHistory.push(numericValueRef.current)
-      if (numericHistory.length > NUMERIC_HISTORY_LENGTH) numericHistory.shift()
+      numericHistory.push({ atSeconds: nowSeconds, value: numericValueRef.current })
+      dropSamplesBeforeWindow(numericHistory, nowSeconds)
       if (numericTimelineRef.current !== null) {
         const { minimum, maximum } = numericBoundsRef.current
-        drawNumericHistory(numericTimelineRef.current, numericHistory, minimum, maximum)
+        drawNumericHistory(numericTimelineRef.current, numericHistory, minimum, maximum, nowSeconds)
       }
       frameRequest = requestAnimationFrame(read)
     })
@@ -279,6 +316,7 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
       <div className={c('reading')}>
         <span className={c('reading-name')}>events</span>
         <span className={c('value')}>{isGateOpen ? lastEventReading : `${lastEventReading} (closed)`}</span>
+        <span className={c('span')}>{`${TIMELINE_WINDOW_SECONDS} s`}</span>
       </div>
       <canvas
         ref={gateTimelineRef}
@@ -289,6 +327,7 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
         <span className={c('value')}>
           {numericValue === null ? '--' : numericValue.toFixed(4)}
         </span>
+        <span className={c('span')}>{`${TIMELINE_WINDOW_SECONDS} s`}</span>
       </div>
       <canvas
         ref={numericTimelineRef}

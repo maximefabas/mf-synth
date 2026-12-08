@@ -61,3 +61,10 @@
   text-decoration-style: dotted;
   cursor: pointer;
 }
+
+/* What span the timeline below the reading covers, which a strip counted in seconds can
+   state and a strip counted in frames could not. */
+.scope-module__span {
+  flex-grow: 0;
+  flex-shrink: 0;
+}
