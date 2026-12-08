@@ -84,7 +84,8 @@ export type ModuleInPort = {
   name: string
   accepts: SignalKind[]
   /** A parameter input carries the control that sets its base value. An audio input
-   * carries none — there is nothing to set on it, only something to plug into. */
+   * carries none, there being nothing to set on it — unless the jack is one of several
+   * of a kind and the block scales each on its way in, as a merger's levels do. */
   control?: ComponentChildren
   /** Given, the port's name answers for the control rather than for the connection:
    * pressing it swaps the field for a slider and back. */
