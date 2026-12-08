@@ -7,7 +7,7 @@ import {
   createControlJack,
   registerModuleAudio,
   unregisterModuleAudio,
-  useDrivenPortValue
+  useDrivenControlValue
 } from '../../audio/index.js'
 import {
   CLIPPING_CURVE_KINDS,
@@ -31,7 +31,7 @@ import {
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
-import { type ControlScale, valueAtFullScale } from '../../control-scale/index.js'
+import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('clipper-module')
@@ -79,7 +79,12 @@ export function ClipperModule (frameProps: ModuleFrameProps): JSX.Element {
   const driveJackRef = useRef<ControlJack | null>(null)
 
   const { moduleId } = frameProps
-  const drivenDrive = useDrivenPortValue(moduleId, DRIVE_PORT_ID, frameProps.isPortDriven(DRIVE_PORT_ID))
+  const drivenDrive = useDrivenControlValue(
+    moduleId,
+    DRIVE_PORT_ID,
+    DRIVE_SCALE,
+    frameProps.isPortDriven(DRIVE_PORT_ID)
+  )
   useNumericControls(moduleId, {
     curve: {
       min: 0,
@@ -161,7 +166,7 @@ export function ClipperModule (frameProps: ModuleFrameProps): JSX.Element {
           controlScale={DRIVE_SCALE}
           value={drive}
           display={driveDisplay}
-          drivenValue={drivenDrive === null ? null : valueAtFullScale(DRIVE_SCALE, drivenDrive)}
+          drivenValue={drivenDrive}
           unsetSliderValue={DEFAULT_DRIVE}
           onChanged={value => setDrive(value ?? DEFAULT_DRIVE)}
         />

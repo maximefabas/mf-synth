@@ -14,13 +14,13 @@ import {
   ParameterField,
   toggledParameterDisplay
 } from '../ParameterField/index.js'
-import { useDrivenPortValue } from '../../audio/index.js'
+import { useDrivenControlValue } from '../../audio/index.js'
 import { ToggleField } from '../ToggleField/index.js'
 import { ControlPort, type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
-import { type ControlScale, valueAtFullScale } from '../../control-scale/index.js'
+import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('channel-module')
@@ -60,7 +60,12 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
     },
     mute: { min: 0, max: 1, step: 1, apply: value => setIsMuted(value >= 1) }
   })
-  const drivenPan = useDrivenPortValue(frameProps.moduleId, 'pan', frameProps.isPortDriven('pan'))
+  const drivenPan = useDrivenControlValue(
+    frameProps.moduleId,
+    'pan',
+    PAN_SCALE,
+    frameProps.isPortDriven('pan')
+  )
   const { channelDecibels } = useChannelStrip({
     moduleId: frameProps.moduleId,
     reachesDestination: false,
@@ -95,7 +100,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
           value={pan}
           showsPositiveSign
           display={panDisplay}
-          drivenValue={drivenPan === null ? null : valueAtFullScale(PAN_SCALE, drivenPan)}
+          drivenValue={drivenPan}
           unsetSliderValue={0}
           onChanged={setPan}
         />

@@ -7,7 +7,7 @@ import {
   createControlJack,
   registerModuleAudio,
   unregisterModuleAudio,
-  useDrivenPortValue
+  useDrivenControlValue
 } from '../../audio/index.js'
 import {
   type ParameterDisplay,
@@ -17,7 +17,7 @@ import {
 import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
-import { type ControlScale, valueAtFullScale } from '../../control-scale/index.js'
+import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('vca-module')
@@ -61,7 +61,12 @@ export function VcaModule (frameProps: ModuleFrameProps): JSX.Element {
   const gainJackRef = useRef<ControlJack | null>(null)
 
   const { moduleId } = frameProps
-  const drivenGain = useDrivenPortValue(moduleId, GAIN_PORT_ID, frameProps.isPortDriven(GAIN_PORT_ID))
+  const drivenGain = useDrivenControlValue(
+    moduleId,
+    GAIN_PORT_ID,
+    GAIN_SCALE,
+    frameProps.isPortDriven(GAIN_PORT_ID)
+  )
 
   useEffect(() => {
     const gainNode = new Tone.Gain(DEFAULT_GAIN)
@@ -110,7 +115,7 @@ export function VcaModule (frameProps: ModuleFrameProps): JSX.Element {
           value={gain}
           showsPositiveSign
           display={gainDisplay}
-          drivenValue={drivenGain === null ? null : valueAtFullScale(GAIN_SCALE, drivenGain)}
+          drivenValue={drivenGain}
           unsetSliderValue={DEFAULT_GAIN}
           onChanged={value => setGain(value ?? DEFAULT_GAIN)}
         />

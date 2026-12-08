@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'preact/hooks'
 import * as Tone from 'tone'
-import { type ControlScale, controlScaleCurve } from '../control-scale/index.js'
+import { type ControlScale, controlScaleCurve, valueAtFullScale } from '../control-scale/index.js'
 // Tone re-exports its classes from the package root but not the node types its own
 // `connect()` is typed with, so these two come from the path they are declared at.
 import type { InputNode, ToneAudioNode } from 'tone/build/esm/core/context/ToneAudioNode.js'
@@ -182,8 +182,8 @@ export type ControlJack = {
   dispose: () => void
 }
 
-export function createControlJack (scale: ControlScale): ControlJack {
-  const converter = new Tone.WaveShaper({ mapping: controlScaleCurve(scale) })
+export function createCurveControlJack (curve: Float32Array): ControlJack {
+  const converter = new Tone.WaveShaper({ mapping: curve })
   const gate = new Tone.Gain(0)
   converter.connect(gate)
   return {
@@ -194,4 +194,44 @@ export function createControlJack (scale: ControlScale): ControlJack {
       gate.dispose()
     }
   }
+}
+
+export function createControlJack (scale: ControlScale): ControlJack {
+  return createCurveControlJack(controlScaleCurve(scale))
+}
+
+/** **The other half of a jack, for a parameter no `Param` stands behind** — an envelope's
+ * four stages, an oscillator's phase, a keyboard's reference pitch. There is nothing for
+ * a signal to be summed into, so the cable lands on a node that goes nowhere and
+ * `useDrivenControlValue` taps its source instead: the voltage is read once a frame and
+ * written through the setter.
+ *
+ * That makes it a control rate rather than an audio one, which is all these parameters
+ * ever needed — nobody modulates an attack time at audio rate. **The scale is the same
+ * one the slider reads**, so a sampled jack and a shaper jack promise exactly the same
+ * amplitude; only where the conversion happens differs. */
+export type SampledControlJack = {
+  input: Tone.ToneAudioNode
+  dispose: () => void
+}
+
+export function createSampledControlJack (): SampledControlJack {
+  const terminator = new Tone.Gain(1)
+  return {
+    input: terminator,
+    dispose: () => terminator.dispose()
+  }
+}
+
+/** What a cable is setting a control to, **in the control's own terms** — hertz, cents,
+ * seconds — against the scale the slider beside it reads. `useDrivenPortValue` is the
+ * same reading left in full scale, for whoever wants it unconverted. */
+export function useDrivenControlValue (
+  moduleId: string,
+  portId: string,
+  scale: ControlScale,
+  isDriven: boolean
+): number | null {
+  const fullScaleValue = useDrivenPortValue(moduleId, portId, isDriven)
+  return fullScaleValue === null ? null : valueAtFullScale(scale, fullScaleValue)
 }

@@ -52,17 +52,25 @@ export function fullScaleOfValue (scale: ControlScale, value: number): number {
  * ten octaves this leaves an error of about a thousandth of a cent. */
 const CONVERSION_CURVE_RESOLUTION = 4096
 
-/** The scale as a `WaveShaper` reads it — the conversion stage itself. A shaper clamps
- * its input to -1 and +1 before reading the curve, so a cable cannot leave the scale
- * however hard it is driven. */
-export function controlScaleCurve (scale: ControlScale): Float32Array {
+/** Any conversion from full scale, as a `WaveShaper` reads it. A shaper clamps its input
+ * to -1 and +1 before reading the curve, so a cable cannot leave the scale however hard
+ * it is driven.
+ *
+ * Most parameters want `controlScaleCurve` below. This one is for the parameter whose law
+ * is not a scale — a balance, which is two opposed gains rather than one quantity. */
+export function controlCurveOf (conversion: (fullScaleValue: number) => number): Float32Array {
   const curve = new Float32Array(CONVERSION_CURVE_RESOLUTION)
   for (let index = 0; index < CONVERSION_CURVE_RESOLUTION; index += 1) {
     const fullScaleValue = FULL_SCALE_MINIMUM
       + ((FULL_SCALE_MAXIMUM - FULL_SCALE_MINIMUM) * index / (CONVERSION_CURVE_RESOLUTION - 1))
-    curve[index] = valueAtFullScale(scale, fullScaleValue)
+    curve[index] = conversion(fullScaleValue)
   }
   return curve
+}
+
+/** The scale as a `WaveShaper` reads it — the conversion stage itself. */
+export function controlScaleCurve (scale: ControlScale): Float32Array {
+  return controlCurveOf(fullScaleValue => valueAtFullScale(scale, fullScaleValue))
 }
 
 /** How fine the value reads, in decimals: the reading's precision, the width that keeps
