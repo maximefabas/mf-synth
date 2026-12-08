@@ -73,6 +73,8 @@ import {
   type VoiceOverflow
 } from '../../voices/index.js'
 import { useNumericControls } from '../../numeric/index.js'
+import { fullScaleOfValue } from '../../control-scale/index.js'
+import { OSCILLATOR_FREQUENCY_SCALE } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
@@ -153,7 +155,7 @@ function isTypingTarget (target: EventTarget | null): boolean {
 }
 
 type VoiceSignals = {
-  pitch: Tone.Signal<'frequency'>
+  pitch: Tone.Signal<'number'>
   velocity: Tone.Signal<'number'>
 }
 
@@ -308,11 +310,11 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
 
   useEffect(() => {
     const voiceSignals: VoiceSignals[] = Array.from({ length: voiceCount }, () => ({
-      pitch: new Tone.Signal({ value: 0, units: 'frequency' }),
+      pitch: new Tone.Signal({ value: 0, units: 'number' }),
       velocity: new Tone.Signal({ value: 0, units: 'number' })
     }))
     voiceSignalsRef.current = voiceSignals
-    const outputs: Record<string, Tone.Signal<'frequency'> | Tone.Signal<'number'>> = {}
+    const outputs: Record<string, Tone.Signal<'number'>> = {}
     voiceSignals.forEach((signals, voiceIndex) => {
       outputs[voicePitchPortId(voiceIndex)] = signals.pitch
       outputs[voiceVelocityPortId(voiceIndex)] = signals.velocity
@@ -355,6 +357,13 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
     temperament,
     rootPitchClass,
     referenceFrequency
+  }
+
+  /** A pitch out carries full scale like every other cable, read against the scale of
+   * the oscillator it is going to feed: a note below or above those ten octaves lands on
+   * the end of the range rather than somewhere unheard. */
+  function pitchOf (noteNumber: number): number {
+    return fullScaleOfValue(OSCILLATOR_FREQUENCY_SCALE, frequencyOf(noteNumber))
   }
 
   function frequencyOf (noteNumber: number): number {
@@ -402,7 +411,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
     voiceSignalsRef.current.forEach((signals, voiceIndex) => {
       const heldKey = allocation[voiceIndex] ?? null
       if (heldKey === null) return
-      signals.pitch.value = frequencyOf(heldKey.noteNumber)
+      signals.pitch.value = pitchOf(heldKey.noteNumber)
       signals.velocity.value = heldKey.velocity / MAX_VELOCITY
     })
   }, [allocation, temperament, rootPitchClass, referenceFrequency])
