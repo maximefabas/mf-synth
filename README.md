@@ -80,12 +80,25 @@ while a cable is in, and the parameter's own value is zeroed for as long as that
 Never a sum, never a modulation around a base.
 
 **A parameter with no `Param` behind it gets the same jack, sampled.** An envelope's four
-stages, an oscillator's phase and a keyboard's reference pitch are plain JS properties, so
-there is nothing for a signal to be summed into: the cable lands on a terminator,
-`useDrivenControlValue` taps its source once a frame and the number goes through the
-setter. It reads **the same `ControlScale`** a shaper jack would, so both promise the same
-amplitude and only the rate differs — which costs nothing for a parameter nobody modulates
-at audio rate.
+stages, an oscillator's phase and waveform, a keyboard's reference pitch and voice count
+are plain JS properties, so there is nothing for a signal to be summed into: the cable
+lands on a terminator, `useDrivenControlValue` taps its source once a frame and the number
+goes through the setter. It reads **the same `ControlScale`** a shaper jack would, so both
+promise the same amplitude and only the rate differs — which costs nothing for a parameter
+nobody modulates at audio rate.
+
+**A discrete parameter is that same jack with the quantizing in it**, and the two laws it
+quantizes by are the thing to get right. A **choice in a list** divides full scale by the
+*count*, so five waveforms are five equal bands and a sweep dwells as long on the first as
+on any other; a **whole-numbered quantity** is read through its `ControlScale` and landed
+on its own step, because there `min` and `max` are figures a slider has to reach. Reading
+a choice list as a scale from `0` to `n - 1` and rounding is the trap: it gives the first
+and last option half the band of the rest, and it was the code until 2026-12-09.
+
+**A volume is the one parameter that needed a node of its own.** Tone's is a
+`Param<'decibels'>`, so a cable reaches the raw linear `GainNode.gain` underneath — and
+Tone spells mute as `volume.value === -Infinity`, the very value that would zero a decibel
+parameter. `strip.ts` therefore puts a plain `Gain` behind the `Channel` and drives that.
 
 **Two parameters may land on one `Param`**, and that is not an exception either: a `VCO`'s
 `coarse` and `fine` both reach `detune`, each speaking into it exactly once — as a value
@@ -425,24 +438,29 @@ they stop being controls the way a number field does — `components/ChoiceField
 the chosen option as plain text, `components/ToggleField/` shows `on` or `off`. A box
 nobody can tick is worse than no box.
 
-**Ten of them moved to CV on 2026-12-09** — a `VCO`'s `coarse`, `fine` and `phase`, an
-`Envelope`'s four stages, the keyboard's `velocity` and `reference`, and the master's
-`balance` — which is every continuous parameter that could go. Fifteen stay numeric, and
-that is the arrangement rather than a backlog:
+**Every parameter but three takes a cable, as of 2026-12-09.** Ten continuous ones went
+to CV first — a `VCO`'s `coarse`, `fine` and `phase`, an `Envelope`'s four stages, the
+keyboard's `velocity` and `reference`, and the master's `balance` — and the remaining
+twelve followed the same day, once it was settled that **a discrete parameter needs no
+quantizer module in front of it**: the quantizing belongs behind the jack, in
+`control-scale/`, and a `Quantizer` block is a musical thing for another day rather than a
+prerequisite for reaching a waveform.
 
 | | | |
 | --- | --- | --- |
-| **discrete** | a `VCO`'s `type` and `partials`, a `Clipper`'s `curve` and `oversampling`, the keyboard's `voices`, `priority`, `overflow`, `octave`, `temperament` and `root` | a cable into a list of five choices is a quantizer's job, and a quantizer is a module rather than a property of a jack |
-| **deliberate** | a channel's `volume`, the master's `volume` | they could perfectly well be CV. Numeric is the awkward transport, and nothing reaches a master volume without someone placing a `CvToNumeric` in the path on purpose |
-| **owed a gate** | a channel's `mute`, the master's `mute`, the keyboard's `retrigger` | a gate already *is* a boolean here, so a gate jack is what these want rather than a CV one with a threshold baked in at 0. Not done |
+| **a choice in a list** | a `VCO`'s `type`, a `Clipper`'s `curve` and `oversampling`, the keyboard's `priority`, `overflow`, `temperament` and `root` | `choiceIndexAtFullScale` — the count divides full scale into equal bands |
+| **a whole-numbered quantity** | a `VCO`'s `partials`, the keyboard's `voices` and `octave` | `steppedValueAtFullScale` — the scale read as usual, then landed on its step |
+| **a gain stage of its own** | a channel's `volume`, the master's `volume` | a decibel `Param` is not drivable, so a plain `Gain` sits behind the `Channel` |
+| **still numeric, owed a gate** | a channel's `mute`, the master's `mute`, the keyboard's `retrigger` | a gate already *is* a boolean here, so a gate jack is what these want rather than a CV one with a threshold baked in at 0. Not done |
 
-So numeric is no longer « the transport for parameters no `Param` stands behind » — a
-sampled jack covers those. It is the transport for **what should be reached deliberately,
-and for what is not a quantity**.
+**So numeric has stopped being a transport for parameters.** It was « the transport for
+parameters no `Param` stands behind », then « what should be reached deliberately »; a
+sampled jack covers the first and nothing is left of the second. What it still carries is
+the traffic *between* the numeric blocks — `Math`, `Scope`'s reading and the four
+converters — and those three booleans until a gate jack exists.
 
-**A numeric value is clamped and rounded to the control's own range on the way in**, so a
-chain only has to get the shape roughly right. A voice count knows it is one to eight
-whole voices, and saying so once in the module beats saying it in every patch.
+**A numeric value is still clamped and rounded to the control's own range on the way in**,
+so a chain only has to get the shape roughly right.
 
 **A control jack's place is measured, not counted.** A band's jack is a formula — band
 height times band index — but a control row sits wherever the rows above it leave it, and
@@ -597,8 +615,10 @@ else's to decide, and a `Clipper` wherever full scale is to be hit on purpose.
 
 - **`KeyboardModule`** — the only source of note events on the artboard, and the only
   module with more than one out. Every control it carries is a plain JS value with no
-  `Param` behind it, so the two continuous ones — `velocity` and `reference` — take
-  **sampled** jacks, and the rest stay numeric, being counts and choices in lists.
+  `Param` behind it, so **every one of its jacks is a sampled one**: `velocity` and
+  `reference` read a continuous scale, `voices` and `octave` land on a step, and
+  `priority`, `overflow`, `temperament` and `root` pick a band out of a list. Only
+  `retrigger` is still numeric, being a boolean owed a gate.
 
   | out | kind | |
   | --- | --- | --- |
@@ -716,8 +736,8 @@ else's to decide, and a `Clipper` wherever full scale is to be hit on purpose.
   cents each way, and both land on `detune` — which is how a note a keyboard is already
   deciding gets bent without `frequency` being touched. `coarse` converts twice on the way
   in, the shaper into semitones and then a gain into cents, because the slider reads that
-  same semitone scale. `type` and `partials` stay numeric, being a choice in a list and a
-  count of whole partials.
+  same semitone scale. `type` and `partials` take sampled jacks too, the first quantized
+  as a choice in a list and the second as a count of whole partials.
 
   | | | |
   | --- | --- | --- |
@@ -866,9 +886,14 @@ drives them then is a `Tone.Meter` fed by the strip's own gain and polled on
 `requestAnimationFrame` — Web Audio analysis is pull-based, so there is no event to
 subscribe to.
 
-The artboard opens with a keyboard, an oscillator and a channel already placed,
-which is a convenience rather than a decision — `INITIAL_MODULES` in `App` is one line
-to empty.
+**The artboard opens with one of every module on it**, in three columns, so the whole
+rack can be looked at before anything is wired. `INITIAL_MODULES` in `App` is built off
+`SYNTH_MODULE_KINDS`, so a new kind appears there for free; the master comes first in that
+list and so keeps the artboard's own corner. The `y` of each cannot be written down — a
+module's height is whatever its contents come to, and only the browser knows it — so one
+effect runs when every module has answered with a height and drops each into whichever
+column is then the shortest. It runs once: a module's place is the user's from that point,
+and loading a patch closes it for good, a patch carrying positions of its own.
 
 # Roadmap
 
@@ -878,11 +903,12 @@ to empty.
 | 2 | modules | **Go up the chain**, each designed when it is wanted rather than ahead of it, and each built from Tone's *components* tier rather than `Tone.Synth` so the modular metaphor stays literal. Filter, LFO and noise first. Then a **`Delay`**, which `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the list is empty, so every audio loop is refused until one exists. **A sampled jack belongs in that same list**: it breaks a loop as surely as a numeric hop does, and a cable back into one is refused today. Then a **`Limiter`**, the honest form of the fit-the-signal-in option: a static scale is `IN / peak` in a `Math` block already, so what is missing is the one that tracks the peak and reduces gain over an attack and a release. And the three colors the `Clipper` does not cover, each a chosen component rather than a ceiling being hit: **`Overdrive`**, whose knee is a curve because diodes conduct gradually, **`Saturator`**, which compresses peaks progressively from well below full scale the way tape and a transformer do, and **`Wavefolder`**, which reflects the signal back down instead of flattening it, so one cycle comes out with several peaks |
 | 3 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
 | 4 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of `VCO` + `Envelope` + `VCA`, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
-| 5 | jacks | **The booleans are still numeric**, and a gate already is a boolean here: `Channel.mute`, `Master.mute` and `Keyboard.retrigger` are owed a gate jack rather than a CV one with a threshold baked in at 0. What is missing for an LFO to reach one is a **`CvToGate`** comparator — a threshold and a hysteresis, so a slow sweep does not chatter on the crossing — and its mirror `GateToCv`. Decided on 2026-12-09, not started |
+| 5 | jacks | **The three booleans are the only parameters left on numeric**, and a gate already is a boolean here: `Channel.mute`, `Master.mute` and `Keyboard.retrigger` are owed a gate jack rather than a CV one with a threshold baked in at 0. The law is settled — **-1 to 0 is down, 0 to 1 is up** — and what is missing for an LFO to reach one is a **`CvToGate`** comparator with a hysteresis, so a slow sweep does not chatter on the crossing, plus its mirror `GateToCv`. Decided on 2026-12-09, not started |
 | 6 | jacks | **Parameters with no jack at all**, which look like oversights rather than decisions: `Merger`'s and `Splitter`'s per-input levels, `Scope`'s two numeric bounds, and `PolyVco`'s `partials`, `phase` and `detune` — three continuous `Param`s with nothing on them |
-| 7 | voices | **Shrinking a keyboard's voice count strands the cables plugged into the voices that vanish.** `voiceCount` disposes every voice `Signal` and rewrites the out-port list, and nothing prunes the connections that pointed at what is gone |
+| 7 | voices | **Shrinking a keyboard's voice count strands the cables plugged into the voices that vanish.** `voiceCount` disposes every voice `Signal` and rewrites the out-port list, and nothing prunes the connections that pointed at what is gone. **A cable on `voices` since 2026-12-09 makes this cheap to trigger**: an LFO on that hole rebuilds the whole voice bank — and every one of the keyboard's own jacks with it — each time it crosses a band |
 | 8 | resilience | **One bad value still freezes every effect in the rack.** A throw inside a `useEffect` leaves Preact's `afterPaintEffects` queue non-empty, so `afterPaint` never schedules another flush and no effect anywhere runs again — which is how a single `sine1.6` took the whole app down on 2026-12-09. An error boundary is a disproportionately small price for that |
-| 9 | fields | **A number field still sends what was typed, unrounded and unclamped.** Typing `1.6` into `partials` reaches Tone and throws the way the slider used to. Quantizing on every keystroke is not the answer — on a control whose minimum is 20, the first `4` of `440` becomes `20` and the field rewrites under the hand — so it wants normalising on commit rather than on input |
+| 9 | modules | **A `Quantizer`**, deferred on 2026-12-09 rather than dropped. Not the quantizing behind a discrete jack, which is done and lives in `control-scale/` — this is the musical block: CV in, CV out, snapped to a grid, so an LFO into a `VCO`'s `coarse` comes out an arpeggio instead of a glide. A chromatic grid first, then a scale, and it belongs with the `mf-tools/music` conversation rather than ahead of it |
+| 10 | fields | **A number field still sends what was typed, unrounded and unclamped.** Typing `1.6` into `partials` reaches Tone and throws the way the slider used to. Quantizing on every keystroke is not the answer — on a control whose minimum is 20, the first `4` of `440` becomes `20` and the field rewrites under the hand — so it wants normalising on commit rather than on input |
 
 **The modular pass closed on 2026-12-08**, and what it settled is described above rather
 than here: the `Clipper` and the curve every ceiling calls, the `Envelope` that ends a
@@ -907,6 +933,18 @@ parameters landing on one `Param`**, each speaking once. It also answered the qu
 this paragraph used to leave open: a `VCO` bends a note a keyboard is deciding through
 `coarse` and `fine`, which now take cables of their own, and `frequency` is untouched.
 
-Fifteen parameters stay numeric and that is the arrangement, not a backlog: the ten
-discrete ones, the two volumes deliberately kept awkward to reach, and the three booleans
-of row 5, which are owed a gate rather than a CV.
+**The remaining twelve followed the same day**, so every parameter but three is now CV.
+What unlocked it was deciding that **a discrete jack quantizes for itself**: the two laws
+sit in `control-scale/` — equal bands for a choice in a list, the scale's own step for a
+whole-numbered quantity — and the second of those caught a live bug, since reading a choice
+list as a scale from `0` to `n - 1` had been giving its first and last option half the
+band of the rest. The two volumes went with them, which took a topology change rather than
+a curve: a decibel `Param` is not drivable, so `strip.ts` drives a plain `Gain` behind the
+`Channel` instead.
+
+**A `Quantizer` module is row 9, and it is a separate thing** — the musical block that
+snaps a CV to a grid upstream, not a preamble the discrete jacks need. Nothing has to go
+through one to reach a waveform.
+
+Three parameters stay numeric and that is row 5: the booleans, owed a gate whose law is
+settled — -1 to 0 down, 0 to 1 up — rather than a CV jack with a threshold baked in.
