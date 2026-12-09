@@ -7,15 +7,13 @@ import {
   createCurveControlJack,
   createSampledControlJack,
   registerModuleAudio,
-  unregisterModuleAudio,
-  useDrivenPortValue
+  unregisterModuleAudio
 } from './index.js'
 import {
   type ControlScale,
   controlCurveOf,
   valueAtFullScale
 } from '../control-scale/index.js'
-import { isGateOpenAtFullScale } from '../gate/index.js'
 
 export const MIN_STRIP_VOLUME_DECIBELS = -60
 export const MAX_STRIP_VOLUME_DECIBELS = 6
@@ -43,12 +41,6 @@ export const VOLUME_PORT_ID = 'volume'
 /** **A mute takes a voltage, read by the gate law**: zero and above mutes, below zero
  * lets the signal through. It has no `Param` behind it, so its jack is a sampled one. */
 export const MUTE_PORT_ID = 'mute'
-
-/** Whether a cable into a strip's mute is muting it, or `null` while the hole is empty. */
-export function useDrivenMute (moduleId: string, isDriven: boolean): boolean | null {
-  const fullScaleValue = useDrivenPortValue(moduleId, MUTE_PORT_ID, isDriven)
-  return fullScaleValue === null ? null : isGateOpenAtFullScale(fullScaleValue)
-}
 
 export const STRIP_VOLUME_SCALE: ControlScale = {
   min: MIN_STRIP_VOLUME_DECIBELS,

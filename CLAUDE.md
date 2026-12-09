@@ -187,10 +187,10 @@ on the way in. **A decibel `Param` is not drivable, and the way round it is a no
 own rather than a cleverer curve.**
 
 **A toggle takes a voltage read by the gate law.** A `Channel`'s and a `Master`'s `mute`
-each have a sampled jack: zero and above mutes, below zero lets the signal through — the
-same reading a gate gets, so a square or a keyboard's gate can chop a strip with nothing in
-between. Under a cable `ToggleField` gives way to an `on`/`off` reading, as a number field
-does. A keyboard's `retrigger` is still a control with no jack.
+and a keyboard's `retrigger` each have a sampled jack, read by `useDrivenSwitch`: zero and
+above is on, below zero is off — the same reading a gate gets, so a square or a keyboard's
+gate can flip one with nothing in between. Under a cable `ToggleField` gives way to an
+`on`/`off` reading, as a number field does.
 
 An audio input is not a parameter: it carries full scale because that is what a signal is,
 and there is nothing to convert.

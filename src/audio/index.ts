@@ -12,7 +12,8 @@ import {
   GATE_DETECTOR_PROCESSOR_NAME,
   GATE_OPEN_VALUE,
   GATE_RETRIGGER_DIP_SECONDS,
-  type GateCrossing
+  type GateCrossing,
+  isGateOpenAtFullScale
 } from '../gate/index.js'
 // Tone re-exports its classes from the package root but not the node types its own
 // `connect()` is typed with, so these two come from the path they are declared at.
@@ -341,6 +342,17 @@ export function useDrivenControlValue (
 ): number | null {
   const fullScaleValue = useDrivenPortValue(moduleId, portId, isDriven)
   return fullScaleValue === null ? null : valueAtFullScale(scale, fullScaleValue)
+}
+
+/** What a cable is setting a switch to — a mute, a retrigger — read by the gate law:
+ * zero and above is on, below zero is off. `null` while the hole is empty. */
+export function useDrivenSwitch (
+  moduleId: string,
+  portId: string,
+  isDriven: boolean
+): boolean | null {
+  const fullScaleValue = useDrivenPortValue(moduleId, portId, isDriven)
+  return fullScaleValue === null ? null : isGateOpenAtFullScale(fullScaleValue)
 }
 
 /** What a cable is setting a whole-numbered control to — a partial count, a voice count,

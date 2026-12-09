@@ -9,7 +9,6 @@ import {
   PAN_SCALE,
   STRIP_VOLUME_SCALE,
   useChannelStrip,
-  useDrivenMute,
   VOLUME_PORT_ID
 } from '../../audio/strip.js'
 import { LevelMeter } from '../LevelMeter/index.js'
@@ -18,7 +17,7 @@ import {
   ParameterField,
   toggledParameterDisplay
 } from '../ParameterField/index.js'
-import { useDrivenControlValue } from '../../audio/index.js'
+import { useDrivenControlValue, useDrivenSwitch } from '../../audio/index.js'
 import { ToggleField } from '../ToggleField/index.js'
 import {
   ControlPort,
@@ -56,7 +55,11 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
     PAN_SCALE,
     frameProps.isPortDriven('pan')
   )
-  const drivenIsMuted = useDrivenMute(frameProps.moduleId, frameProps.isPortDriven(MUTE_PORT_ID))
+  const drivenIsMuted = useDrivenSwitch(
+    frameProps.moduleId,
+    MUTE_PORT_ID,
+    frameProps.isPortDriven(MUTE_PORT_ID)
+  )
   const { channelDecibels } = useChannelStrip({
     moduleId: frameProps.moduleId,
     reachesDestination: false,

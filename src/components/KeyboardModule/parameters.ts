@@ -46,6 +46,7 @@ export const OVERFLOW_PORT_ID = 'overflow'
 export const OCTAVE_PORT_ID = 'octave'
 export const TEMPERAMENT_PORT_ID = 'temperament'
 export const ROOT_PORT_ID = 'root'
+export const RETRIGGER_PORT_ID = 'retrigger'
 
 export const VOICE_COUNT_SCALE: ControlScale = {
   min: MIN_VOICE_COUNT,

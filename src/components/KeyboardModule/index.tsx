@@ -11,6 +11,7 @@ import {
   useDrivenChoiceIndex,
   useDrivenControlValue,
   useDrivenSteppedControlValue,
+  useDrivenSwitch,
   writeGate,
   writeGateRetrigger
 } from '../../audio/index.js'
@@ -98,6 +99,7 @@ import {
   PRIORITY_PORT_ID,
   REFERENCE_PORT_ID,
   REFERENCE_SCALE,
+  RETRIGGER_PORT_ID,
   ROOT_PORT_ID,
   TEMPERAMENT_PORT_ID,
   VELOCITY_PORT_ID,
@@ -167,6 +169,12 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   }
 
   const { moduleId } = frameProps
+  const drivenIsRetriggering = useDrivenSwitch(
+    moduleId,
+    RETRIGGER_PORT_ID,
+    frameProps.isPortDriven(RETRIGGER_PORT_ID)
+  )
+  const isRetriggeringInUse = drivenIsRetriggering ?? isRetriggering
   const drivenVoiceCount = useDrivenSteppedControlValue(
     moduleId,
     VOICES_PORT_ID,
@@ -245,7 +253,8 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       [OVERFLOW_PORT_ID]: createSampledControlJack(),
       [OCTAVE_PORT_ID]: createSampledControlJack(),
       [TEMPERAMENT_PORT_ID]: createSampledControlJack(),
-      [ROOT_PORT_ID]: createSampledControlJack()
+      [ROOT_PORT_ID]: createSampledControlJack(),
+      [RETRIGGER_PORT_ID]: createSampledControlJack()
     }
     registerModuleAudio(moduleId, {
       outputs,
@@ -340,10 +349,10 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       else if (previousKey !== null
         && heldKey !== null
         && previousKey.pressOrder !== heldKey.pressOrder
-        && isRetriggering) writeGateRetrigger(gate, atTime)
+        && isRetriggeringInUse) writeGateRetrigger(gate, atTime)
     }
     previousAllocationRef.current = allocation
-  }, [allocation, isRetriggering])
+  }, [allocation, isRetriggeringInUse])
 
   // A released voice keeps the pitch it was last given, as a keyboard's CV out does: it
   // is the gate that says a note has ended, not the pitch going anywhere.
@@ -533,9 +542,11 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       />
     </ModuleRow>
     <ModuleRow>
+      <ControlPort portId={RETRIGGER_PORT_ID} accepts={['signal']} />
       <ModuleRowName>retrigger</ModuleRowName>
       <ToggleField
         isOn={isRetriggering}
+        drivenIsOn={drivenIsRetriggering}
         onChanged={setIsRetriggering}
       />
     </ModuleRow>

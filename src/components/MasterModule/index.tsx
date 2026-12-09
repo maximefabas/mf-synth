@@ -1,7 +1,7 @@
 import { type JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
-import { useDrivenControlValue } from '../../audio/index.js'
+import { useDrivenControlValue, useDrivenSwitch } from '../../audio/index.js'
 import {
   BALANCE_PORT_ID,
   BALANCE_SCALE,
@@ -12,7 +12,6 @@ import {
   MIN_STRIP_VOLUME_DECIBELS,
   MUTE_PORT_ID,
   STRIP_VOLUME_SCALE,
-  useDrivenMute,
   useMasterStrip,
   VOLUME_PORT_ID
 } from '../../audio/strip.js'
@@ -71,7 +70,11 @@ export function MasterModule ({ isSoundOn, onSoundSwitched, ...frameProps }: Pro
     BALANCE_SCALE,
     isBalanceDriven
   )
-  const drivenIsMuted = useDrivenMute(frameProps.moduleId, frameProps.isPortDriven(MUTE_PORT_ID))
+  const drivenIsMuted = useDrivenSwitch(
+    frameProps.moduleId,
+    MUTE_PORT_ID,
+    frameProps.isPortDriven(MUTE_PORT_ID)
+  )
   const { channelDecibels, contextState } = useMasterStrip({
     moduleId: frameProps.moduleId,
     volumeDecibels,
