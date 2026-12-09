@@ -42,6 +42,17 @@
   border-bottom-color: #000000;
 }
 
+/* Whatever a module puts ahead of its title, given the width the title leaves. */
+.synth-module__header-content {
+  flex-grow: 1;
+  flex-shrink: 1;
+  display: flex;
+  align-items: center;
+  column-gap: 8px;
+  min-width: 0;
+  cursor: auto;
+}
+
 /* Equal columns rather than a flex row, so a jack's place is the column's and the
    artboard can compute a cable's end instead of measuring the text beside it. */
 .synth-module__band.synth-module__band--output {
@@ -87,6 +98,14 @@
   column-gap: 6px;
   min-width: 0;
   cursor: auto;
+}
+
+/* Pushed right, so it lines up with the readings of the control rows above. */
+.synth-module__in-reading {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+  text-align: right;
 }
 
 /* A driven parameter answers to its cable, not to the control, so the control steps

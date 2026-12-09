@@ -86,6 +86,9 @@ export type ModuleInPort = {
    * carries none, there being nothing to set on it — unless the jack is one of several
    * of a kind and the block scales each on its way in, as a merger's levels do. */
   control?: ComponentChildren
+  /** What the port is receiving, read on its own band and pushed to the right edge —
+   * never greyed under a cable, since reading the cable is what it is for. */
+  reading?: ComponentChildren
   /** Given, the port's name answers for the control rather than for the connection:
    * pressing it swaps the field for a slider and back. */
   onNameClicked?: () => void
@@ -303,6 +306,8 @@ export function ControlPort ({
 
 type Props = ModuleFrameProps & {
   title: string
+  /** Ahead of the title in the header, taking whatever width the title leaves. */
+  headerContent?: ComponentChildren
   outBands: ModuleOutBand[]
   inPorts: ModuleInPort[]
   children: ComponentChildren
@@ -310,6 +315,7 @@ type Props = ModuleFrameProps & {
 
 export function SynthModule ({
   title,
+  headerContent,
   outBands,
   inPorts,
   moduleId: unusedModuleId,
@@ -415,6 +421,11 @@ export function SynthModule ({
       '--PRV-jack-border-width': `${PORT_JACK_BORDER_WIDTH}px`
     }}>
     <div className={c('band', 'header')} {...bandHandlers}>
+      {headerContent !== undefined && <div
+        className={c('header-content')}
+        onPointerDown={e => e.stopPropagation()}>
+        {headerContent}
+      </div>}
       <div className={c('name')}>
         <h2 className={c('title')}>{title}</h2>
         {!isFixed && <button
@@ -480,6 +491,7 @@ export function SynthModule ({
           {inPort.control}
         </div>
       </>}
+      {inPort.reading !== undefined && <span className={c('in-reading')}>{inPort.reading}</span>}
     </div>)}
   </div>
 }

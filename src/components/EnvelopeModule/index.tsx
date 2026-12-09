@@ -24,7 +24,6 @@ import {
   type ModuleFrameProps,
   ModuleRow,
   ModuleRowName,
-  ModuleRowValue,
   SynthModule
 } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
@@ -227,7 +226,12 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
     {...frameProps}
     title='Envelope'
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] }]}
-    inPorts={[{ id: GATE_PORT_ID, name: 'gate', accepts: ['signal', 'note-stream'] }]}>
+    inPorts={[{
+      id: GATE_PORT_ID,
+      name: 'gate',
+      accepts: ['signal', 'note-stream'],
+      reading: isOpen ? 'open' : 'closed'
+    }]}>
     <ModuleRow>
       <ControlPort portId={ATTACK_PORT_ID} accepts={['signal']} />
       <ModuleRowName onClicked={() => setAttackDisplay(toggledParameterDisplay(attackDisplay))}>
@@ -283,10 +287,6 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
         unsetSliderValue={DEFAULT_RELEASE_SECONDS}
         onChanged={value => setReleaseSeconds(value ?? DEFAULT_RELEASE_SECONDS)}
       />
-    </ModuleRow>
-    <ModuleRow>
-      <ModuleRowName>gate</ModuleRowName>
-      <ModuleRowValue>{isOpen ? 'open' : 'closed'}</ModuleRowValue>
     </ModuleRow>
   </SynthModule>
 }
