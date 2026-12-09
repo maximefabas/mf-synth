@@ -3,11 +3,9 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
 import {
   createGateJack,
-  createSampledControlJack,
   gateCrossingTime,
   registerModuleAudio,
-  unregisterModuleAudio,
-  useDrivenControlValue
+  unregisterModuleAudio
 } from '../../audio/index.js'
 import {
   type PortEvent,
@@ -15,59 +13,16 @@ import {
   unregisterModuleEvents
 } from '../../events/index.js'
 import {
-  type ParameterDisplay,
-  ParameterField,
-  toggledParameterDisplay
-} from '../ParameterField/index.js'
-import {
-  ControlPort,
-  type ModuleFrameProps,
-  ModuleRow,
-  ModuleRowName,
-  SynthModule
-} from '../SynthModule/index.js'
+  createEnvelopeParameterJacks,
+  createFullScaleEnvelope,
+  type EnvelopeSettings,
+  useEnvelopeParameters
+} from '../EnvelopeParameters/index.js'
+import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
-import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
-import { type ControlScale } from '../../control-scale/index.js'
+import { useModuleSettingsReader } from '../../patch/index.js'
 
 export const GATE_PORT_ID = 'gate'
-
-const ATTACK_PORT_ID = 'attack'
-const DECAY_PORT_ID = 'decay'
-const SUSTAIN_PORT_ID = 'sustain'
-const RELEASE_PORT_ID = 'release'
-
-const MIN_STAGE_SECONDS = 0.001
-const MAX_STAGE_SECONDS = 10
-
-const DEFAULT_ATTACK_SECONDS = 0.01
-const DEFAULT_DECAY_SECONDS = 0.1
-const DEFAULT_SUSTAIN = 0.5
-const DEFAULT_RELEASE_SECONDS = 1
-
-/** Exponential: a millisecond matters at the short end and a tenth of a second does not
- * at the long one. */
-const STAGE_SCALE: ControlScale = {
-  min: MIN_STAGE_SECONDS,
-  max: MAX_STAGE_SECONDS,
-  curve: 'exponential',
-  step: 0.001,
-  unit: 's'
-}
-
-const SUSTAIN_SCALE: ControlScale = {
-  min: 0,
-  max: 1,
-  curve: 'linear',
-  step: 0.01
-}
-
-type Settings = {
-  attackSeconds: number
-  decaySeconds: number
-  sustain: number
-  releaseSeconds: number
-}
 
 /** The block that ends a note. A gate says when, this says how, and what comes out is
  * **full scale** — so it drives a `VCA`'s gain, a filter's cutoff or a pitch, and the
@@ -94,29 +49,18 @@ type Settings = {
  * open needs nothing done to its gain knob: the knob stops speaking for as long as the
  * cable is in.
  *
- * **Its four stages are plain Tone properties rather than `Param`s**, so each jack is a
- * sampled one: the voltage is read once a frame and written through the setter, there
- * being nothing for a `connect()` call to reach. Nobody modulates an attack time at
- * audio rate, so control rate is all these ever needed. */
+ * **Its four stages are `EnvelopeParameters`**, the same rows a `Poly Envelope` carries,
+ * so the two cannot drift apart. */
 export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
-  const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
-  const [attackSeconds, setAttackSeconds] = useState(loaded?.attackSeconds ?? DEFAULT_ATTACK_SECONDS)
-  const [decaySeconds, setDecaySeconds] = useState(loaded?.decaySeconds ?? DEFAULT_DECAY_SECONDS)
-  const [sustain, setSustain] = useState(loaded?.sustain ?? DEFAULT_SUSTAIN)
-  const [releaseSeconds, setReleaseSeconds] = useState(loaded?.releaseSeconds ?? DEFAULT_RELEASE_SECONDS)
-  const [attackDisplay, setAttackDisplay] = useState<ParameterDisplay>('range')
-  const [decayDisplay, setDecayDisplay] = useState<ParameterDisplay>('range')
-  const [sustainDisplay, setSustainDisplay] = useState<ParameterDisplay>('range')
-  const [releaseDisplay, setReleaseDisplay] = useState<ParameterDisplay>('range')
   const [isOpen, setIsOpen] = useState(false)
-  const envelopeRef = useRef<Tone.Envelope | null>(null)
+  const envelopesRef = useRef<Tone.Envelope[]>([])
   const heldNoteNumbersRef = useRef<number[]>([])
 
   // A note stream opens on the first note held and closes on the last released, so a
   // second note arriving under the first does not restart the attack.
   const listenerRef = useRef((portEvent: PortEvent) => {
-    const envelope = envelopeRef.current
-    if (envelope === null) return
+    const envelope = envelopesRef.current[0]
+    if (envelope === undefined) return
     const heldBefore = heldNoteNumbersRef.current.length
     heldNoteNumbersRef.current = portEvent.note.type === 'note-on'
       ? [...heldNoteNumbersRef.current, portEvent.note.noteNumber]
@@ -128,46 +72,10 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
   })
 
   const { moduleId } = frameProps
-  const drivenAttack = useDrivenControlValue(
-    moduleId,
-    ATTACK_PORT_ID,
-    STAGE_SCALE,
-    frameProps.isPortDriven(ATTACK_PORT_ID)
-  )
-  const drivenDecay = useDrivenControlValue(
-    moduleId,
-    DECAY_PORT_ID,
-    STAGE_SCALE,
-    frameProps.isPortDriven(DECAY_PORT_ID)
-  )
-  const drivenSustain = useDrivenControlValue(
-    moduleId,
-    SUSTAIN_PORT_ID,
-    SUSTAIN_SCALE,
-    frameProps.isPortDriven(SUSTAIN_PORT_ID)
-  )
-  const drivenRelease = useDrivenControlValue(
-    moduleId,
-    RELEASE_PORT_ID,
-    STAGE_SCALE,
-    frameProps.isPortDriven(RELEASE_PORT_ID)
-  )
 
   useEffect(() => {
-    const envelope = new Tone.Envelope({
-      attack: DEFAULT_ATTACK_SECONDS,
-      decay: DEFAULT_DECAY_SECONDS,
-      sustain: DEFAULT_SUSTAIN,
-      release: DEFAULT_RELEASE_SECONDS
-    })
-    const fullScaleOutput = new Tone.GainToAudio()
-    envelope.connect(fullScaleOutput)
-    const stageJacks = {
-      [ATTACK_PORT_ID]: createSampledControlJack(),
-      [DECAY_PORT_ID]: createSampledControlJack(),
-      [SUSTAIN_PORT_ID]: createSampledControlJack(),
-      [RELEASE_PORT_ID]: createSampledControlJack()
-    }
+    const { envelope, output } = createFullScaleEnvelope()
+    const parameterJacks = createEnvelopeParameterJacks()
     // The crossing carries the moment the voltage crossed, so what is scheduled is that
     // moment and not this one — which is what keeps an attack off the frame it was
     // noticed in.
@@ -177,50 +85,32 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
       if (crossing.isOpen) envelope.triggerAttack(atTime)
       else envelope.triggerRelease(atTime)
     })
-    envelopeRef.current = envelope
+    envelopesRef.current = [envelope]
     registerModuleAudio(moduleId, {
-      outputs: { [OUTPUT_PORT_ID]: fullScaleOutput },
-      inputs: {
-        ...Object.fromEntries(Object.entries(stageJacks)
-          .map(([portId, stageJack]) => [portId, stageJack.input])),
-        [GATE_PORT_ID]: gateJack.input
-      }
+      outputs: { [OUTPUT_PORT_ID]: output },
+      inputs: { ...parameterJacks.inputs, [GATE_PORT_ID]: gateJack.input }
     })
     registerModuleEvents(moduleId, { emitters: {}, listeners: { [GATE_PORT_ID]: listenerRef.current } })
     return () => {
       unregisterModuleAudio(moduleId)
       unregisterModuleEvents(moduleId)
-      Object.values(stageJacks).forEach(stageJack => stageJack.dispose())
+      parameterJacks.dispose()
       gateJack.dispose()
-      fullScaleOutput.dispose()
+      output.dispose()
       envelope.dispose()
-      envelopeRef.current = null
+      envelopesRef.current = []
       heldNoteNumbersRef.current = []
     }
   }, [moduleId])
 
-  // A cable and a control are the same quantity, so only one of them ever reaches the
-  // stage: a sampled jack has nothing to open, so what arrives replaces the control's
-  // own figure rather than being summed with it.
-  const attackInUse = drivenAttack ?? attackSeconds
-  const decayInUse = drivenDecay ?? decaySeconds
-  const sustainInUse = drivenSustain ?? sustain
-  const releaseInUse = drivenRelease ?? releaseSeconds
-  useEffect(() => {
-    const envelope = envelopeRef.current
-    if (envelope === null) return
-    envelope.attack = attackInUse
-    envelope.decay = decayInUse
-    envelope.sustain = sustainInUse
-    envelope.release = releaseInUse
-  }, [attackInUse, decayInUse, sustainInUse, releaseInUse])
-
-  useModuleSettingsReader<Settings>(moduleId, {
-    attackSeconds,
-    decaySeconds,
-    sustain,
-    releaseSeconds
+  const { settings, rows } = useEnvelopeParameters({
+    moduleId,
+    isPortDriven: frameProps.isPortDriven,
+    envelopesRef,
+    envelopeCount: 1
   })
+
+  useModuleSettingsReader<EnvelopeSettings>(moduleId, settings)
 
   return <SynthModule
     {...frameProps}
@@ -232,61 +122,6 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
       accepts: ['signal', 'note-stream'],
       reading: isOpen ? 'open' : 'closed'
     }]}>
-    <ModuleRow>
-      <ControlPort portId={ATTACK_PORT_ID} accepts={['signal']} />
-      <ModuleRowName onClicked={() => setAttackDisplay(toggledParameterDisplay(attackDisplay))}>
-        attack
-      </ModuleRowName>
-      <ParameterField
-        controlScale={STAGE_SCALE}
-        value={attackSeconds}
-        display={attackDisplay}
-        drivenValue={drivenAttack}
-        unsetSliderValue={DEFAULT_ATTACK_SECONDS}
-        onChanged={value => setAttackSeconds(value ?? DEFAULT_ATTACK_SECONDS)}
-      />
-    </ModuleRow>
-    <ModuleRow>
-      <ControlPort portId={DECAY_PORT_ID} accepts={['signal']} />
-      <ModuleRowName onClicked={() => setDecayDisplay(toggledParameterDisplay(decayDisplay))}>
-        decay
-      </ModuleRowName>
-      <ParameterField
-        controlScale={STAGE_SCALE}
-        value={decaySeconds}
-        display={decayDisplay}
-        drivenValue={drivenDecay}
-        unsetSliderValue={DEFAULT_DECAY_SECONDS}
-        onChanged={value => setDecaySeconds(value ?? DEFAULT_DECAY_SECONDS)}
-      />
-    </ModuleRow>
-    <ModuleRow>
-      <ControlPort portId={SUSTAIN_PORT_ID} accepts={['signal']} />
-      <ModuleRowName onClicked={() => setSustainDisplay(toggledParameterDisplay(sustainDisplay))}>
-        sustain
-      </ModuleRowName>
-      <ParameterField
-        controlScale={SUSTAIN_SCALE}
-        value={sustain}
-        display={sustainDisplay}
-        drivenValue={drivenSustain}
-        unsetSliderValue={DEFAULT_SUSTAIN}
-        onChanged={value => setSustain(value ?? DEFAULT_SUSTAIN)}
-      />
-    </ModuleRow>
-    <ModuleRow>
-      <ControlPort portId={RELEASE_PORT_ID} accepts={['signal']} />
-      <ModuleRowName onClicked={() => setReleaseDisplay(toggledParameterDisplay(releaseDisplay))}>
-        release
-      </ModuleRowName>
-      <ParameterField
-        controlScale={STAGE_SCALE}
-        value={releaseSeconds}
-        display={releaseDisplay}
-        drivenValue={drivenRelease}
-        unsetSliderValue={DEFAULT_RELEASE_SECONDS}
-        onChanged={value => setReleaseSeconds(value ?? DEFAULT_RELEASE_SECONDS)}
-      />
-    </ModuleRow>
+    {rows}
   </SynthModule>
 }
