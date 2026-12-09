@@ -28,7 +28,14 @@ export type Patch = {
 
 export const PATCH_FILE_NAME = 'patch.json'
 
-const settingsReaders = new Map<string, () => unknown>()
+type SettingsReader = {
+  /** The module instance that registered it, so that the one being replaced under the
+   * same id on a load cannot delete what its successor has just put there. */
+  owner: object
+  read: () => unknown
+}
+
+const settingsReaders = new Map<string, SettingsReader>()
 let loadedSettings: Record<string, unknown> = {}
 
 /** What a load handed this module, read once: a block is given its settings at birth
@@ -44,15 +51,18 @@ export function useLoadedModuleSettings<Settings> (moduleId: string): Settings |
  * which costs a map write and saves lifting every control into the artboard. Called
  * after the state it reads. */
 export function useModuleSettingsReader<Settings> (moduleId: string, settings: Settings): void {
-  settingsReaders.set(moduleId, () => settings)
-  useEffect(() => () => { settingsReaders.delete(moduleId) }, [moduleId])
+  const ownerRef = useRef({})
+  settingsReaders.set(moduleId, { owner: ownerRef.current, read: () => settings })
+  useEffect(() => () => {
+    if (settingsReaders.get(moduleId)?.owner === ownerRef.current) settingsReaders.delete(moduleId)
+  }, [moduleId])
 }
 
 export function readPatch (modules: PatchModule[], connections: PatchConnection[]): Patch {
   const settings: Record<string, unknown> = {}
   modules.forEach(patchModule => {
-    const read = settingsReaders.get(patchModule.id)
-    if (read !== undefined) settings[patchModule.id] = read()
+    const reader = settingsReaders.get(patchModule.id)
+    if (reader !== undefined) settings[patchModule.id] = reader.read()
   })
   return { modules, connections, settings }
 }
