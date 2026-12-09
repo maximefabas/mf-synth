@@ -3,6 +3,7 @@ import * as Tone from 'tone'
 import {
   choiceIndexAtFullScale,
   type ControlScale,
+  controlCurveOf,
   controlScaleCurve,
   steppedValueAtFullScale,
   valueAtFullScale
@@ -226,6 +227,14 @@ export function createCurveControlJack (curve: Float32Array): ControlJack {
 
 export function createControlJack (scale: ControlScale): ControlJack {
   return createCurveControlJack(controlScaleCurve(scale))
+}
+
+/** **A jack for a `Param` that refuses zero** — a compressor's ratio starts at 1, its
+ * threshold is bounded in decibels — so the parameter cannot be emptied to make room for
+ * the cable. It is held at `floor` instead while a cable is in, and the curve carries
+ * only what lies above it: the two add up to the scale's own figure. */
+export function createFloorControlJack (scale: ControlScale, floor: number): ControlJack {
+  return createCurveControlJack(controlCurveOf(fullScaleValue => valueAtFullScale(scale, fullScaleValue) - floor))
 }
 
 /** **The other half of a jack, for a parameter no `Param` stands behind** — an envelope's
