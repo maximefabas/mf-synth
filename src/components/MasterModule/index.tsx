@@ -1,5 +1,6 @@
 import { type JSX } from 'preact'
 import { useState } from 'preact/hooks'
+import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { useDrivenControlValue } from '../../audio/index.js'
 import {
   BALANCE_PORT_ID,
@@ -9,7 +10,9 @@ import {
   MAIN_INPUT_PORT_ID,
   MAX_STRIP_VOLUME_DECIBELS,
   MIN_STRIP_VOLUME_DECIBELS,
+  MUTE_PORT_ID,
   STRIP_VOLUME_SCALE,
+  useDrivenMute,
   useMasterStrip,
   VOLUME_PORT_ID
 } from '../../audio/strip.js'
@@ -28,6 +31,9 @@ import {
   SynthModule
 } from '../SynthModule/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
+import './styles.css'
+
+const c = clss('master-module')
 
 // [WIP] The last brick before the speakers: this is the module that will hold
 // `Tone.getDestination()`, and the only one whose output leaves the patch. Nothing
@@ -38,7 +44,13 @@ type Settings = {
   isMuted: boolean
 }
 
-export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
+type Props = ModuleFrameProps & {
+  /** The page's own sound switch, the one the toolbar and the space bar flip too. */
+  isSoundOn: boolean
+  onSoundSwitched: (isSoundOn: boolean) => void
+}
+
+export function MasterModule ({ isSoundOn, onSoundSwitched, ...frameProps }: Props): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [volumeDecibels, setVolumeDecibels] = useState(loaded?.volumeDecibels ?? DEFAULT_MASTER_VOLUME_DECIBELS)
   const [volumeDisplay, setVolumeDisplay] = useState<ParameterDisplay>('range')
@@ -59,20 +71,38 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
     BALANCE_SCALE,
     isBalanceDriven
   )
+  const drivenIsMuted = useDrivenMute(frameProps.moduleId, frameProps.isPortDriven(MUTE_PORT_ID))
   const { channelDecibels, contextState } = useMasterStrip({
     moduleId: frameProps.moduleId,
     volumeDecibels,
     isVolumeDriven,
     balance,
     isBalanceDriven,
-    isMuted
+    isMuted: drivenIsMuted ?? isMuted
   })
+  // A browser keeps a page silent until someone has touched it, so the switch reads off
+  // until the context is running, whatever the page's own switch says.
+  const isSoundAudible = isSoundOn && contextState === 'running'
 
   useModuleSettingsReader<Settings>(frameProps.moduleId, { volumeDecibels, balance, isMuted })
 
   return <SynthModule
     {...frameProps}
     title='Master'
+    headerContent={<>
+      <LevelMeter
+        channelDecibels={channelDecibels}
+        minDecibels={MIN_STRIP_VOLUME_DECIBELS}
+        maxDecibels={MAX_STRIP_VOLUME_DECIBELS}
+      />
+      <button
+        className={c('sound-switch', { off: !isSoundAudible })}
+        type='button'
+        aria-pressed={isSoundAudible}
+        onClick={() => onSoundSwitched(!isSoundAudible)}>
+        {isSoundAudible ? 'on' : 'off'}
+      </button>
+    </>}
     outBands={[]}
     inPorts={[{ id: MAIN_INPUT_PORT_ID, name: 'input', accepts: ['signal'] }]}>
     <ModuleRow>
@@ -106,25 +136,12 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
       />
     </ModuleRow>
     <ModuleRow>
+      <ControlPort portId={MUTE_PORT_ID} accepts={['signal']} />
       <ModuleRowName>mute</ModuleRowName>
       <ToggleField
         isOn={isMuted}
+        drivenIsOn={drivenIsMuted}
         onChanged={setIsMuted}
-      />
-    </ModuleRow>
-    {/* A browser keeps a page silent until someone has touched it, so this reads
-        `suspended` until the first press anywhere on the artboard. */}
-    <ModuleRow>
-      <ModuleRowName>audio</ModuleRowName>
-      <span>{contextState}</span>
-    </ModuleRow>
-    {/* The master has no out band to hang a meter from, so its own goes here. */}
-    <ModuleRow>
-      <ModuleRowName>out</ModuleRowName>
-      <LevelMeter
-        channelDecibels={channelDecibels}
-        minDecibels={MIN_STRIP_VOLUME_DECIBELS}
-        maxDecibels={MAX_STRIP_VOLUME_DECIBELS}
       />
     </ModuleRow>
   </SynthModule>

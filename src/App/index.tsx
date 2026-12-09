@@ -449,7 +449,7 @@ export function App (): JSX.Element {
       portAvailabilityOf: port => portAvailabilityOf(placedModule.id, port),
       isPortDriven: portId => isPortDriven(placedModule.id, portId),
       isOutPortCabled: portId => isOutPortCabled(placedModule.id, portId)
-    }))}
+    }, { isSoundOn, onSoundSwitched: setIsSoundOn }))}
     <svg className={c('cables')}>
       {/* One marker per colour on the board rather than one per cable, since two cables
           that drew the same colour can cap themselves with one arrowhead. */}

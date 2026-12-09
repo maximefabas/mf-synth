@@ -14,16 +14,23 @@ import { VcaModule } from '../components/VcaModule/index.js'
 import { VcoModule } from '../components/VcoModule/index.js'
 import { type PlacedModule } from './board.js'
 
+export type SoundSwitch = {
+  isSoundOn: boolean
+  onSoundSwitched: (isSoundOn: boolean) => void
+}
+
 /** A kind and the component it is drawn as. The key carries the load generation, so a
- * patch landing remounts every module and each reads its settings as it mounts. */
+ * patch landing remounts every module and each reads its settings as it mounts. The
+ * master alone is handed the page's sound switch, which it shows in its header. */
 export function renderModule (
   placedModule: PlacedModule,
   loadGeneration: number,
-  frameProps: ModuleFrameProps
+  frameProps: ModuleFrameProps,
+  soundSwitch: SoundSwitch
 ): JSX.Element {
   const { kind } = placedModule
   const id = `${placedModule.id}-${loadGeneration}`
-  if (kind === 'master') return <MasterModule key={id} {...frameProps} />
+  if (kind === 'master') return <MasterModule key={id} {...frameProps} {...soundSwitch} />
   if (kind === 'keyboard') return <KeyboardModule key={id} {...frameProps} />
   if (kind === 'vco') return <VcoModule key={id} {...frameProps} />
   if (kind === 'poly-vco') return <PolyVcoModule key={id} {...frameProps} />

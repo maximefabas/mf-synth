@@ -1,0 +1,22 @@
+/* The page's sound switch, drawn as the toolbar's is: inverted while the sound is off. */
+.master-module__sound-switch {
+  flex-grow: 0;
+  flex-shrink: 0;
+  height: var(--control-height);
+  padding-right: 6px;
+  padding-left: 6px;
+  border-width: 1px;
+  border-style: solid;
+  border-color: #000000;
+  background-color: #ffffff;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  cursor: pointer;
+}
+
+.master-module__sound-switch.master-module__sound-switch--off {
+  background-color: #000000;
+  color: #ffffff;
+}
