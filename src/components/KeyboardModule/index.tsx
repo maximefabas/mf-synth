@@ -5,8 +5,12 @@ import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
   createSampledControlJack,
   registerModuleAudio,
+  type SampledControlJack,
   unregisterModuleAudio,
-  useDrivenControlValue
+  useDrivenChoice,
+  useDrivenChoiceIndex,
+  useDrivenControlValue,
+  useDrivenSteppedControlValue
 } from '../../audio/index.js'
 import {
   createPortEventEmitter,
@@ -109,6 +113,12 @@ const MAX_MIDI_NOTE_NUMBER = 127
 
 const VELOCITY_PORT_ID = 'velocity'
 const REFERENCE_PORT_ID = 'reference'
+const VOICES_PORT_ID = 'voices'
+const PRIORITY_PORT_ID = 'priority'
+const OVERFLOW_PORT_ID = 'overflow'
+const OCTAVE_PORT_ID = 'octave'
+const TEMPERAMENT_PORT_ID = 'temperament'
+const ROOT_PORT_ID = 'root'
 
 const VOICE_COUNT_SCALE: ControlScale = {
   min: MIN_VOICE_COUNT,
@@ -275,39 +285,45 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   }
 
   const { moduleId } = frameProps
-  const numericValues = useNumericControls(moduleId, {
-    voices: { min: MIN_VOICE_COUNT, max: MAX_VOICE_COUNT, step: 1, apply: setVoiceCount },
-    octave: { min: MIN_OCTAVE_SHIFT, max: MAX_OCTAVE_SHIFT, step: 1, apply: setOctaveShift },
-    priority: {
-      min: 0,
-      max: NOTE_PRIORITIES.length - 1,
-      step: 1,
-      apply: index => {
-        const chosen = NOTE_PRIORITIES[index]
-        if (chosen !== undefined) setNotePriority(chosen)
-      }
-    },
-    overflow: {
-      min: 0,
-      max: VOICE_OVERFLOWS.length - 1,
-      step: 1,
-      apply: index => {
-        const chosen = VOICE_OVERFLOWS[index]
-        if (chosen !== undefined) setVoiceOverflow(chosen)
-      }
-    },
-    retrigger: { min: 0, max: 1, step: 1, apply: value => setIsRetriggering(value >= 1) },
-    temperament: {
-      min: 0,
-      max: TEMPERAMENTS.length - 1,
-      step: 1,
-      apply: index => {
-        const chosen = TEMPERAMENTS[index]
-        if (chosen !== undefined) setTemperament(chosen)
-      }
-    },
-    root: { min: 0, max: PITCH_CLASS_NAMES.length - 1, step: 1, apply: setRootPitchClass }
+  useNumericControls(moduleId, {
+    retrigger: { min: 0, max: 1, step: 1, apply: value => setIsRetriggering(value >= 1) }
   })
+  const drivenVoiceCount = useDrivenSteppedControlValue(
+    moduleId,
+    VOICES_PORT_ID,
+    VOICE_COUNT_SCALE,
+    frameProps.isPortDriven(VOICES_PORT_ID)
+  )
+  const drivenOctaveShift = useDrivenSteppedControlValue(
+    moduleId,
+    OCTAVE_PORT_ID,
+    OCTAVE_SHIFT_SCALE,
+    frameProps.isPortDriven(OCTAVE_PORT_ID)
+  )
+  const drivenNotePriority = useDrivenChoice(
+    moduleId,
+    PRIORITY_PORT_ID,
+    NOTE_PRIORITIES,
+    frameProps.isPortDriven(PRIORITY_PORT_ID)
+  )
+  const drivenVoiceOverflow = useDrivenChoice(
+    moduleId,
+    OVERFLOW_PORT_ID,
+    VOICE_OVERFLOWS,
+    frameProps.isPortDriven(OVERFLOW_PORT_ID)
+  )
+  const drivenTemperament = useDrivenChoice(
+    moduleId,
+    TEMPERAMENT_PORT_ID,
+    TEMPERAMENTS,
+    frameProps.isPortDriven(TEMPERAMENT_PORT_ID)
+  )
+  const drivenRootPitchClass = useDrivenChoiceIndex(
+    moduleId,
+    ROOT_PORT_ID,
+    PITCH_CLASS_NAMES.length,
+    frameProps.isPortDriven(ROOT_PORT_ID)
+  )
   const drivenVelocity = useDrivenControlValue(
     moduleId,
     VELOCITY_PORT_ID,
@@ -322,9 +338,15 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   )
   const velocityInUse = drivenVelocity ?? velocity
   const referenceFrequencyInUse = drivenReference ?? referenceFrequency
+  const voiceCountInUse = drivenVoiceCount ?? voiceCount
+  const octaveShiftInUse = drivenOctaveShift ?? octaveShift
+  const notePriorityInUse = drivenNotePriority ?? notePriority
+  const voiceOverflowInUse = drivenVoiceOverflow ?? voiceOverflow
+  const temperamentInUse = drivenTemperament ?? temperament
+  const rootPitchClassInUse = drivenRootPitchClass ?? rootPitchClass
 
   useEffect(() => {
-    const voiceSignals: VoiceSignals[] = Array.from({ length: voiceCount }, () => ({
+    const voiceSignals: VoiceSignals[] = Array.from({ length: voiceCountInUse }, () => ({
       pitch: new Tone.Signal({ value: 0, units: 'number' }),
       velocity: new Tone.Signal({ value: 0, units: 'number' })
     }))
@@ -334,11 +356,20 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       outputs[voicePitchPortId(voiceIndex)] = signals.pitch
       outputs[voiceVelocityPortId(voiceIndex)] = signals.velocity
     })
-    const velocityJack = createSampledControlJack()
-    const referenceJack = createSampledControlJack()
+    const controlJacks: Record<string, SampledControlJack> = {
+      [VELOCITY_PORT_ID]: createSampledControlJack(),
+      [REFERENCE_PORT_ID]: createSampledControlJack(),
+      [VOICES_PORT_ID]: createSampledControlJack(),
+      [PRIORITY_PORT_ID]: createSampledControlJack(),
+      [OVERFLOW_PORT_ID]: createSampledControlJack(),
+      [OCTAVE_PORT_ID]: createSampledControlJack(),
+      [TEMPERAMENT_PORT_ID]: createSampledControlJack(),
+      [ROOT_PORT_ID]: createSampledControlJack()
+    }
     registerModuleAudio(moduleId, {
       outputs,
-      inputs: { [VELOCITY_PORT_ID]: velocityJack.input, [REFERENCE_PORT_ID]: referenceJack.input }
+      inputs: Object.fromEntries(Object.entries(controlJacks)
+        .map(([portId, controlJack]) => [portId, controlJack.input]))
     })
     const emitters: Record<string, PortEventEmitter> = {
       [NOTE_STREAM_PORT_ID]: emitterFor(NOTE_STREAM_PORT_ID)
@@ -350,34 +381,33 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
     return () => {
       unregisterModuleAudio(moduleId)
       unregisterModuleEvents(moduleId)
-      velocityJack.dispose()
-      referenceJack.dispose()
+      Object.values(controlJacks).forEach(controlJack => controlJack.dispose())
       voiceSignals.forEach(signals => {
         signals.pitch.dispose()
         signals.velocity.dispose()
       })
       voiceSignalsRef.current = []
     }
-  }, [moduleId, voiceCount])
+  }, [moduleId, voiceCountInUse])
 
   // The listeners below bind once and read what moves through this ref. Listing any of
   // it as a dependency would rebind them, and they release everything held when they
   // unbind — so a dragged octave would cut the chord under the fingers, one step at a
   // time.
   const liveControlsRef = useRef({
-    octaveShift,
+    octaveShift: octaveShiftInUse,
     velocity: velocityInUse,
     shortcuts,
-    temperament,
-    rootPitchClass,
+    temperament: temperamentInUse,
+    rootPitchClass: rootPitchClassInUse,
     referenceFrequency: referenceFrequencyInUse
   })
   liveControlsRef.current = {
-    octaveShift,
+    octaveShift: octaveShiftInUse,
     velocity: velocityInUse,
     shortcuts,
-    temperament,
-    rootPitchClass,
+    temperament: temperamentInUse,
+    rootPitchClass: rootPitchClassInUse,
     referenceFrequency: referenceFrequencyInUse
   }
 
@@ -399,8 +429,14 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   }
 
   useEffect(() => {
-    setAllocation(current => allocateVoices(heldKeys, voiceCount, notePriority, voiceOverflow, current))
-  }, [heldKeys, voiceCount, notePriority, voiceOverflow])
+    setAllocation(current => allocateVoices(
+      heldKeys,
+      voiceCountInUse,
+      notePriorityInUse,
+      voiceOverflowInUse,
+      current
+    ))
+  }, [heldKeys, voiceCountInUse, notePriorityInUse, voiceOverflowInUse])
 
   /** A gate is the edge rather than the state: it fires when a voice takes a note and
    * when it gives one up, and nothing in between. **`retrigger` is what it means for a
@@ -436,7 +472,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       signals.pitch.value = pitchOf(heldKey.noteNumber)
       signals.velocity.value = heldKey.velocity / MAX_VELOCITY
     })
-  }, [allocation, temperament, rootPitchClass, referenceFrequencyInUse])
+  }, [allocation, temperamentInUse, rootPitchClassInUse, referenceFrequencyInUse])
 
   useEffect(() => {
     function refreshHeldKeys (): void {
@@ -544,12 +580,12 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
     title='Keyboard'
     outBands={[
       { ports: [{ id: NOTE_STREAM_PORT_ID, name: 'notes', signalKind: 'note-stream' }] },
-      ...voiceOutBands(voiceCount)
+      ...voiceOutBands(voiceCountInUse)
     ]}
     inPorts={[]}>
     <div className={c()}>
       <div className={c('control')}>
-        <ControlPort portId='voices' accepts={['numeric']} />
+        <ControlPort portId={VOICES_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -560,33 +596,35 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           controlScale={VOICE_COUNT_SCALE}
           value={voiceCount}
           display={voiceCountDisplay}
-          drivenValue={numericValues.voices ?? null}
+          drivenValue={drivenVoiceCount}
           unsetSliderValue={DEFAULT_VOICE_COUNT}
           onChanged={value => setVoiceCount(value ?? DEFAULT_VOICE_COUNT)}
         />
       </div>
       <div className={c('control')}>
-        <ControlPort portId='priority' accepts={['numeric']} />
+        <ControlPort portId={PRIORITY_PORT_ID} accepts={['signal']} />
         <span className={c('control-name')}>priority</span>
         <ChoiceField
           value={notePriority}
           options={NOTE_PRIORITIES}
-          isDriven={frameProps.isPortDriven('priority')}
+          isDriven={frameProps.isPortDriven(PRIORITY_PORT_ID)}
+          drivenValue={drivenNotePriority}
           onChanged={chosen => { if (isNotePriority(chosen)) setNotePriority(chosen) }}
         />
       </div>
       <div className={c('control')}>
-        <ControlPort portId='overflow' accepts={['numeric']} />
+        <ControlPort portId={OVERFLOW_PORT_ID} accepts={['signal']} />
         <span className={c('control-name')}>overflow</span>
         <ChoiceField
           value={voiceOverflow}
           options={VOICE_OVERFLOWS}
-          isDriven={frameProps.isPortDriven('overflow')}
+          isDriven={frameProps.isPortDriven(OVERFLOW_PORT_ID)}
+          drivenValue={drivenVoiceOverflow}
           onChanged={chosen => { if (isVoiceOverflow(chosen)) setVoiceOverflow(chosen) }}
         />
       </div>
       <div className={c('control')}>
-        <ControlPort portId='octave' accepts={['numeric']} />
+        <ControlPort portId={OCTAVE_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -598,7 +636,7 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
           value={octaveShift}
           showsPositiveSign
           display={octaveShiftDisplay}
-          drivenValue={numericValues.octave ?? null}
+          drivenValue={drivenOctaveShift}
           unsetSliderValue={DEFAULT_OCTAVE_SHIFT}
           onChanged={value => setOctaveShift(value ?? DEFAULT_OCTAVE_SHIFT)}
         />
@@ -630,23 +668,27 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
         />
       </div>
       <div className={c('control')}>
-        <ControlPort portId='temperament' accepts={['numeric']} />
+        <ControlPort portId={TEMPERAMENT_PORT_ID} accepts={['signal']} />
         <span className={c('control-name')}>temperament</span>
         <ChoiceField
           value={temperament}
           options={TEMPERAMENTS}
-          isDriven={frameProps.isPortDriven('temperament')}
+          isDriven={frameProps.isPortDriven(TEMPERAMENT_PORT_ID)}
+          drivenValue={drivenTemperament}
           onChanged={chosen => { if (isTemperament(chosen)) setTemperament(chosen) }}
         />
       </div>
       <div className={c('control')}>
-        <ControlPort portId='root' accepts={['numeric']} />
+        <ControlPort portId={ROOT_PORT_ID} accepts={['signal']} />
         <span className={c('control-name')}>root</span>
         <ChoiceField
           value={PITCH_CLASS_NAMES[rootPitchClass] ?? ''}
           options={PITCH_CLASS_NAMES}
-          isDriven={frameProps.isPortDriven('root')
-            || !TEMPERAMENTS_NEEDING_A_ROOT.includes(temperament)}
+          isDriven={frameProps.isPortDriven(ROOT_PORT_ID)
+            || !TEMPERAMENTS_NEEDING_A_ROOT.includes(temperamentInUse)}
+          drivenValue={drivenRootPitchClass === null
+            ? null
+            : (PITCH_CLASS_NAMES[drivenRootPitchClass] ?? null)}
           onChanged={chosen => setRootPitchClass(PITCH_CLASS_NAMES.indexOf(chosen))}
         />
       </div>
