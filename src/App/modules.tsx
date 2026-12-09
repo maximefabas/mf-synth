@@ -6,6 +6,8 @@ import { KeyboardModule } from '../components/KeyboardModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
 import { MathModule } from '../components/MathModule/index.js'
 import { MergerModule } from '../components/MergerModule/index.js'
+import { PolyEnvelopeModule } from '../components/PolyEnvelopeModule/index.js'
+import { PolyVcaModule } from '../components/PolyVcaModule/index.js'
 import { PolyVcoModule } from '../components/PolyVcoModule/index.js'
 import { ScopeModule } from '../components/ScopeModule/index.js'
 import { SplitterModule } from '../components/SplitterModule/index.js'
@@ -37,8 +39,10 @@ export function renderModule (
   if (kind === 'merger') return <MergerModule key={id} {...frameProps} />
   if (kind === 'splitter') return <SplitterModule key={id} {...frameProps} />
   if (kind === 'vca') return <VcaModule key={id} {...frameProps} />
+  if (kind === 'poly-vca') return <PolyVcaModule key={id} {...frameProps} />
   if (kind === 'clipper') return <ClipperModule key={id} {...frameProps} />
   if (kind === 'envelope') return <EnvelopeModule key={id} {...frameProps} />
+  if (kind === 'poly-envelope') return <PolyEnvelopeModule key={id} {...frameProps} />
   if (kind === 'math') return <MathModule key={id} {...frameProps} />
   if (kind === 'scope') return <ScopeModule key={id} {...frameProps} />
   return <ChannelModule key={id} {...frameProps} />

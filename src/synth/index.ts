@@ -37,7 +37,7 @@ export const OSCILLATOR_FREQUENCY_SCALE: ControlScale = {
   unit: 'Hz'
 }
 
-export const SYNTH_MODULE_KINDS = ['master', 'keyboard', 'vco', 'poly-vco', 'channel', 'merger', 'splitter', 'vca', 'clipper', 'envelope', 'math', 'scope'] as const
+export const SYNTH_MODULE_KINDS = ['master', 'keyboard', 'vco', 'poly-vco', 'channel', 'merger', 'splitter', 'vca', 'poly-vca', 'clipper', 'envelope', 'poly-envelope', 'math', 'scope'] as const
 
 export type SynthModuleKind = (typeof SYNTH_MODULE_KINDS)[number]
 
@@ -50,8 +50,10 @@ export const SYNTH_MODULE_TITLES: Record<SynthModuleKind, string> = {
   merger: 'Merger',
   splitter: 'Splitter',
   vca: 'VCA',
+  'poly-vca': 'Poly VCA',
   clipper: 'Clipper',
   envelope: 'Envelope',
+  'poly-envelope': 'Poly Envelope',
   math: 'Math',
   scope: 'Scope'
 }
