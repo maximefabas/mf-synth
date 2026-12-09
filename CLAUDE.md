@@ -19,7 +19,7 @@ is:
 | | behind it | the conversion is |
 | --- | --- | --- |
 | `createControlJack` | a `Param` — a frequency, a gain, a detune | a `WaveShaper` whose curve comes from the `ControlScale`, summed into the `Param` |
-| `createSampledControlJack` | a plain JS property — an envelope stage, a phase | a node that goes nowhere; `useDrivenControlValue` taps the cable's source once a frame and the number goes through the setter |
+| `createSampledControlJack` | a plain JS property — an envelope stage, a phase, a waveform, a count | a node that goes nowhere; `useDrivenControlValue` taps the cable's source once a frame and the number goes through the setter |
 
 Neither can leave the scale: a shaper clamps its own input, and the sampled one clamps in
 `valueAtFullScale`. What a sampled jack gives up is the rate, and that is all — nobody
@@ -93,26 +93,51 @@ fifth of full scale then lands on exactly one octave — it does not cover 1 Hz 
 because that number looked generous. **Pick the range for what a cable should reach**, and
 the slider follows.
 
+### A discrete parameter, and the quantizer behind its jack
+
+**A cable reaches a waveform, a note priority, a voice count — everything.** A parameter
+being discrete changes what the jack converts by, and nothing else: the hole still takes
+full scale, the sampled jack still reads it once a frame, and the control beside it still
+covers exactly the same amplitude. **The quantizing is the jack's own**, in
+`control-scale/`, which is why no module needs a quantizer upstream to be reachable.
+
+**There are two laws, and picking the wrong one is the mistake to avoid.**
+
+| | the law | why that one |
+| --- | --- | --- |
+| **a choice in a list** — a waveform, a curve kind, a priority, a temperament, a pitch class | `choiceIndexAtFullScale`: the *count* divides full scale into `n` equal bands | there is no distance between `square` and `sawtooth` to preserve, so what matters is that a sweep dwells as long on the first option as on any other |
+| **a whole-numbered quantity** — a partial count, a voice count, an octave | `steppedValueAtFullScale`: the `ControlScale` read as usual, then landed on its own step | here `min` and `max` are real figures a slider has to reach, so the cable is read exactly as the handle is |
+
+Reading a choice list as a scale from `0` to `n - 1` and rounding is the trap, and it was
+the code until 2026-12-09: it gives the first and last option **half the band of the
+rest**, so a triangle sweeping five waveforms spent half as long on `sine` as on `square`.
+
+`audio/`'s `useDrivenSteppedControlValue`, `useDrivenChoiceIndex` and `useDrivenChoice`
+are the three readings of those two laws, and a module takes the value the same way an
+`Envelope` takes an attack — `const typeInUse = drivenType ?? oscillatorType`.
+
 ### Where the exceptions are, and they are not exceptions
+
+**A volume is a gain stage of its own, not a `Channel`'s `volume`.** Tone's is a
+`Param<'decibels'>`, so the parameter a cable actually reaches is the raw `GainNode.gain`
+underneath and a shaper feeding it decibels would be feeding a linear gain. Worse, Tone
+spells mute as `volume.value === -Infinity`, which is exactly the value that would zero a
+decibel parameter — a driven volume would read as muted and be undone the next time
+`mute` was touched. So `strip.ts` puts a plain `Gain` behind the `Channel` and drives
+that: a linear parameter, zero is silence, and the decibels the slider reads are converted
+on the way in. **A decibel `Param` is not drivable, and the way round it is a node of your
+own rather than a cleverer curve.**
 
 `numeric` cables are not signal cables: they carry a plain number in the parameter's own
 units, clamped and rounded on the way in by `useNumericControls`, and they are **the only
-place a real value travels down a wire**. What they are *for* changed on 2026-12-09, when
-every continuous parameter that could take a cable took one:
+place a real value travels down a wire**. What is left on them, since 2026-12-09, is
+**the three booleans** — two mutes and a retrigger — and they should not stay there
+either. A gate already *is* a boolean here, so they are owed a gate jack rather than a CV
+one with a threshold baked in at 0.
 
-- **The discrete parameters**, which is most of what is left — a waveform, a curve kind, a
-  note priority, a pitch class, a voice count. A cable into a list of five choices is a
-  quantizer's job, and the quantizer is a module rather than a property of a jack.
-- **The two volumes**, which could perfectly well be CV and deliberately are not. Numeric
-  is the awkward transport: nothing reaches a master volume without someone placing a
-  `CvToNumeric` in the path on purpose, and that is the point of leaving them here.
-- **The booleans** — two mutes and a retrigger — which are still numeric and should not
-  stay that way. A gate already *is* a boolean here, so they are owed a gate jack rather
-  than a CV one with a threshold baked in at 0. Not yet done.
-
-So numeric is no longer « the transport for parameters no `Param` stands behind » — a
-sampled jack covers those. It is the transport for what should be reached deliberately,
-and for what is not a quantity.
+So numeric has stopped being a transport for parameters at all. Every parameter is CV but
+those three; what numeric still carries is the traffic *between* the numeric blocks —
+`Math`, `Scope`'s reading, and the four converters.
 
 An audio input is not a parameter: it carries full scale because that is what a signal is,
 and there is nothing to convert.
