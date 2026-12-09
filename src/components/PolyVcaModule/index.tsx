@@ -9,7 +9,7 @@ import {
 } from '../../audio/index.js'
 import {
   type ModuleFrameProps,
-  type ModuleInPort,
+  type ModuleInBand,
   type ModuleOutBand,
   SynthModule
 } from '../SynthModule/index.js'
@@ -126,9 +126,10 @@ export function PolyVcaModule (frameProps: ModuleFrameProps): JSX.Element {
     }))
   ]
 
-  const inPorts: ModuleInPort[] = voiceIndexes.flatMap(voiceIndex => [
-    { id: voiceGainPortId(voiceIndex), name: `gain ${voiceIndex + 1}`, accepts: ['signal'] },
-    { id: voiceInputPortId(voiceIndex), name: `input ${voiceIndex + 1}`, accepts: ['signal'] }
+  // A voice's two ins share its band, as a keyboard's pitch, gate and velocity outs do.
+  const inPorts: ModuleInBand[] = voiceIndexes.map(voiceIndex => [
+    { id: voiceInputPortId(voiceIndex), name: `input ${voiceIndex + 1}`, accepts: ['signal'] },
+    { id: voiceGainPortId(voiceIndex), name: `gain ${voiceIndex + 1}`, accepts: ['signal'] }
   ])
 
   return <SynthModule
