@@ -1,14 +1,19 @@
 import { MAIN_INPUT_PORT_ID } from '../audio/strip.js'
 import { randomCableColor } from '../cable-color/index.js'
-import { GATE_PORT_ID as ENVELOPE_GATE_PORT_ID } from '../components/EnvelopeModule/index.js'
 import { voiceGatePortId, voicePitchPortId } from '../components/KeyboardModule/parameters.js'
+import {
+  voiceGatePortId as polyEnvelopeGatePortId,
+  voiceOutputPortId as polyEnvelopeOutputPortId
+} from '../components/PolyEnvelopeModule/index.js'
+import { voiceGainPortId, voiceInputPortId } from '../components/PolyVcaModule/index.js'
+import {
+  voiceFrequencyPortId,
+  voiceOutputPortId as polyVcoOutputPortId
+} from '../components/PolyVcoModule/index.js'
 import {
   MODULE_WIDTH,
   type PortDirection
 } from '../components/SynthModule/index.js'
-import { INPUT_PORT_ID as VCA_INPUT_PORT_ID } from '../components/VcaModule/index.js'
-import { GAIN_PORT_ID as VCA_GAIN_PORT_ID } from '../components/VcaParameters/index.js'
-import { FREQUENCY_PORT_ID as VCO_FREQUENCY_PORT_ID } from '../components/VcoModule/index.js'
 import { OUTPUT_PORT_ID, type SynthModuleKind } from '../synth/index.js'
 
 export type PlacedModule = {
@@ -51,75 +56,60 @@ export const ARTBOARD_MARGIN = 40
 
 export const MASTER_MODULE_ID = 'master'
 
-/** The columns the board opens in, and the empty band between two of them. */
-export const INITIAL_COLUMN_COUNT = 3
-export const INITIAL_COLUMN_GAP = ARTBOARD_MARGIN
-
-/** **The board opens as a monophonic synthesizer**, which is the smallest patch that
- * plays a note and the one every other starts from: a keyboard of one voice tunes an
- * oscillator and opens an envelope, the envelope opens the amplifier the oscillator runs
- * through, and the amplifier reaches the master. Every other kind is added by hand. The
- * master comes first, since it holds the artboard's corner; the rest follow the order the
- * signal travels. */
-export const INITIAL_MODULE_KINDS: SynthModuleKind[] = ['master', 'keyboard', 'vco', 'envelope', 'vca']
+/** **The board opens as a four-voice polyphonic synthesizer**: a keyboard of four voices
+ * tunes a `Poly VCO` and opens a `Poly Envelope` voice by voice, each envelope opens its
+ * voice of a `Poly VCA` the oscillator runs through, and the summed amplifier reaches the
+ * master. Every module is placed where it stands rather than stacked, so the cables read
+ * left to right. */
+export const INITIAL_VOICE_COUNT = 4
 
 export function initialModuleId (kind: SynthModuleKind): string {
   return kind === 'master' ? MASTER_MODULE_ID : `initial-${kind}`
 }
 
-export const INITIAL_MODULES: PlacedModule[] = INITIAL_MODULE_KINDS.map((kind, index) => ({
-  id: initialModuleId(kind),
-  kind,
-  x: ARTBOARD_MARGIN + ((index % INITIAL_COLUMN_COUNT) * (MODULE_WIDTH + INITIAL_COLUMN_GAP)),
-  y: ARTBOARD_MARGIN
-}))
-
-/** The chain, as five cables. The first voice is the only one a keyboard opens with, so
- * `pitch` and `gate` both come off it — a second voice is a second chain, which is
- * roadmap row 4's business and not the opening board's. */
-export const INITIAL_CONNECTIONS: Connection[] = [
-  {
-    source: { moduleId: initialModuleId('keyboard'), portId: voicePitchPortId(0) },
-    destination: { moduleId: initialModuleId('vco'), portId: VCO_FREQUENCY_PORT_ID }
-  },
-  {
-    source: { moduleId: initialModuleId('keyboard'), portId: voiceGatePortId(0) },
-    destination: { moduleId: initialModuleId('envelope'), portId: ENVELOPE_GATE_PORT_ID }
-  },
-  {
-    source: { moduleId: initialModuleId('vco'), portId: OUTPUT_PORT_ID },
-    destination: { moduleId: initialModuleId('vca'), portId: VCA_INPUT_PORT_ID }
-  },
-  {
-    source: { moduleId: initialModuleId('envelope'), portId: OUTPUT_PORT_ID },
-    destination: { moduleId: initialModuleId('vca'), portId: VCA_GAIN_PORT_ID }
-  },
-  {
-    source: { moduleId: initialModuleId('vca'), portId: OUTPUT_PORT_ID },
-    destination: { moduleId: initialModuleId('master'), portId: MAIN_INPUT_PORT_ID }
-  }
-].map(ends => ({ id: crypto.randomUUID(), ...ends, color: randomCableColor() }))
-
-/** The same modules, each one dropped into whichever column is currently the shortest —
- * which is what keeps three columns of wildly unequal blocks about as tall as each other.
- * A height is measured rather than declared, so this can only run once the browser has
- * answered, and it runs exactly once: a module's place is the user's from then on. */
-export function columnStackedModules (
-  placedModules: PlacedModule[],
-  moduleHeights: Record<string, number>
-): PlacedModule[] {
-  const columnBottoms = new Array<number>(INITIAL_COLUMN_COUNT).fill(ARTBOARD_MARGIN)
-  return placedModules.map(placedModule => {
-    const shortestColumn = columnBottoms.indexOf(Math.min(...columnBottoms))
-    const y = columnBottoms[shortestColumn] ?? ARTBOARD_MARGIN
-    columnBottoms[shortestColumn] = y + (moduleHeights[placedModule.id] ?? 0) + ARTBOARD_MARGIN
-    return {
-      ...placedModule,
-      x: ARTBOARD_MARGIN + (shortestColumn * (MODULE_WIDTH + INITIAL_COLUMN_GAP)),
-      y
-    }
-  })
+function initialModule (kind: SynthModuleKind, x: number, y: number): PlacedModule {
+  return { id: initialModuleId(kind), kind, x, y }
 }
+
+export const INITIAL_MODULES: PlacedModule[] = [
+  initialModule('master', ARTBOARD_MARGIN, ARTBOARD_MARGIN),
+  initialModule('poly-vco', 40, 232),
+  initialModule('poly-vca', 480, 134),
+  initialModule('poly-envelope', 908, 236),
+  initialModule('keyboard', 465, 635)
+]
+
+/** What the opening modules hold on top of their own defaults, handed over as a loaded
+ * patch would be: only the keyboard differs, by its voice count. */
+export const INITIAL_MODULE_SETTINGS: Record<string, unknown> = {
+  [initialModuleId('keyboard')]: { voiceCount: INITIAL_VOICE_COUNT }
+}
+
+function initialCable (
+  sourceKind: SynthModuleKind,
+  sourcePortId: string,
+  destinationKind: SynthModuleKind,
+  destinationPortId: string
+): Connection {
+  return {
+    id: crypto.randomUUID(),
+    source: { moduleId: initialModuleId(sourceKind), portId: sourcePortId },
+    destination: { moduleId: initialModuleId(destinationKind), portId: destinationPortId },
+    color: randomCableColor()
+  }
+}
+
+/** Four cables per voice — pitch, gate, the oscillator into its amplifier and the
+ * envelope onto its gain — and the summed amplifier into the master. */
+export const INITIAL_CONNECTIONS: Connection[] = [
+  ...Array.from({ length: INITIAL_VOICE_COUNT }, (unusedValue, voiceIndex) => [
+    initialCable('keyboard', voicePitchPortId(voiceIndex), 'poly-vco', voiceFrequencyPortId(voiceIndex)),
+    initialCable('keyboard', voiceGatePortId(voiceIndex), 'poly-envelope', polyEnvelopeGatePortId(voiceIndex)),
+    initialCable('poly-vco', polyVcoOutputPortId(voiceIndex), 'poly-vca', voiceInputPortId(voiceIndex)),
+    initialCable('poly-envelope', polyEnvelopeOutputPortId(voiceIndex), 'poly-vca', voiceGainPortId(voiceIndex))
+  ]).flat(),
+  initialCable('poly-vca', OUTPUT_PORT_ID, 'master', MAIN_INPUT_PORT_ID)
+]
 
 /** **The master holds the artboard's top-left corner and nothing else does.** It cannot
  * be dragged, and every other module stands below it or to its right: a position that

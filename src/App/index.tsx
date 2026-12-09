@@ -31,9 +31,9 @@ import {
 } from '../synth/index.js'
 import {
   artboardSize,
-  columnStackedModules,
   type Connection,
   INITIAL_CONNECTIONS,
+  INITIAL_MODULE_SETTINGS,
   INITIAL_MODULES,
   MASTER_MODULE_ID,
   type PendingConnection,
@@ -59,7 +59,12 @@ import './styles.css'
 const c = clss('app')
 
 export function App (): JSX.Element {
-  const [placedModules, setPlacedModules] = useState<PlacedModule[]>(INITIAL_MODULES)
+  // The opening board is handed its settings the way a loaded patch is, once, before any
+  // module mounts and reads them.
+  const [placedModules, setPlacedModules] = useState<PlacedModule[]>(() => {
+    holdLoadedSettings(INITIAL_MODULE_SETTINGS)
+    return INITIAL_MODULES
+  })
   const [moduleHeights, setModuleHeights] = useState<Record<string, number>>({})
   const [portLayouts, setPortLayouts] = useState<Record<string, ModulePortLayout>>({})
   // Where each control-row jack sits inside its module, as the module measured it.
@@ -75,17 +80,6 @@ export function App (): JSX.Element {
   const [isSoundOn, setIsSoundOn] = useState(true)
   const patchFileRef = useRef<HTMLInputElement>(null)
   const artboardRef = useRef<HTMLDivElement>(null)
-  const hasStackedColumnsRef = useRef(false)
-
-  // The opening layout, settled the first time every module on the board has answered
-  // with a height. A patch of its own carries positions, so loading one closes this for
-  // good rather than re-stacking what the file placed.
-  useEffect(() => {
-    if (hasStackedColumnsRef.current) return
-    if (placedModules.some(placedModule => moduleHeights[placedModule.id] === undefined)) return
-    hasStackedColumnsRef.current = true
-    setPlacedModules(current => columnStackedModules(current, moduleHeights))
-  }, [placedModules, moduleHeights])
 
   useEffect(() => { setAudioOutputMuted(!isSoundOn) }, [isSoundOn])
 
@@ -171,7 +165,6 @@ export function App (): JSX.Element {
         return
       }
       holdLoadedSettings(patch.settings)
-      hasStackedColumnsRef.current = true
       setPendingConnection(null)
       setPendingPlacement(null)
       setConnections([])

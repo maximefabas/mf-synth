@@ -97,9 +97,10 @@ safety clamp read.
 The artboard is a patchboard. Right-clicking the background opens a `<select>` of the
 kinds at that point and drops one there; a module is **380px wide**, as tall as its rows,
 dragged by its bands and deleted from the `x` in its header. The artboard sizes itself
-around what it holds, keeping a 40px margin on every side, and it **opens as a monophonic
-synthesizer** — `Keyboard`, `VCO`, `Envelope`, `VCA`, `Master`, wired into a chain, with
-the master at -12 dB and the keyboard at one voice.
+around what it holds, keeping a 40px margin on every side, and it **opens as a four-voice
+polyphonic synthesizer** — `Keyboard`, `Poly VCO`, `Poly Envelope`, `Poly VCA`, `Master`,
+wired voice by voice, each at a fixed place, with the master at -12 dB and the keyboard at
+four voices.
 
 **A module is read downwards**, from what it puts out to what feeds it: out bands under
 the header, control rows in the middle, in bands against the bottom edge. An out band
