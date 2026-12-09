@@ -189,6 +189,10 @@ is an `Envelope` between the gate and a `VCA` that makes a note end.
 | **`Poly VCA`** | an input, a gain jack and an out per voice, plus the voices summed. The gain row is the `VCA`'s, from `VcaParameters`; a voice's own gain cable replaces it for that voice |
 | **`Envelope`** | the block that ends a note. A gate says when, this says how, and what comes out is full scale |
 | **`Poly Envelope`** | a gate in and an out per voice. The four stages are the `Envelope`'s, from `EnvelopeParameters` |
+| **`Delay`** | `FeedbackDelay`: time (1 ms to 10 s), feedback, mix. A cable on `time` bends the pitch of what is in the line |
+| **`Reverb`** | `Reverb`: decay (0.1 to 20 s), pre-delay, mix. Decay and pre-delay render a new impulse each time they move, so their jacks are sampled and stepped |
+| **`Compressor`** | `Compressor`: threshold, ratio, knee, attack, release, and the gain reduction read on its out band |
+| **`Limiter`** | `Limiter`: a compressor at 20:1 reacting in 3 ms, with only its threshold to set. It follows the peak rather than flattening it, so a transient faster than its attack still gets through |
 | **`Clipper`** | the ceiling as a block: an output stage driven past its supply. `drive` is the one place a block goes above unity |
 | **`Math`** | a `WaveShaper` whose curve is an expression of `IN`, baked into 4096 points and run per sample. `abs(IN)` is a rectifier, `IN*IN*IN` a distortion |
 | **`Merger`** | summing as a module, clipped at ±1: a row per input, and beneath it that input's level, which stays live under a cable |
@@ -225,8 +229,8 @@ Each module designed when it is wanted rather than ahead of it, and each built f
 *components* tier rather than `Tone.Synth`, so the modular metaphor stays literal. Filter
 (`VCF`, `Poly VCF`), `LFO` and `Noise` were done on 2026-12-09. The order agreed then:
 
-1. **After the voices**, all five ready-made in Tone: `Delay` (`FeedbackDelay`), reverb
-   (`Reverb` or `Convolver`), compressor (`Compressor`), `Limiter`, `EQ3`.
+1. **After the voices**: `Delay`, `Reverb`, `Compressor` and `Limiter` were done on
+   2026-12-09; `EQ3` is what is left.
 2. **The tools built by hand**: the comparator (row 8), a sample and hold on the gate
    detector, a slew limiter, the `Quantizer` (row 9).
 3. **Refinements**: the three colors below, a parametric EQ out of `BiquadFilter`s — whose
@@ -234,16 +238,15 @@ Each module designed when it is wanted rather than ahead of it, and each built f
    volume does — then `Gate`, `MultibandCompressor` and `MidSideCompressor`, and a clock or
    sequencer if row 3's does not come first.
 
-The **`Delay`** is what `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the
-list is empty, so every audio loop is refused until one exists. **A sampled jack belongs in
+**A loop still has nothing to break it.** `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is
+empty, so every audio loop is refused — and the `Delay` that exists does not belong in it:
+its dry path runs straight from input to output, so a cable back into it closes a loop with
+no delay on it, which Web Audio silences. What would belong is a wet-only out on it. **A sampled jack belongs in
 that same list, and a gate jack with it**: both are dead ends — the voltage arrives and
 nothing comes out the other side — so they break a loop as surely as a `Delay` does, and a
 cable back into either is refused today.
 
-The **`Limiter`** is the honest form of fit-the-signal-in: a static scale is `IN / peak` in
-a `Math` block already, and `Tone.Limiter` is the one that tracks the peak and reduces gain
-over an attack and a release — check which of its `Param`s the native node takes a cable on
-before giving them jacks. The three colors the `Clipper` does not cover, each a
+The three colors the `Clipper` does not cover, each a
 chosen component rather than a ceiling being hit: **`Overdrive`**, whose knee is a curve
 because diodes conduct gradually; **`Saturator`**, which compresses peaks progressively from
 well below full scale the way tape and a transformer do; **`Wavefolder`**, which reflects the

@@ -192,6 +192,12 @@ above is on, below zero is off — the same reading a gate gets, so a square or 
 gate can flip one with nothing in between. Under a cable `ToggleField` gives way to an
 `on`/`off` reading, as a number field does.
 
+**A `Param` whose range does not reach zero is held at its floor instead.** A
+compressor's ratio starts at 1 and Tone refuses anything below a native node's range, so
+emptying it for the cable would throw. `createFloorControlJack` holds the parameter at the
+floor while a cable is in and its curve carries only what lies above it — the two add up to
+the scale's figure, and the exclusion holds just as it does at zero.
+
 An audio input is not a parameter: it carries full scale because that is what a signal is,
 and there is nothing to convert.
 
