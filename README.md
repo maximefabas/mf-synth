@@ -206,11 +206,11 @@ is an `Envelope` between the gate and a `VCA` that makes a note end.
 | | scope | what to do |
 | --- | --- | --- |
 | 1 | taxonomy | A visual style per kind of block — real, composed, shaping |
-| 2 | modules | Go up the chain: after the voices (`Delay`, reverb, compressor, `Limiter`, `EQ3`), then the hand-built tools, then the three colors the `Clipper` does not cover |
+| 2 | modules | Go up the chain: `EQ3` next, then the hand-built tools, then the refinements — and a wet-only out on the `Delay`, the one way a loop could get through |
 | 3 | transport | Replace the console with a network transport, once `mf-cli` has a sequencer to send from |
-| 4 | polyphony | One chain is one voice, so N voices means N copies of a subgraph — and duplicating one by hand is miserable |
+| 4 | polyphony | Every block a voice passes through needs its poly twin, parameters shared — `VCO`, `Envelope`, `VCA` and `VCF` have one |
 | 5 | jacks | The parameters with no jack at all: `Splitter`'s levels, and `Merger`'s if they are ever wanted as CV |
-| 6 | voices | Shrinking a keyboard's voice count strands the cables plugged into the voices that vanish |
+| 6 | voices | Shrinking a keyboard's voice count deletes the cables of the voices that vanish, and growing it back does not restore them |
 | 7 | resilience | One bad value freezes every effect in the rack. An error boundary is a small price |
 | 8 | modules | A comparator — CV in, ±1 out, a threshold and a hysteresis |
 | 9 | modules | A `Quantizer`, the musical block: CV in, CV out, snapped to a grid |
@@ -255,21 +255,23 @@ signal back down instead of flattening it, so one cycle comes out with several p
 ## 4 — Polyphony
 
 **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity
-band per voice. What is left is the other half: one chain is one voice, as in hardware, so N
-voices means N copies of `VCO` + `Envelope` + `VCA`. `Tone.PolySynth` sidesteps it by
+band per voice. One chain is one voice, as in hardware; `Tone.PolySynth` sidesteps that by
 wrapping an *instrument*, never a graph assembled by hand.
 
-`Poly VCO`, `Poly Envelope` and `Poly VCA` are that chain with one block of parameters each,
-so N voices is three modules and one cable per voice per hop rather than N copies. Every
-block added from here on, a filter first, needs its poly twin built the same way: the
-parameters as a shared component, the voices as the module's own.
+`Poly VCO`, `Poly Envelope`, `Poly VCA` and `Poly VCF` are the chain with one block of
+parameters each, so N voices is one module and one cable per voice per hop rather than N
+copies — the board opens on the first three. Every block a voice passes through from here
+on needs its poly twin built the same way: the parameters as a shared component
+(`OscillatorParameters`, `EnvelopeParameters`, `VcaParameters`, `FilterParameters`), the
+voices as the module's own, their count read off the cables by `growingPortCountOf`.
 
 ## 6 — A shrinking voice count strands cables
 
-`voiceCount` disposes every voice `Signal` and rewrites the out-port list, and nothing prunes
-the connections that pointed at what is gone. **A cable on `voices` makes this cheap to
-trigger**: an LFO on that hole rebuilds the whole voice bank — and every one of the keyboard's
-own jacks with it — each time it crosses a band.
+`voiceCount` disposes every voice `Signal` and rewrites the out-port list, and the artboard
+deletes the cables of every port that went — so shrinking the count and growing it back
+leaves the returning voices unpatched. **A cable on `voices` makes this cheap to trigger**:
+an LFO on that hole rebuilds the whole voice bank — and every one of the keyboard's own
+jacks with it — each time it crosses a band, and loses cables on every way down.
 
 ## 7 — One bad value freezes every effect
 
