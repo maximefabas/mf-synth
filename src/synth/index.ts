@@ -106,8 +106,7 @@ export type InPortDescription = {
  * it from the module rather than declaring it. */
 export type OutBandDescription = {
   ports: OutPortDescription[]
-  /** Ports and the band's reading divide its width between them, so what places a jack
-   * is the column count rather than the port count. */
+  /** How many equal columns the band's ports divide its width into. */
   columnCount: number
 }
 

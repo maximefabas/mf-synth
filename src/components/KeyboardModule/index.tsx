@@ -31,6 +31,7 @@ import { ShortcutRows } from './ShortcutRows/index.js'
 import { ToggleField } from '../ToggleField/index.js'
 import {
   ControlPort,
+  ModuleDivider,
   type ModuleFrameProps,
   ModuleRow,
   ModuleRowName,
@@ -590,10 +591,12 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
         onChanged={value => setReferenceFrequency(value ?? DEFAULT_REFERENCE_FREQUENCY_HERTZ)}
       />
     </ModuleRow>
+    <ModuleDivider />
     <ShortcutRows
       shortcuts={shortcuts}
       onChanged={setShortcuts}
     />
+    <ModuleDivider />
     {/* One row per voice, in the order of the out bands above — three jacks to a band
         leave no room there for a reading of their own. */}
     {allocation.map((heldKey, voiceIndex) => <ModuleRow key={voiceIndex}>

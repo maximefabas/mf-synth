@@ -204,6 +204,12 @@ export function ModuleRow ({
   </RowTag>
 }
 
+/** A line between two groups of rows. It adds its border's width to the module, which
+ * every jack below it is measured past rather than counted. */
+export function ModuleDivider (): JSX.Element {
+  return <div className={c('divider')} />
+}
+
 /** What a row is called, in the column every module's names share. Given a handler it
  * becomes the switch that swaps the field beside it for a slider and back, which is the
  * same thing an in band's port name does. */

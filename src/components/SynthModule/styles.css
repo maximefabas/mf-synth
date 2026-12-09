@@ -114,6 +114,12 @@
   text-align: right;
 }
 
+/* With no control row between them, the band above already draws the line the first in
+   band would draw again. */
+.synth-module__controls:empty + .synth-module__band.synth-module__band--input {
+  border-top-width: 0;
+}
+
 /* A driven parameter answers to its cable, not to the control, so the control steps
    back rather than disappearing — the value it held is still worth reading. */
 .synth-module__in-control.synth-module__in-control--driven { opacity: 0.4; }
@@ -139,6 +145,18 @@
   align-items: center;
   column-gap: 4px;
   height: calc(var(--PRV-row-height) * var(--PRV-row-span));
+}
+
+/* A line between two groups of rows, run edge to edge like a band's. */
+.synth-module__divider {
+  flex-grow: 0;
+  flex-shrink: 0;
+  height: 0;
+  margin-right: calc(0px - var(--PRV-row-padding));
+  margin-left: calc(0px - var(--PRV-row-padding));
+  border-top-width: var(--PRV-border-width);
+  border-top-style: solid;
+  border-top-color: #000000;
 }
 
 /* Wide enough for the longest name in the rack, `oversampling`, so a field starts on the
