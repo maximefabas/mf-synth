@@ -61,10 +61,16 @@ function endsOf (connection: AudioConnection): { source: ToneAudioNode, destinat
   return { source, destination }
 }
 
+/** **The only way a source is detached here.** A disposed node has already severed what
+ * it reached, and asking it to disconnect again throws — inside an effect cleanup, that
+ * throw stalls Preact's effect queue for good, so every effect on the page stops running.
+ * Deleting a module whose cable fed a tapped jack did exactly that. */
+function disconnectUnlessDisposed (source: ToneAudioNode, destination: InputNode): void {
+  if (!source.disposed) source.disconnect(destination)
+}
+
 function unapply (connectionId: string, applied: AppliedConnection): void {
-  // A disposed node has already severed what it reached, and asking it to disconnect
-  // again throws.
-  if (!applied.source.disposed) applied.source.disconnect(applied.destination)
+  disconnectUnlessDisposed(applied.source, applied.destination)
   appliedConnections.delete(connectionId)
 }
 
@@ -161,7 +167,7 @@ export function useDrivenPortValue (
     let frameRequest = requestAnimationFrame(function read (): void {
       const source = sourceNodeInto(moduleId, portId)
       if (source !== attachedSource) {
-        if (attachedSource !== undefined) attachedSource.disconnect(analyser)
+        if (attachedSource !== undefined) disconnectUnlessDisposed(attachedSource, analyser)
         if (source !== undefined) source.connect(analyser)
         attachedSource = source
       }
@@ -176,7 +182,7 @@ export function useDrivenPortValue (
 
     return () => {
       cancelAnimationFrame(frameRequest)
-      if (attachedSource !== undefined) attachedSource.disconnect(analyser)
+      if (attachedSource !== undefined) disconnectUnlessDisposed(attachedSource, analyser)
       analyser.dispose()
       setValue(null)
     }
