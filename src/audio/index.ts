@@ -98,6 +98,14 @@ export async function startAudio (): Promise<void> {
   await Tone.start()
 }
 
+/** Everything the page plays, cut at the speakers. **This is the page's switch and not a
+ * parameter of the patch**: a `Master`'s own `mute` is a control a cable can reach and a
+ * file remembers, where this one sits outside the graph, nothing can drive it and nothing
+ * saves it. */
+export function setAudioOutputMuted (isMuted: boolean): void {
+  Tone.getDestination().mute = isMuted
+}
+
 function sourceNodeInto (moduleId: string, portId: string): ToneAudioNode | undefined {
   let source: ToneAudioNode | undefined
   appliedConnections.forEach(applied => {

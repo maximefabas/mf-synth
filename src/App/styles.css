@@ -118,4 +118,12 @@
   cursor: pointer;
 }
 
+/* Inverted while the sound is cut, so a board nobody can hear says so from across the
+   room — the one state of this toolbar worth reading at a glance. */
+.app__toolbar-button.app__toolbar-button--off {
+  border-color: #000000;
+  background-color: #000000;
+  color: #ffffff;
+}
+
 .app__patch-file { display: none; }

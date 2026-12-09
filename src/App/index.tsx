@@ -1,7 +1,8 @@
 import { type JSX } from 'preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
-import { applyAudioConnections, startAudio } from '../audio/index.js'
+import { applyAudioConnections, setAudioOutputMuted, startAudio } from '../audio/index.js'
+import { isTypingTarget } from '../computer-keyboard/index.js'
 import { applyEventConnections } from '../events/index.js'
 import { applyNumericConnections } from '../numeric/index.js'
 import {
@@ -300,6 +301,7 @@ export function App (): JSX.Element {
   // Bumped on every load so the modules remount: each one reads its settings as it
   // mounts, and a block that stayed alive would keep what it already had.
   const [loadGeneration, setLoadGeneration] = useState(0)
+  const [isSoundOn, setIsSoundOn] = useState(true)
   const patchFileRef = useRef<HTMLInputElement>(null)
   const artboardRef = useRef<HTMLDivElement>(null)
   const hasStackedColumnsRef = useRef(false)
@@ -314,11 +316,22 @@ export function App (): JSX.Element {
     setPlacedModules(current => columnStackedModules(current, moduleHeights))
   }, [placedModules, moduleHeights])
 
+  useEffect(() => { setAudioOutputMuted(!isSoundOn) }, [isSoundOn])
+
+  // Space reaches the board the way a note key does, guard included: a space typed into a
+  // field is a space. The default is taken off it because the page scrolls on one, because
+  // a space on the focused sound button would activate it a second time, and because a
+  // switch meant to cut everything cannot be one a focused checkbox swallows.
   useEffect(() => {
     function handleKeyDown (event: KeyboardEvent): void {
-      if (event.code !== 'Escape') return
-      setPendingConnection(null)
-      setPendingPlacement(null)
+      if (event.code === 'Escape') {
+        setPendingConnection(null)
+        setPendingPlacement(null)
+        return
+      }
+      if (event.code !== 'Space' || event.repeat || isTypingTarget(event.target)) return
+      event.preventDefault()
+      setIsSoundOn(current => !current)
     }
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
@@ -759,6 +772,13 @@ export function App (): JSX.Element {
         type='button'
         onClick={() => patchFileRef.current?.click()}>
         load
+      </button>
+      <button
+        className={c('toolbar-button', isSoundOn ? [] : ['off'])}
+        type='button'
+        aria-pressed={isSoundOn}
+        onClick={() => setIsSoundOn(current => !current)}>
+        sound {isSoundOn ? 'on' : 'off'}
       </button>
       <input
         ref={patchFileRef}
