@@ -112,9 +112,15 @@ export type OutBandDescription = {
   columnCount: number
 }
 
+export type InBandDescription = {
+  ports: InPortDescription[]
+  /** How many equal columns the band's ports divide its width into. */
+  columnCount: number
+}
+
 export type ModulePortLayout = {
   outBands: OutBandDescription[]
-  inPorts: InPortDescription[]
+  inBands: InBandDescription[]
   /** In ports that sit in a control row rather than in a band of their own. They accept
    * cables like any other; what differs is only that their place is measured instead of
    * counted off the bands. */
@@ -123,8 +129,13 @@ export type ModulePortLayout = {
 
 export const EMPTY_MODULE_PORT_LAYOUT: ModulePortLayout = {
   outBands: [],
-  inPorts: [],
+  inBands: [],
   controlPorts: []
+}
+
+/** Every in port a module has, its bands' and its control rows' alike. */
+export function inPortDescriptionsOf (layout: ModulePortLayout): InPortDescription[] {
+  return [...layout.inBands.flatMap(inBand => inBand.ports), ...layout.controlPorts]
 }
 
 /** Named against `input`, since that is what it answers: a module's one general-purpose

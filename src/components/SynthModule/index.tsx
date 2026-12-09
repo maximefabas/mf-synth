@@ -52,12 +52,14 @@ export function moduleInPortPosition (
   x: number,
   y: number,
   height: number,
+  bandIndex: number,
+  bandCount: number,
   portIndex: number,
-  portCount: number
+  columnCount: number
 ): { x: number, y: number } {
-  const bandsBelow = portCount - portIndex
+  const bandsBelow = bandCount - bandIndex
   return {
-    x: x + portColumnCenterOffsetX(0, 1),
+    x: x + portColumnCenterOffsetX(portIndex, columnCount),
     y: y + height - MODULE_BORDER_WIDTH - (bandsBelow * MODULE_ROW_HEIGHT) + (MODULE_ROW_HEIGHT / 2)
   }
 }
@@ -91,6 +93,15 @@ export type ModuleInPort = {
   /** Given, the port's name answers for the control rather than for the connection:
    * pressing it swaps the field for a slider and back. */
   onNameClicked?: () => void
+}
+
+/** One in band: a port on its own, with its control or reading beside it, or several
+ * ports sharing the band in equal columns as an out band's do — a voice's gain and input,
+ * say. A shared band has no room for a control or a reading. */
+export type ModuleInBand = ModuleInPort | ModuleInPort[]
+
+function inBandPorts (inBand: ModuleInBand): ModuleInPort[] {
+  return Array.isArray(inBand) ? inBand : [inBand]
 }
 
 export type ModuleFrameProps = {
@@ -314,7 +325,7 @@ type Props = ModuleFrameProps & {
   /** Ahead of the title in the header, taking whatever width the title leaves. */
   headerContent?: ComponentChildren
   outBands: ModuleOutBand[]
-  inPorts: ModuleInPort[]
+  inPorts: ModuleInBand[]
   children?: ComponentChildren
 }
 
@@ -367,7 +378,10 @@ export function SynthModule ({
       ports: outBand.ports.map(outPort => ({ id: outPort.id, signalKind: outPort.signalKind })),
       columnCount: outBand.ports.length
     })),
-    inPorts: inPorts.map(inPort => ({ id: inPort.id, accepts: inPort.accepts })),
+    inBands: inPorts.map(inBand => ({
+      ports: inBandPorts(inBand).map(inPort => ({ id: inPort.id, accepts: inPort.accepts })),
+      columnCount: inBandPorts(inBand).length
+    })),
     controlPorts: controlPorts.map(inPort => ({ id: inPort.id, accepts: inPort.accepts }))
   }
   const portLayoutRef = useRef(portLayout)
@@ -475,26 +489,40 @@ export function SynthModule ({
     }}>
       <div className={c('controls')}>{children}</div>
     </ModuleFrameContext.Provider>
-    {inPorts.map(inPort => <div
-      key={inPort.id}
-      className={c('band', 'input')}
-      {...bandHandlers}>
-      <Port
-        name={inPort.name}
-        direction='in'
-        availability={portAvailabilityOf({ portId: inPort.id, direction: 'in' })}
-        onClicked={() => onPortClicked({ portId: inPort.id, direction: 'in' })}
-        onNameClicked={inPort.onNameClicked}
-      />
-      {inPort.control !== undefined && <>
-        <span className={c('in-separator')}>:</span>
-        <div
-          className={c('in-control', { driven: isPortDriven(inPort.id) })}
-          onPointerDown={e => e.stopPropagation()}>
-          {inPort.control}
-        </div>
-      </>}
-      {inPort.reading !== undefined && <span className={c('in-reading')}>{inPort.reading}</span>}
-    </div>)}
+    {inPorts.map(inBand => Array.isArray(inBand)
+      ? <div
+        key={inBand.map(inPort => inPort.id).join(' ')}
+        className={c('band', ['input', 'shared'])}
+        style={{ '--PRV-band-column-count': inBand.length }}
+        {...bandHandlers}>
+        {inBand.map(inPort => <Port
+          key={inPort.id}
+          name={inPort.name}
+          direction='in'
+          availability={portAvailabilityOf({ portId: inPort.id, direction: 'in' })}
+          onClicked={() => onPortClicked({ portId: inPort.id, direction: 'in' })}
+        />)}
+      </div>
+      : <div
+        key={inBand.id}
+        className={c('band', 'input')}
+        {...bandHandlers}>
+        <Port
+          name={inBand.name}
+          direction='in'
+          availability={portAvailabilityOf({ portId: inBand.id, direction: 'in' })}
+          onClicked={() => onPortClicked({ portId: inBand.id, direction: 'in' })}
+          onNameClicked={inBand.onNameClicked}
+        />
+        {inBand.control !== undefined && <>
+          <span className={c('in-separator')}>:</span>
+          <div
+            className={c('in-control', { driven: isPortDriven(inBand.id) })}
+            onPointerDown={e => e.stopPropagation()}>
+            {inBand.control}
+          </div>
+        </>}
+        {inBand.reading !== undefined && <span className={c('in-reading')}>{inBand.reading}</span>}
+      </div>)}
   </div>
 }

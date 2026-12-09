@@ -1,6 +1,7 @@
 import { type PortDirection } from '../components/SynthModule/index.js'
 import {
   EMPTY_MODULE_PORT_LAYOUT,
+  inPortDescriptionsOf,
   type ModulePortLayout,
   type OutPortDescription,
   type SynthModuleKind
@@ -81,7 +82,7 @@ export function canConnect (
   const sourceLayout = portLayouts[sourcePort.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT
   const destinationLayout = portLayouts[destinationPort.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT
   const outPort = outPortDescriptionOf(sourceLayout, sourcePort.portId)
-  const inPort = [...destinationLayout.inPorts, ...destinationLayout.controlPorts]
+  const inPort = inPortDescriptionsOf(destinationLayout)
     .find(candidate => candidate.id === destinationPort.portId)
   if (outPort === undefined || inPort === undefined) return false
   if (!inPort.accepts.includes(outPort.signalKind)) return false

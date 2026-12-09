@@ -106,6 +106,18 @@
   cursor: auto;
 }
 
+/* Several jacks on one in band, in equal columns as an out band's are, so a cable's end is
+   counted off the column rather than measured. */
+.synth-module__band.synth-module__band--input.synth-module__band--shared {
+  display: grid;
+  grid-template-columns: repeat(var(--PRV-band-column-count), 1fr);
+  column-gap: 0;
+}
+
+.synth-module__band.synth-module__band--input.synth-module__band--shared .synth-module__port {
+  justify-self: start;
+}
+
 /* Pushed right, so it lines up with the readings of the control rows above. */
 .synth-module__in-reading {
   flex-grow: 1;

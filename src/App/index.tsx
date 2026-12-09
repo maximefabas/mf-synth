@@ -23,6 +23,7 @@ import {
   cableKindAcceptedBy,
   cableKindOf,
   EMPTY_MODULE_PORT_LAYOUT,
+  inPortDescriptionsOf,
   isPlaceableSynthModuleKind,
   type ModulePortLayout,
   PLACEABLE_SYNTH_MODULE_KINDS,
@@ -139,7 +140,7 @@ export function App (): JSX.Element {
       if (connection.source.moduleId === id
         && outPortDescriptionOf(layout, connection.source.portId) === undefined) return false
       if (connection.destination.moduleId === id
-        && ![...layout.inPorts, ...layout.controlPorts]
+        && !inPortDescriptionsOf(layout)
           .some(inPort => inPort.id === connection.destination.portId)) return false
       return true
     }))
@@ -214,7 +215,7 @@ export function App (): JSX.Element {
       const outPort = outPortDescriptionOf(layout, portReference.portId)
       return outPort === undefined ? 'signal' : cableKindOf(outPort.signalKind)
     }
-    const inPort = [...layout.inPorts, ...layout.controlPorts]
+    const inPort = inPortDescriptionsOf(layout)
       .find(candidate => candidate.id === portReference.portId)
     return inPort === undefined ? 'signal' : cableKindAcceptedBy(inPort.accepts)
   }
@@ -260,10 +261,21 @@ export function App (): JSX.Element {
     }
     const height = moduleHeights[portReference.moduleId]
     if (height === undefined) return null
-    const inPorts = (portLayouts[portReference.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT).inPorts
-    const portIndex = inPorts.findIndex(inPort => inPort.id === portReference.portId)
-    if (portIndex === -1) return null
-    return moduleInPortPosition(placedModule.x, placedModule.y, height, portIndex, inPorts.length)
+    const inBands = (portLayouts[portReference.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT).inBands
+    const bandIndex = inBands.findIndex(inBand => inBand.ports
+      .some(inPort => inPort.id === portReference.portId))
+    const inBand = inBands[bandIndex]
+    if (inBand === undefined) return null
+    const portIndex = inBand.ports.findIndex(inPort => inPort.id === portReference.portId)
+    return moduleInPortPosition(
+      placedModule.x,
+      placedModule.y,
+      height,
+      bandIndex,
+      inBands.length,
+      portIndex,
+      inBand.columnCount
+    )
   }
 
   function masterHeight (): number {
