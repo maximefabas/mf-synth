@@ -234,7 +234,7 @@ Each module designed when it is wanted rather than ahead of it, and each built f
    volume does — then `Gate`, `MultibandCompressor` and `MidSideCompressor`, and a clock or
    sequencer if row 3's does not come first.
 
-The **`Delay`** is, which `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the
+The **`Delay`** is what `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the
 list is empty, so every audio loop is refused until one exists. **A sampled jack belongs in
 that same list, and a gate jack with it**: both are dead ends — the voltage arrives and
 nothing comes out the other side — so they break a loop as surely as a `Delay` does, and a
