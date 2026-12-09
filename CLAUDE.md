@@ -3,6 +3,18 @@
 Refines the conventions at the root of `maximefabas/`; it does not override them. What
 this project is, how to run it and what is left to do live in [`README.md`](./README.md).
 
+## No Tone.js shorthands
+
+Tone's constructors accept a positional shorthand and an options object; **only the second
+is used here**, so what a value sets is named at the call site.
+
+```ts
+new Tone.Oscillator({ frequency: 440, type: 'sine' })   // and never (440, 'sine')
+```
+
+Same for routing: `connect(Tone.getDestination())` rather than `toDestination()`, and
+successive `connect()` calls rather than `chain()`.
+
 ## A jack and its control are one quantity
 
 **This is the rule the whole patchboard rests on, and it was broken once already.** Read
