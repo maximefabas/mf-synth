@@ -13,13 +13,19 @@
 }
 
 /* One height for the range and the number field alike, since clicking a name swaps one
-   for the other. `border-box` so a number field's border and padding stay inside it. */
+   for the other. `border-box` so a number field's border and padding stay inside it.
+
+   The margin is what the height alone did not buy: a browser's own stylesheet gives
+   `input[type="range"]` a 2px margin all round and nothing else in this row one, so the
+   slider stood 4px taller than the number field and than the gauge that replaces either
+   — and a module of a dozen rows visibly shrank as cables went in. */
 .parameter-field__input {
   flex-grow: 1;
   flex-shrink: 1;
   box-sizing: border-box;
   min-width: 0;
   height: var(--control-height);
+  margin: 0;
 }
 
 /* Fixed at the longest reading the bounds can produce, so the slider beside it never
