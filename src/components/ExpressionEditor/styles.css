@@ -1,15 +1,3 @@
-.expression-editor {
-  display: flex;
-  flex-direction: column;
-  row-gap: 2px;
-}
-
-.expression-editor__step {
-  display: flex;
-  align-items: center;
-  column-gap: 4px;
-}
-
 .expression-editor__step-name {
   flex-grow: 0;
   flex-shrink: 0;
@@ -39,7 +27,14 @@
   color: var(--cable-numeric-color);
 }
 
+/* The one thing in a module that wraps, so the rows it was given are a box it scrolls
+   inside rather than a height it can push past. */
 .expression-editor__help {
+  flex-grow: 1;
+  flex-shrink: 1;
+  align-self: stretch;
+  overflow-y: auto;
+  min-width: 0;
   overflow-wrap: anywhere;
   font-size: 10px;
   line-height: 1.3;

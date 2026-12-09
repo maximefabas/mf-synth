@@ -26,7 +26,13 @@ import {
   MIN_STRIP_VOLUME_DECIBELS
 } from '../../audio/strip.js'
 import { LevelMeter } from '../LevelMeter/index.js'
-import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import {
+  type ModuleFrameProps,
+  ModuleRow,
+  ModuleRowName,
+  ModuleRowValue,
+  SynthModule
+} from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
@@ -91,6 +97,11 @@ function timelineOffsetX (atSeconds: number, nowSeconds: number, width: number):
   const windowStart = nowSeconds - TIMELINE_WINDOW_SECONDS
   return ((atSeconds - windowStart) / TIMELINE_WINDOW_SECONDS) * width
 }
+
+/** How many rows each drawing stands in. The oscilloscope needs the height to read a
+ * shape in; a gate is one bit and needs only to be seen. */
+const WAVEFORM_ROW_SPAN = 3
+const TIMELINE_ROW_SPAN = 1
 
 const WAVEFORM_SAMPLE_COUNT = 1024
 const SCOPE_LINE_WIDTH = 2
@@ -352,83 +363,83 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
       { id: EVENT_IN_PORT_ID, name: 'events', accepts: ['note-stream'] },
       { id: NUMERIC_IN_PORT_ID, name: 'numeric', accepts: ['numeric'] }
     ]}>
-    <div className={c()}>
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>value</span>
-        <span className={c('value')}>{value === null ? IDLE_READING : value.toFixed(4)}</span>
-      </div>
+    <ModuleRow>
+      <ModuleRowName>value</ModuleRowName>
+      <ModuleRowValue>{value === null ? IDLE_READING : value.toFixed(4)}</ModuleRowValue>
+    </ModuleRow>
+    <ModuleRow rowSpan={WAVEFORM_ROW_SPAN}>
       <canvas
         ref={scopeRef}
-        className={c('scope')}
+        className={c('drawing')}
       />
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>gate</span>
-        <span className={c('value')}>
-          {isGateOpen === null ? IDLE_READING : isGateOpen ? 'open' : 'closed'}
-        </span>
-        <span className={c('span')}>{`${TIMELINE_WINDOW_SECONDS} s`}</span>
-      </div>
+    </ModuleRow>
+    <ModuleRow>
+      <ModuleRowName>gate</ModuleRowName>
+      <ModuleRowValue>
+        {isGateOpen === null ? IDLE_READING : isGateOpen ? 'open' : 'closed'}
+      </ModuleRowValue>
+      <span className={c('span')}>{`${TIMELINE_WINDOW_SECONDS} s`}</span>
+    </ModuleRow>
+    <ModuleRow rowSpan={TIMELINE_ROW_SPAN}>
       <canvas
         ref={gateTimelineRef}
-        className={c('gate-timeline')}
+        className={c('drawing')}
       />
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>events</span>
-        <span className={c('value')}>
-          {heldNoteCount === 0 ? lastEventReading : `${lastEventReading} (${heldNoteCount} held)`}
-        </span>
-      </div>
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>numeric</span>
-        <span className={c('value')}>
-          {numericValue === null ? IDLE_READING : numericValue.toFixed(4)}
-        </span>
-        <span className={c('span')}>{`${TIMELINE_WINDOW_SECONDS} s`}</span>
-      </div>
+    </ModuleRow>
+    <ModuleRow>
+      <ModuleRowName>events</ModuleRowName>
+      <ModuleRowValue>
+        {heldNoteCount === 0 ? lastEventReading : `${lastEventReading} (${heldNoteCount} held)`}
+      </ModuleRowValue>
+    </ModuleRow>
+    <ModuleRow>
+      <ModuleRowName>numeric</ModuleRowName>
+      <ModuleRowValue>
+        {numericValue === null ? IDLE_READING : numericValue.toFixed(4)}
+      </ModuleRowValue>
+      <span className={c('span')}>{`${TIMELINE_WINDOW_SECONDS} s`}</span>
+    </ModuleRow>
+    <ModuleRow rowSpan={TIMELINE_ROW_SPAN}>
       <canvas
         ref={numericTimelineRef}
-        className={c('scope')}
+        className={c('drawing')}
       />
-      <div className={c('reading')}>
-        <button
-          className={c('reading-name', 'toggle')}
-          type='button'
-          onClick={() => setNumericBoundsDisplay(toggledParameterDisplay(numericBoundsDisplay))}>
-          min
-        </button>
-        <ParameterField
-          controlScale={NUMERIC_BOUND_SCALE}
-          value={numericMinimum}
-          showsPositiveSign
-          display={numericBoundsDisplay}
-          unsetSliderValue={DEFAULT_NUMERIC_MIN}
-          onChanged={value => setNumericMinimum(value ?? DEFAULT_NUMERIC_MIN)}
-        />
-      </div>
-      <div className={c('reading')}>
-        <button
-          className={c('reading-name', 'toggle')}
-          type='button'
-          onClick={() => setNumericBoundsDisplay(toggledParameterDisplay(numericBoundsDisplay))}>
-          max
-        </button>
-        <ParameterField
-          controlScale={NUMERIC_BOUND_SCALE}
-          value={numericMaximum}
-          showsPositiveSign
-          display={numericBoundsDisplay}
-          unsetSliderValue={DEFAULT_NUMERIC_MAX}
-          onChanged={value => setNumericMaximum(value ?? DEFAULT_NUMERIC_MAX)}
-        />
-      </div>
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>level</span>
-        <LevelMeter
-          channelDecibels={channelDecibels}
-          minDecibels={MIN_STRIP_VOLUME_DECIBELS}
-          maxDecibels={MAX_STRIP_VOLUME_DECIBELS}
-        />
-      </div>
-    </div>
+    </ModuleRow>
+    <ModuleRow>
+      <ModuleRowName
+        onClicked={() => setNumericBoundsDisplay(toggledParameterDisplay(numericBoundsDisplay))}>
+        min
+      </ModuleRowName>
+      <ParameterField
+        controlScale={NUMERIC_BOUND_SCALE}
+        value={numericMinimum}
+        showsPositiveSign
+        display={numericBoundsDisplay}
+        unsetSliderValue={DEFAULT_NUMERIC_MIN}
+        onChanged={value => setNumericMinimum(value ?? DEFAULT_NUMERIC_MIN)}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ModuleRowName
+        onClicked={() => setNumericBoundsDisplay(toggledParameterDisplay(numericBoundsDisplay))}>
+        max
+      </ModuleRowName>
+      <ParameterField
+        controlScale={NUMERIC_BOUND_SCALE}
+        value={numericMaximum}
+        showsPositiveSign
+        display={numericBoundsDisplay}
+        unsetSliderValue={DEFAULT_NUMERIC_MAX}
+        onChanged={value => setNumericMaximum(value ?? DEFAULT_NUMERIC_MAX)}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ModuleRowName>level</ModuleRowName>
+      <LevelMeter
+        channelDecibels={channelDecibels}
+        minDecibels={MIN_STRIP_VOLUME_DECIBELS}
+        maxDecibels={MAX_STRIP_VOLUME_DECIBELS}
+      />
+    </ModuleRow>
   </SynthModule>
 }

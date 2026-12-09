@@ -1,111 +1,33 @@
-.keyboard-module {
-  display: flex;
-  flex-direction: column;
-  row-gap: 8px;
-}
-
-.keyboard-module__control {
-  display: flex;
-  align-items: center;
-  column-gap: 4px;
-  min-height: var(--control-height);
-}
-
-/* Wide enough for the longest name, `retrigger`, so every field starts on the same
-   column. A `min-width` rather than a `width` so a longer name pushes the field right
-   instead of running underneath it. */
-.keyboard-module__control-name {
-  flex-grow: 0;
-  flex-shrink: 0;
-  min-width: 11ch;
-}
-
-/* The name of a control that reads two ways. The dotted underline is the only thing
-   that says so, since nothing else distinguishes it from a plain name. */
-.keyboard-module__control-name.keyboard-module__control-name--toggle {
-  padding: 0;
-  border-width: 0;
-  border-style: none;
-  background-color: transparent;
-  color: inherit;
-  font-family: inherit;
-  font-size: inherit;
-  line-height: inherit;
-  text-align: left;
-  text-decoration-line: underline;
-  text-decoration-style: dotted;
-  cursor: pointer;
-}
-
-/* What each voice band above is carrying, in the bands' own order — the out jacks have
-   no room for a reading of their own, three to a band. */
-.keyboard-module__legend {
-  display: flex;
-  flex-direction: column;
-}
-
-.keyboard-module__legend-line {
-  display: flex;
-  align-items: baseline;
-  column-gap: 4px;
-}
-
-.keyboard-module__legend-name {
-  flex-grow: 0;
-  flex-shrink: 0;
-  min-width: 11ch;
-}
-
-.keyboard-module__legend-note {
+.keyboard-module__voice-note {
   flex-grow: 0;
   flex-shrink: 0;
   width: 4ch;
 }
 
-.keyboard-module__legend-frequency {
+.keyboard-module__voice-frequency {
   flex-grow: 0;
   flex-shrink: 0;
   width: 10ch;
   text-align: right;
 }
 
-.keyboard-module__legend-gate {
+.keyboard-module__voice-gate {
   flex-grow: 0;
   flex-shrink: 0;
   width: 3ch;
 }
 
-.keyboard-module__legend-velocity {
+.keyboard-module__voice-velocity {
   flex-grow: 0;
   flex-shrink: 0;
   width: 3ch;
   text-align: right;
 }
 
-.keyboard-module__legend-held {
+.keyboard-module__held-notes {
   flex-grow: 1;
   flex-shrink: 1;
   min-width: 0;
-}
-
-/* The rows run the block's full width rather than sitting in the control column: a
-   combination spelled out and an action named together need more than what is left of a
-   row after an eleven-character name. */
-.keyboard-module__shortcuts {
-  display: flex;
-  flex-direction: column;
-  row-gap: 4px;
-}
-
-.keyboard-module__shortcuts-name {
-  flex-grow: 0;
-  flex-shrink: 0;
-}
-
-.keyboard-module__shortcut {
-  display: flex;
-  align-items: center;
-  column-gap: 4px;
 }
 
 .keyboard-module__shortcut-modifiers {

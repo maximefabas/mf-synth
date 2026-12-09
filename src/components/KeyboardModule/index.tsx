@@ -31,6 +31,8 @@ import {
   ControlPort,
   type ModuleFrameProps,
   type ModuleOutBand,
+  ModuleRow,
+  ModuleRowName,
   SynthModule
 } from '../SynthModule/index.js'
 import { GATE_CLOSED_VALUE } from '../../gate/index.js'
@@ -579,185 +581,174 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       ...voiceOutBands(voiceCountInUse)
     ]}
     inPorts={[]}>
-    <div className={c()}>
-      <div className={c('control')}>
-        <ControlPort portId={VOICES_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setVoiceCountDisplay(toggledParameterDisplay(voiceCountDisplay))}>
-          voices
-        </button>
-        <ParameterField
-          controlScale={VOICE_COUNT_SCALE}
-          value={voiceCount}
-          display={voiceCountDisplay}
-          drivenValue={drivenVoiceCount}
-          unsetSliderValue={DEFAULT_VOICE_COUNT}
-          onChanged={value => setVoiceCount(value ?? DEFAULT_VOICE_COUNT)}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId={PRIORITY_PORT_ID} accepts={['signal']} />
-        <span className={c('control-name')}>priority</span>
-        <ChoiceField
-          value={notePriority}
-          options={NOTE_PRIORITIES}
-          isDriven={frameProps.isPortDriven(PRIORITY_PORT_ID)}
-          drivenValue={drivenNotePriority}
-          onChanged={chosen => { if (isNotePriority(chosen)) setNotePriority(chosen) }}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId={OVERFLOW_PORT_ID} accepts={['signal']} />
-        <span className={c('control-name')}>overflow</span>
-        <ChoiceField
-          value={voiceOverflow}
-          options={VOICE_OVERFLOWS}
-          isDriven={frameProps.isPortDriven(OVERFLOW_PORT_ID)}
-          drivenValue={drivenVoiceOverflow}
-          onChanged={chosen => { if (isVoiceOverflow(chosen)) setVoiceOverflow(chosen) }}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId={OCTAVE_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setOctaveShiftDisplay(toggledParameterDisplay(octaveShiftDisplay))}>
-          octave
-        </button>
-        <ParameterField
-          controlScale={OCTAVE_SHIFT_SCALE}
-          value={octaveShift}
-          showsPositiveSign
-          display={octaveShiftDisplay}
-          drivenValue={drivenOctaveShift}
-          unsetSliderValue={DEFAULT_OCTAVE_SHIFT}
-          onChanged={value => setOctaveShift(value ?? DEFAULT_OCTAVE_SHIFT)}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId={VELOCITY_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setVelocityDisplay(toggledParameterDisplay(velocityDisplay))}>
-          velocity
-        </button>
-        <ParameterField
-          controlScale={VELOCITY_SCALE}
-          value={velocity}
-          display={velocityDisplay}
-          drivenValue={drivenVelocity}
-          unsetSliderValue={DEFAULT_VELOCITY}
-          onChanged={value => setVelocity(value ?? DEFAULT_VELOCITY)}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId='retrigger' accepts={['numeric']} />
-        <span className={c('control-name')}>retrigger</span>
-        <ToggleField
-          isOn={isRetriggering}
-          isDriven={frameProps.isPortDriven('retrigger')}
-          onChanged={setIsRetriggering}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId={TEMPERAMENT_PORT_ID} accepts={['signal']} />
-        <span className={c('control-name')}>temperament</span>
-        <ChoiceField
-          value={temperament}
-          options={TEMPERAMENTS}
-          isDriven={frameProps.isPortDriven(TEMPERAMENT_PORT_ID)}
-          drivenValue={drivenTemperament}
-          onChanged={chosen => { if (isTemperament(chosen)) setTemperament(chosen) }}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId={ROOT_PORT_ID} accepts={['signal']} />
-        <span className={c('control-name')}>root</span>
-        <ChoiceField
-          value={PITCH_CLASS_NAMES[rootPitchClass] ?? ''}
-          options={PITCH_CLASS_NAMES}
-          isDriven={frameProps.isPortDriven(ROOT_PORT_ID)
-            || !TEMPERAMENTS_NEEDING_A_ROOT.includes(temperamentInUse)}
-          drivenValue={drivenRootPitchClass === null
-            ? null
-            : (PITCH_CLASS_NAMES[drivenRootPitchClass] ?? null)}
-          onChanged={chosen => setRootPitchClass(PITCH_CLASS_NAMES.indexOf(chosen))}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId={REFERENCE_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setReferenceFrequencyDisplay(toggledParameterDisplay(referenceFrequencyDisplay))}>
-          reference
-        </button>
-        <ParameterField
-          controlScale={REFERENCE_SCALE}
-          value={referenceFrequency}
-          display={referenceFrequencyDisplay}
-          drivenValue={drivenReference}
-          unsetSliderValue={DEFAULT_REFERENCE_FREQUENCY_HERTZ}
-          onChanged={value => setReferenceFrequency(value ?? DEFAULT_REFERENCE_FREQUENCY_HERTZ)}
-        />
-      </div>
-      <div className={c('shortcuts')}>
-        <span className={c('shortcuts-name')}>shortcuts</span>
-        {shortcuts.map((shortcut, shortcutIndex) => <div
-          key={shortcutIndex}
-          className={c('shortcut')}>
-          <input
-            className={c('shortcut-modifiers')}
-            type='text'
-            value={formatModifiers(shortcut.modifiers)}
-            placeholder='hold keys'
-            onKeyDown={e => captureModifiers(shortcutIndex, shortcut, e)}
-          />
-          <select
-            value={shortcut.action ?? ''}
-            onChange={e => {
-              const chosen = e.currentTarget.value
-              changeShortcut(shortcutIndex, {
-                ...shortcut,
-                action: isShortcutAction(chosen) ? chosen : null
-              })
-            }}>
-            <option value=''>no action</option>
-            {SHORTCUT_ACTIONS.map(candidate => <option
-              key={candidate}
-              value={candidate}>
-              {SHORTCUT_ACTION_LABELS[candidate]}
-            </option>)}
-          </select>
-        </div>)}
-      </div>
-      <div className={c('legend')}>
-        {allocation.map((heldKey, voiceIndex) => <div
-          key={voiceIndex}
-          className={c('legend-line')}>
-          <span className={c('legend-name')}>voice {voiceIndex + 1}</span>
-          <span className={c('legend-note')}>
-            {heldKey === null ? IDLE_VOICE_READING : midiNoteNumberToName(heldKey.noteNumber)}
-          </span>
-          <span className={c('legend-frequency')}>
-            {heldKey === null ? IDLE_VOICE_READING : `${frequencyOf(heldKey.noteNumber).toFixed(2)} Hz`}
-          </span>
-          <span className={c('legend-gate')}>{heldKey === null ? 'off' : 'on'}</span>
-          <span className={c('legend-velocity')}>
-            {heldKey === null ? IDLE_VOICE_READING : heldKey.velocity}
-          </span>
-        </div>)}
-        <div className={c('legend-line')}>
-          <span className={c('legend-name')}>held</span>
-          <span className={c('legend-held')}>
-            {heldNoteNames.length === 0 ? IDLE_VOICE_READING : heldNoteNames.join(' ')}
-          </span>
-        </div>
-      </div>
-    </div>
+    <ModuleRow>
+      <ControlPort portId={VOICES_PORT_ID} accepts={['signal']} />
+      <ModuleRowName
+        onClicked={() => setVoiceCountDisplay(toggledParameterDisplay(voiceCountDisplay))}>
+        voices
+      </ModuleRowName>
+      <ParameterField
+        controlScale={VOICE_COUNT_SCALE}
+        value={voiceCount}
+        display={voiceCountDisplay}
+        drivenValue={drivenVoiceCount}
+        unsetSliderValue={DEFAULT_VOICE_COUNT}
+        onChanged={value => setVoiceCount(value ?? DEFAULT_VOICE_COUNT)}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId={PRIORITY_PORT_ID} accepts={['signal']} />
+      <ModuleRowName>priority</ModuleRowName>
+      <ChoiceField
+        value={notePriority}
+        options={NOTE_PRIORITIES}
+        isDriven={frameProps.isPortDriven(PRIORITY_PORT_ID)}
+        drivenValue={drivenNotePriority}
+        onChanged={chosen => { if (isNotePriority(chosen)) setNotePriority(chosen) }}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId={OVERFLOW_PORT_ID} accepts={['signal']} />
+      <ModuleRowName>overflow</ModuleRowName>
+      <ChoiceField
+        value={voiceOverflow}
+        options={VOICE_OVERFLOWS}
+        isDriven={frameProps.isPortDriven(OVERFLOW_PORT_ID)}
+        drivenValue={drivenVoiceOverflow}
+        onChanged={chosen => { if (isVoiceOverflow(chosen)) setVoiceOverflow(chosen) }}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId={OCTAVE_PORT_ID} accepts={['signal']} />
+      <ModuleRowName
+        onClicked={() => setOctaveShiftDisplay(toggledParameterDisplay(octaveShiftDisplay))}>
+        octave
+      </ModuleRowName>
+      <ParameterField
+        controlScale={OCTAVE_SHIFT_SCALE}
+        value={octaveShift}
+        showsPositiveSign
+        display={octaveShiftDisplay}
+        drivenValue={drivenOctaveShift}
+        unsetSliderValue={DEFAULT_OCTAVE_SHIFT}
+        onChanged={value => setOctaveShift(value ?? DEFAULT_OCTAVE_SHIFT)}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId={VELOCITY_PORT_ID} accepts={['signal']} />
+      <ModuleRowName onClicked={() => setVelocityDisplay(toggledParameterDisplay(velocityDisplay))}>
+        velocity
+      </ModuleRowName>
+      <ParameterField
+        controlScale={VELOCITY_SCALE}
+        value={velocity}
+        display={velocityDisplay}
+        drivenValue={drivenVelocity}
+        unsetSliderValue={DEFAULT_VELOCITY}
+        onChanged={value => setVelocity(value ?? DEFAULT_VELOCITY)}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId='retrigger' accepts={['numeric']} />
+      <ModuleRowName>retrigger</ModuleRowName>
+      <ToggleField
+        isOn={isRetriggering}
+        isDriven={frameProps.isPortDriven('retrigger')}
+        onChanged={setIsRetriggering}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId={TEMPERAMENT_PORT_ID} accepts={['signal']} />
+      <ModuleRowName>temperament</ModuleRowName>
+      <ChoiceField
+        value={temperament}
+        options={TEMPERAMENTS}
+        isDriven={frameProps.isPortDriven(TEMPERAMENT_PORT_ID)}
+        drivenValue={drivenTemperament}
+        onChanged={chosen => { if (isTemperament(chosen)) setTemperament(chosen) }}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId={ROOT_PORT_ID} accepts={['signal']} />
+      <ModuleRowName>root</ModuleRowName>
+      <ChoiceField
+        value={PITCH_CLASS_NAMES[rootPitchClass] ?? ''}
+        options={PITCH_CLASS_NAMES}
+        isDriven={frameProps.isPortDriven(ROOT_PORT_ID)
+          || !TEMPERAMENTS_NEEDING_A_ROOT.includes(temperamentInUse)}
+        drivenValue={drivenRootPitchClass === null
+          ? null
+          : (PITCH_CLASS_NAMES[drivenRootPitchClass] ?? null)}
+        onChanged={chosen => setRootPitchClass(PITCH_CLASS_NAMES.indexOf(chosen))}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId={REFERENCE_PORT_ID} accepts={['signal']} />
+      <ModuleRowName
+        onClicked={() => setReferenceFrequencyDisplay(toggledParameterDisplay(referenceFrequencyDisplay))}>
+        reference
+      </ModuleRowName>
+      <ParameterField
+        controlScale={REFERENCE_SCALE}
+        value={referenceFrequency}
+        display={referenceFrequencyDisplay}
+        drivenValue={drivenReference}
+        unsetSliderValue={DEFAULT_REFERENCE_FREQUENCY_HERTZ}
+        onChanged={value => setReferenceFrequency(value ?? DEFAULT_REFERENCE_FREQUENCY_HERTZ)}
+      />
+    </ModuleRow>
+    {/* A row of its own, because a combination spelled out and an action named together
+        need the whole width — more than what is left of a row after the name column. */}
+    <ModuleRow>
+      <ModuleRowName>shortcuts</ModuleRowName>
+    </ModuleRow>
+    {shortcuts.map((shortcut, shortcutIndex) => <ModuleRow key={shortcutIndex}>
+      <input
+        className={c('shortcut-modifiers')}
+        type='text'
+        value={formatModifiers(shortcut.modifiers)}
+        placeholder='hold keys'
+        onKeyDown={e => captureModifiers(shortcutIndex, shortcut, e)}
+      />
+      <select
+        value={shortcut.action ?? ''}
+        onChange={e => {
+          const chosen = e.currentTarget.value
+          changeShortcut(shortcutIndex, {
+            ...shortcut,
+            action: isShortcutAction(chosen) ? chosen : null
+          })
+        }}>
+        <option value=''>no action</option>
+        {SHORTCUT_ACTIONS.map(candidate => <option
+          key={candidate}
+          value={candidate}>
+          {SHORTCUT_ACTION_LABELS[candidate]}
+        </option>)}
+      </select>
+    </ModuleRow>)}
+    {/* One row per voice, in the order of the out bands above — three jacks to a band
+        leave no room there for a reading of their own. */}
+    {allocation.map((heldKey, voiceIndex) => <ModuleRow key={voiceIndex}>
+      <ModuleRowName>voice {voiceIndex + 1}</ModuleRowName>
+      <span className={c('voice-note')}>
+        {heldKey === null ? IDLE_VOICE_READING : midiNoteNumberToName(heldKey.noteNumber)}
+      </span>
+      <span className={c('voice-frequency')}>
+        {heldKey === null ? IDLE_VOICE_READING : `${frequencyOf(heldKey.noteNumber).toFixed(2)} Hz`}
+      </span>
+      <span className={c('voice-gate')}>{heldKey === null ? 'off' : 'on'}</span>
+      <span className={c('voice-velocity')}>
+        {heldKey === null ? IDLE_VOICE_READING : heldKey.velocity}
+      </span>
+    </ModuleRow>)}
+    {/* Not a repeat of the rows above: `ignore` and `steal` both leave a key held that
+        no voice is playing, and this is the only place that key shows. */}
+    <ModuleRow>
+      <ModuleRowName>held</ModuleRowName>
+      <span className={c('held-notes')}>
+        {heldNoteNames.length === 0 ? IDLE_VOICE_READING : heldNoteNames.join(' ')}
+      </span>
+    </ModuleRow>
   </SynthModule>
 }

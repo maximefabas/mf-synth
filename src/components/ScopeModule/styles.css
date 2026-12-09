@@ -1,65 +1,17 @@
-.scope-module {
-  display: flex;
-  flex-direction: column;
-  row-gap: 8px;
-}
-
-.scope-module__reading {
-  display: flex;
-  align-items: center;
-  column-gap: 4px;
-}
-
-.scope-module__reading-name {
-  flex-grow: 0;
-  flex-shrink: 0;
-  min-width: 6ch;
-}
-
-.scope-module__value {
+/* A canvas is given no height of its own: it fills the rows the block put it in, less
+   the margin that keeps two consecutive drawings apart. */
+.scope-module__drawing {
+  box-sizing: border-box;
   flex-grow: 1;
   flex-shrink: 1;
+  align-self: stretch;
+  width: 100%;
   min-width: 0;
-  text-align: right;
-}
-
-.scope-module__scope {
-  box-sizing: border-box;
-  display: block;
-  width: 100%;
-  height: 80px;
+  margin-top: 2px;
+  margin-bottom: 2px;
   border-width: 1px;
   border-style: solid;
   border-color: #000000;
-}
-
-/* Short, because a gate is one bit: it needs height enough to be read at a glance and
-   no more. */
-.scope-module__gate-timeline {
-  box-sizing: border-box;
-  display: block;
-  width: 100%;
-  height: 20px;
-  border-width: 1px;
-  border-style: solid;
-  border-color: #000000;
-}
-
-/* The name of a control that reads two ways. The dotted underline is the only thing
-   that says so, since nothing else distinguishes it from a plain name. */
-.scope-module__reading-name.scope-module__reading-name--toggle {
-  padding: 0;
-  border-width: 0;
-  border-style: none;
-  background-color: transparent;
-  color: inherit;
-  font-family: inherit;
-  font-size: inherit;
-  line-height: inherit;
-  text-align: left;
-  text-decoration-line: underline;
-  text-decoration-style: dotted;
-  cursor: pointer;
 }
 
 /* What span the timeline below the reading covers, which a strip counted in seconds can
