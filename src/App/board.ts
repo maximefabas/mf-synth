@@ -6,10 +6,8 @@ import {
   MODULE_WIDTH,
   type PortDirection
 } from '../components/SynthModule/index.js'
-import {
-  GAIN_PORT_ID as VCA_GAIN_PORT_ID,
-  INPUT_PORT_ID as VCA_INPUT_PORT_ID
-} from '../components/VcaModule/index.js'
+import { INPUT_PORT_ID as VCA_INPUT_PORT_ID } from '../components/VcaModule/index.js'
+import { GAIN_PORT_ID as VCA_GAIN_PORT_ID } from '../components/VcaParameters/index.js'
 import { FREQUENCY_PORT_ID as VCO_FREQUENCY_PORT_ID } from '../components/VcoModule/index.js'
 import { OUTPUT_PORT_ID, type SynthModuleKind } from '../synth/index.js'
 
