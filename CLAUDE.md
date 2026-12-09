@@ -186,13 +186,11 @@ that: a linear parameter, zero is silence, and the decibels the slider reads are
 on the way in. **A decibel `Param` is not drivable, and the way round it is a node of your
 own rather than a cleverer curve.**
 
-**A toggle has no jack, and that is a decision rather than a gap.** The two mutes and a
-keyboard's `retrigger` carried a `numeric` cable until 2026-12-09 and now carry none:
-`numeric` went, and giving them a CV jack instead was the other half of the choice and was
-not taken. A mute is the page's own switch the way the toolbar's `sound off` is, and a
-patch that can mute a channel through a cable can also silence itself in a way nothing on
-the board explains. So `ToggleField` is a control and never a reading, which is what lets
-it be one tag.
+**A toggle takes a voltage read by the gate law.** A `Channel`'s and a `Master`'s `mute`
+each have a sampled jack: zero and above mutes, below zero lets the signal through — the
+same reading a gate gets, so a square or a keyboard's gate can chop a strip with nothing in
+between. Under a cable `ToggleField` gives way to an `on`/`off` reading, as a number field
+does. A keyboard's `retrigger` is still a control with no jack.
 
 An audio input is not a parameter: it carries full scale because that is what a signal is,
 and there is nothing to convert.

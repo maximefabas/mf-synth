@@ -137,8 +137,8 @@ wired, and what each block holds. A module's settings stay where the module keep
 block is handed its settings once, at birth. A file off a disk is checked field by field
 and refused whole rather than applied by halves.
 
-**`sound on` / `sound off` in the toolbar, and space from anywhere, cuts everything the
-page plays.** It sets `Tone.getDestination().mute`, so it is one gate across the whole
+**`sound on` / `sound off` in the toolbar, the switch in the `Master`'s header, and space
+from anywhere, cut everything the page plays.** It sets `Tone.getDestination().mute`, so it is one gate across the whole
 graph — and it is the page's switch rather than a parameter of the patch: no jack reaches
 it and no saved board carries it.
 
@@ -179,15 +179,15 @@ is an `Envelope` between the gate and a `VCA` that makes a note end.
 | --- | --- |
 | **`Keyboard`** | the only source of notes, and the only module with more than one out. Every control is a plain JS value, so every one of its jacks is a sampled one |
 | **`VCO`** | one oscillator. `frequency` is the in a keyboard's pitch lands on; `coarse` and `fine` bend what it decides, in semitones and cents, and have jacks of their own |
-| **`Poly VCO`** | one set of controls, several oscillators — every voice the same waveform, only its frequency differing. Both the summed out and a per-voice out |
+| **`Poly VCO`** | one set of controls, several oscillators — every voice the same waveform, only its frequency differing. Both the summed out and a per-voice out. Its controls are the `VCO`'s, from one component, `OscillatorParameters` |
 | **`VCA`** | one signal in, the same out, scaled between silence and unity. What an `Envelope` opens and closes |
 | **`Envelope`** | the block that ends a note. A gate says when, this says how, and what comes out is full scale |
 | **`Clipper`** | the ceiling as a block: an output stage driven past its supply. `drive` is the one place a block goes above unity |
 | **`Math`** | a `WaveShaper` whose curve is an expression of `IN`, baked into 4096 points and run per sample. `abs(IN)` is a rectifier, `IN*IN*IN` a distortion |
-| **`Merger`** | summing as a module, a level per input, clipped at ±1 |
+| **`Merger`** | summing as a module, clipped at ±1: a row per input, and beneath it that input's level, which stays live under a cable |
 | **`Splitter`** | one source to several destinations, a level per branch, which runs to -1 as well as +1 |
 | **`Channel`** | a mixer strip: volume, pan, mute, level meter |
-| **`Master`** | the last block before the speakers, and the only one that reaches `Tone.getDestination()`. Volume, balance, mute |
+| **`Master`** | the last block before the speakers, and the only one that reaches `Tone.getDestination()`. Volume, balance, mute; its header carries the level meter and the page's sound switch. Fixed in the artboard's top-left corner, every other module below it or to its right |
 | **`Scope`** | its out replicates its in exactly. An oscilloscope, a gate strip and a reading per hole, and an empty hole reads nothing at all |
 
 # Roadmap
@@ -198,7 +198,7 @@ is an `Envelope` between the gate and a `VCA` that makes a note end.
 | 2 | modules | Go up the chain: filter, LFO, noise, then a `Delay`, a `Limiter`, and the three colors the `Clipper` does not cover |
 | 3 | transport | Replace the console with a network transport, once `mf-cli` has a sequencer to send from |
 | 4 | polyphony | One chain is one voice, so N voices means N copies of a subgraph — and duplicating one by hand is miserable |
-| 5 | jacks | The parameters with no jack at all: `Merger`'s and `Splitter`'s levels, `PolyVco`'s `partials`, `phase` and `detune` |
+| 5 | jacks | The parameters with no jack at all: `Splitter`'s levels, and `Merger`'s if they are ever wanted as CV |
 | 6 | voices | Shrinking a keyboard's voice count strands the cables plugged into the voices that vanish |
 | 7 | resilience | One bad value freezes every effect in the rack. An error boundary is a small price |
 | 8 | modules | A comparator — CV in, ±1 out, a threshold and a hysteresis |
@@ -250,7 +250,8 @@ own jacks with it — each time it crosses a band.
 
 A throw inside a `useEffect` leaves Preact's `afterPaintEffects` queue non-empty, so
 `afterPaint` never schedules another flush and no effect anywhere runs again — which is how a
-single `sine1.6` took the whole app down on 2026-12-09.
+single `sine1.6` took the whole app down on 2026-12-09 — and, the same day, deleting a module
+whose cable fed a tapped jack, until `disconnectUnlessDisposed` closed that path.
 
 ## 8 — A comparator
 
