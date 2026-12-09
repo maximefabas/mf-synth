@@ -179,6 +179,10 @@ is an `Envelope` between the gate and a `VCA` that makes a note end.
 | | |
 | --- | --- |
 | **`Keyboard`** | the only source of notes, and the only module with more than one out. Every control is a plain JS value, so every one of its jacks is a sampled one |
+| **`LFO`** | the `VCO`'s body over 0.01 to 100 Hz, there to move a cutoff, a pitch or a gain. Both are an `OscillatorModule` with a different frequency scale |
+| **`Noise`** | white, pink or brown, its colour on a jack |
+| **`VCF`** | a filter: type, slope (-12 to -96 dB/oct), cutoff on the oscillator's own scale so a pitch cable tracks the note, resonance |
+| **`Poly VCF`** | an input, a cutoff jack and an out per voice, plus the voices summed. Its rows are the `VCF`'s, from `FilterParameters`; a voice's own cutoff cable replaces the shared one for that voice |
 | **`VCO`** | one oscillator. `frequency` is the in a keyboard's pitch lands on; `coarse` and `fine` bend what it decides, in semitones and cents, and have jacks of their own |
 | **`Poly VCO`** | one set of controls, several oscillators — every voice the same waveform, only its frequency differing. Both the summed out and a per-voice out. Its controls are the `VCO`'s, from one component, `OscillatorParameters` |
 | **`VCA`** | one signal in, the same out, scaled between silence and unity. What an `Envelope` opens and closes |
@@ -198,7 +202,7 @@ is an `Envelope` between the gate and a `VCA` that makes a note end.
 | | scope | what to do |
 | --- | --- | --- |
 | 1 | taxonomy | A visual style per kind of block — real, composed, shaping |
-| 2 | modules | Go up the chain: filter, LFO, noise, then a `Delay`, a `Limiter`, and the three colors the `Clipper` does not cover |
+| 2 | modules | Go up the chain: after the voices (`Delay`, reverb, compressor, `Limiter`, `EQ3`), then the hand-built tools, then the three colors the `Clipper` does not cover |
 | 3 | transport | Replace the console with a network transport, once `mf-cli` has a sequencer to send from |
 | 4 | polyphony | One chain is one voice, so N voices means N copies of a subgraph — and duplicating one by hand is miserable |
 | 5 | jacks | The parameters with no jack at all: `Splitter`'s levels, and `Merger`'s if they are ever wanted as CV |
@@ -218,18 +222,28 @@ being automated breaks nothing.
 ## 2 — Go up the chain
 
 Each module designed when it is wanted rather than ahead of it, and each built from Tone's
-*components* tier rather than `Tone.Synth`, so the modular metaphor stays literal. Filter,
-LFO and noise first.
+*components* tier rather than `Tone.Synth`, so the modular metaphor stays literal. Filter
+(`VCF`, `Poly VCF`), `LFO` and `Noise` were done on 2026-12-09. The order agreed then:
 
-Then a **`Delay`**, which `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the
+1. **After the voices**, all five ready-made in Tone: `Delay` (`FeedbackDelay`), reverb
+   (`Reverb` or `Convolver`), compressor (`Compressor`), `Limiter`, `EQ3`.
+2. **The tools built by hand**: the comparator (row 8), a sample and hold on the gate
+   detector, a slew limiter, the `Quantizer` (row 9).
+3. **Refinements**: the three colors below, a parametric EQ out of `BiquadFilter`s — whose
+   gains are decibels, so a drivable band needs a gain stage of its own as `strip.ts`'s
+   volume does — then `Gate`, `MultibandCompressor` and `MidSideCompressor`, and a clock or
+   sequencer if row 3's does not come first.
+
+The **`Delay`** is, which `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the
 list is empty, so every audio loop is refused until one exists. **A sampled jack belongs in
 that same list, and a gate jack with it**: both are dead ends — the voltage arrives and
 nothing comes out the other side — so they break a loop as surely as a `Delay` does, and a
 cable back into either is refused today.
 
-Then a **`Limiter`**, the honest form of fit-the-signal-in: a static scale is `IN / peak` in
-a `Math` block already, so what is missing is the one that tracks the peak and reduces gain
-over an attack and a release. And the three colors the `Clipper` does not cover, each a
+The **`Limiter`** is the honest form of fit-the-signal-in: a static scale is `IN / peak` in
+a `Math` block already, and `Tone.Limiter` is the one that tracks the peak and reduces gain
+over an attack and a release — check which of its `Param`s the native node takes a cable on
+before giving them jacks. The three colors the `Clipper` does not cover, each a
 chosen component rather than a ceiling being hit: **`Overdrive`**, whose knee is a curve
 because diodes conduct gradually; **`Saturator`**, which compresses peaks progressively from
 well below full scale the way tape and a transformer do; **`Wavefolder`**, which reflects the
