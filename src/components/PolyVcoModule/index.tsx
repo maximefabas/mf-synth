@@ -1,5 +1,5 @@
 import { type JSX } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useRef } from 'preact/hooks'
 import * as Tone from 'tone'
 import {
   type ControlJack,
@@ -20,17 +20,18 @@ import {
   SynthModule
 } from '../SynthModule/index.js'
 import {
+  growingPortCountOf,
   OSCILLATOR_FREQUENCY_SCALE,
   OUTPUT_PORT_ID,
   OUTPUT_PORT_NAME
 } from '../../synth/index.js'
 import { useModuleSettingsReader } from '../../patch/index.js'
 
-function voiceFrequencyPortId (voiceIndex: number): string {
+export function voiceFrequencyPortId (voiceIndex: number): string {
   return `frequency-${voiceIndex}`
 }
 
-function voiceOutputPortId (voiceIndex: number): string {
+export function voiceOutputPortId (voiceIndex: number): string {
   return `voice-${voiceIndex}`
 }
 
@@ -46,21 +47,16 @@ function voiceOutputPortId (voiceIndex: number): string {
  *
  * A frequency in grows the way a merger's inputs do: one free past the last in use. */
 export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
-  const [voiceCount, setVoiceCount] = useState(1)
   const oscillatorsRef = useRef<Tone.Oscillator[]>([])
   const frequencyJacksRef = useRef<ControlJack[]>([])
   const parameterJacksRef = useRef<OscillatorParameterJacks | null>(null)
   const { moduleId } = frameProps
 
+  const voiceCount = growingPortCountOf(voiceIndex => frameProps.isPortDriven(voiceFrequencyPortId(voiceIndex)))
   const drivenFrequencies = Array.from(
     { length: voiceCount },
     (unusedValue, voiceIndex) => frameProps.isPortDriven(voiceFrequencyPortId(voiceIndex))
   )
-  const requiredVoiceCount = drivenFrequencies.lastIndexOf(true) + 2
-
-  useEffect(() => {
-    if (requiredVoiceCount !== voiceCount) setVoiceCount(requiredVoiceCount)
-  }, [requiredVoiceCount, voiceCount])
 
   useEffect(() => {
     const summingGain = new Tone.Gain(1)

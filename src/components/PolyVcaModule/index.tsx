@@ -1,5 +1,5 @@
 import { type JSX } from 'preact'
-import { useEffect, useRef, useState } from 'preact/hooks'
+import { useEffect, useRef } from 'preact/hooks'
 import * as Tone from 'tone'
 import {
   type ControlJack,
@@ -20,14 +20,14 @@ import {
   type VcaSettings,
   useVcaParameters
 } from '../VcaParameters/index.js'
-import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
+import { growingPortCountOf, OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useModuleSettingsReader } from '../../patch/index.js'
 
-function voiceInputPortId (voiceIndex: number): string {
+export function voiceInputPortId (voiceIndex: number): string {
   return `input-${voiceIndex}`
 }
 
-function voiceGainPortId (voiceIndex: number): string {
+export function voiceGainPortId (voiceIndex: number): string {
   return `gain-${voiceIndex}`
 }
 
@@ -44,21 +44,15 @@ function voiceOutputPortId (voiceIndex: number): string {
  * beside an out per voice. A voice grows the way a `Poly VCO`'s do: one free past the last
  * voice whose input or gain is in use. */
 export function PolyVcaModule (frameProps: ModuleFrameProps): JSX.Element {
-  const [voiceCount, setVoiceCount] = useState(1)
   const gainNodesRef = useRef<Tone.Gain[]>([])
   const voiceGainJacksRef = useRef<ControlJack[]>([])
   const parameterJacksRef = useRef<VcaParameterJacks | null>(null)
   const { moduleId } = frameProps
 
+  const voiceCount = growingPortCountOf(voiceIndex => frameProps.isPortDriven(voiceGainPortId(voiceIndex))
+    || frameProps.isPortDriven(voiceInputPortId(voiceIndex)))
   const voiceIndexes = Array.from({ length: voiceCount }, (unusedValue, voiceIndex) => voiceIndex)
   const drivenGains = voiceIndexes.map(voiceIndex => frameProps.isPortDriven(voiceGainPortId(voiceIndex)))
-  const usedVoices = voiceIndexes.map(voiceIndex => drivenGains[voiceIndex] === true
-    || frameProps.isPortDriven(voiceInputPortId(voiceIndex)))
-  const requiredVoiceCount = usedVoices.lastIndexOf(true) + 2
-
-  useEffect(() => {
-    if (requiredVoiceCount !== voiceCount) setVoiceCount(requiredVoiceCount)
-  }, [requiredVoiceCount, voiceCount])
 
   useEffect(() => {
     const summingGain = new Tone.Gain(1)

@@ -15,7 +15,7 @@ import {
   ModuleRowName,
   SynthModule
 } from '../SynthModule/index.js'
-import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
+import { growingPortCountOf, OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { type ControlScale } from '../../control-scale/index.js'
 
@@ -56,7 +56,6 @@ type Settings = {
  * cable. Each input is a row with its jack, and its level is the row beneath it. */
 export function MergerModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
-  const [inputCount, setInputCount] = useState(1)
   const [levels, setLevels] = useState<number[]>(loaded?.levels ?? [])
   const [levelDisplay, setLevelDisplay] = useState<ParameterDisplay>('range')
   const inputGainsRef = useRef<Tone.Gain[]>([])
@@ -81,15 +80,11 @@ export function MergerModule (frameProps: ModuleFrameProps): JSX.Element {
     }
   }, [moduleId])
 
+  const inputCount = growingPortCountOf(inputIndex => frameProps.isPortDriven(inputPortId(inputIndex)))
   const drivenInputs = Array.from(
     { length: inputCount },
     (unusedValue, inputIndex) => frameProps.isPortDriven(inputPortId(inputIndex))
   )
-  const requiredInputCount = drivenInputs.lastIndexOf(true) + 2
-
-  useEffect(() => {
-    if (requiredInputCount !== inputCount) setInputCount(requiredInputCount)
-  }, [requiredInputCount, inputCount])
 
   // An input is a gain of its own now rather than the summing node itself, so that each
   // one carries a level — what sums is still Web Audio, one node downstream.

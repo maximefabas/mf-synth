@@ -20,13 +20,14 @@ import {
   type ModuleOutBand,
   SynthModule
 } from '../SynthModule/index.js'
+import { growingPortCountOf } from '../../synth/index.js'
 import { useModuleSettingsReader } from '../../patch/index.js'
 
-function voiceGatePortId (voiceIndex: number): string {
+export function voiceGatePortId (voiceIndex: number): string {
   return `gate-${voiceIndex}`
 }
 
-function voiceOutputPortId (voiceIndex: number): string {
+export function voiceOutputPortId (voiceIndex: number): string {
   return `voice-${voiceIndex}`
 }
 
@@ -40,20 +41,15 @@ function voiceOutputPortId (voiceIndex: number): string {
  * A gate here takes a voltage only — the note stream an `Envelope` also takes is one
  * stream for a whole keyboard, which is the opposite of a voice. */
 export function PolyEnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
-  const [voiceCount, setVoiceCount] = useState(1)
   const [openVoices, setOpenVoices] = useState<boolean[]>([])
   const envelopesRef = useRef<Tone.Envelope[]>([])
   const { moduleId } = frameProps
 
+  const voiceCount = growingPortCountOf(voiceIndex => frameProps.isPortDriven(voiceGatePortId(voiceIndex)))
   const drivenGates = Array.from(
     { length: voiceCount },
     (unusedValue, voiceIndex) => frameProps.isPortDriven(voiceGatePortId(voiceIndex))
   )
-  const requiredVoiceCount = drivenGates.lastIndexOf(true) + 2
-
-  useEffect(() => {
-    if (requiredVoiceCount !== voiceCount) setVoiceCount(requiredVoiceCount)
-  }, [requiredVoiceCount, voiceCount])
 
   useEffect(() => {
     const fullScaleEnvelopes = Array.from({ length: voiceCount }, () => createFullScaleEnvelope())

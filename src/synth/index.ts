@@ -143,6 +143,21 @@ export function inPortDescriptionsOf (layout: ModulePortLayout): InPortDescripti
 export const OUTPUT_PORT_ID = 'output'
 export const OUTPUT_PORT_NAME = 'output'
 
+/** How far a module whose jacks grow with use looks for a cable. */
+const MAX_GROWING_PORT_COUNT = 32
+
+/** **One free past the last in use**, read straight off the cables rather than grown one
+ * port per render: a patch landing — or the opening board — plugs a cable into the fourth
+ * voice before that voice exists, and the artboard prunes a cable whose port a module has
+ * not declared. A gap left in the middle stays a gap. */
+export function growingPortCountOf (isUsedAt: (portIndex: number) => boolean): number {
+  let lastUsedIndex = -1
+  for (let portIndex = 0; portIndex < MAX_GROWING_PORT_COUNT; portIndex += 1) {
+    if (isUsedAt(portIndex)) lastUsedIndex = portIndex
+  }
+  return Math.min(lastUsedIndex + 2, MAX_GROWING_PORT_COUNT)
+}
+
 export function isSynthModuleKind (value: string): value is SynthModuleKind {
   return SYNTH_MODULE_KINDS.includes(value as SynthModuleKind)
 }
