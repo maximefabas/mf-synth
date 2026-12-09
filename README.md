@@ -438,6 +438,13 @@ they stop being controls the way a number field does — `components/ChoiceField
 the chosen option as plain text, `components/ToggleField/` shows `on` or `off`. A box
 nobody can tick is worse than no box.
 
+**One height for all of them**, `--control-height` in `src/styles.css` beside the cable
+colours and shared for the same kind of reason. A slider, a number field, a select and the
+reading that replaces any of them under a cable occupy one slot, so a row that changed
+height when a cable went in would move every module below it — and every jack, and every
+cable drawn to one. The row carries the `min-height` and the widgets carry the height;
+only a checkbox keeps its native size, the row holding the height around it.
+
 **Every parameter but three takes a cable, as of 2026-12-09.** Ten continuous ones went
 to CV first — a `VCO`'s `coarse`, `fine` and `phase`, an `Envelope`'s four stages, the
 keyboard's `velocity` and `reference`, and the master's `balance` — and the remaining

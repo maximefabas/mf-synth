@@ -8,6 +8,7 @@
   display: flex;
   align-items: center;
   column-gap: 4px;
+  min-height: var(--control-height);
 }
 
 /* Wide enough for the longest name, `oversampling`, so every field starts on the same

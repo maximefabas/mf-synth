@@ -1,11 +1,18 @@
 .choice-field {
   flex-grow: 0;
   flex-shrink: 1;
+  box-sizing: border-box;
   min-width: 0;
+  height: var(--control-height);
 }
 
+/* The reading that takes the select's place under a cable, held at the same height so
+   the row does not move when one goes in. */
 .choice-field__reading {
   flex-grow: 1;
   flex-shrink: 1;
+  display: flex;
+  align-items: center;
   min-width: 0;
+  min-height: var(--control-height);
 }
