@@ -60,9 +60,10 @@ export const INITIAL_COLUMN_GAP = ARTBOARD_MARGIN
 /** **The board opens as a monophonic synthesizer**, which is the smallest patch that
  * plays a note and the one every other starts from: a keyboard of one voice tunes an
  * oscillator and opens an envelope, the envelope opens the amplifier the oscillator runs
- * through, and the amplifier reaches the master. Every other kind is added by hand, and
- * the order here is the order the signal travels. */
-export const INITIAL_MODULE_KINDS: SynthModuleKind[] = ['keyboard', 'vco', 'envelope', 'vca', 'master']
+ * through, and the amplifier reaches the master. Every other kind is added by hand. The
+ * master comes first, since it holds the artboard's corner; the rest follow the order the
+ * signal travels. */
+export const INITIAL_MODULE_KINDS: SynthModuleKind[] = ['master', 'keyboard', 'vco', 'envelope', 'vca']
 
 export function initialModuleId (kind: SynthModuleKind): string {
   return kind === 'master' ? MASTER_MODULE_ID : `initial-${kind}`
@@ -120,6 +121,31 @@ export function columnStackedModules (
       y
     }
   })
+}
+
+/** **The master holds the artboard's top-left corner and nothing else does.** It cannot
+ * be dragged, and every other module stands below it or to its right: a position that
+ * would reach into the master's corner is pushed out by whichever way is the shorter. */
+export function positionClearOfMaster (
+  position: { x: number, y: number },
+  masterHeight: number
+): { x: number, y: number } {
+  const x = Math.max(ARTBOARD_MARGIN, position.x)
+  const y = Math.max(ARTBOARD_MARGIN, position.y)
+  const firstClearX = ARTBOARD_MARGIN + MODULE_WIDTH + ARTBOARD_MARGIN
+  const firstClearY = ARTBOARD_MARGIN + masterHeight + ARTBOARD_MARGIN
+  if (x >= firstClearX || y >= firstClearY) return { x, y }
+  return firstClearX - x <= firstClearY - y
+    ? { x: firstClearX, y }
+    : { x, y: firstClearY }
+}
+
+/** A patch file carries the master's position like any other, so loading one puts it back
+ * in its corner rather than trusting a file written before that was a rule. */
+export function withMasterInCorner (placedModules: PlacedModule[]): PlacedModule[] {
+  return placedModules.map(placedModule => placedModule.kind === 'master'
+    ? { ...placedModule, x: ARTBOARD_MARGIN, y: ARTBOARD_MARGIN }
+    : placedModule)
 }
 
 /** Big enough to hold every module plus the margin. The viewport is the floor, and the

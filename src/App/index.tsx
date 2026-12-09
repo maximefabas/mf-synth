@@ -29,15 +29,17 @@ import {
   SYNTH_MODULE_TITLES
 } from '../synth/index.js'
 import {
-  ARTBOARD_MARGIN,
   artboardSize,
   columnStackedModules,
   type Connection,
   INITIAL_CONNECTIONS,
   INITIAL_MODULES,
+  MASTER_MODULE_ID,
   type PendingConnection,
   type PlacedModule,
-  type PortReference
+  positionClearOfMaster,
+  type PortReference,
+  withMasterInCorner
 } from './board.js'
 import {
   CABLE_END_INSET,
@@ -174,7 +176,7 @@ export function App (): JSX.Element {
       setConnections([])
       setModuleHeights({})
       setPortLayouts({})
-      setPlacedModules(patch.modules)
+      setPlacedModules(withMasterInCorner(patch.modules))
       setLoadGeneration(current => current + 1)
       setConnections(patch.connections.map(connection => ({
         ...connection,
@@ -264,13 +266,13 @@ export function App (): JSX.Element {
     return moduleInPortPosition(placedModule.x, placedModule.y, height, portIndex, inPorts.length)
   }
 
+  function masterHeight (): number {
+    return moduleHeights[MASTER_MODULE_ID] ?? 0
+  }
+
   function moveModule (id: string, position: { x: number, y: number }): void {
     setPlacedModules(current => current.map(placedModule => placedModule.id === id
-      ? {
-          ...placedModule,
-          x: Math.max(ARTBOARD_MARGIN, position.x),
-          y: Math.max(ARTBOARD_MARGIN, position.y)
-        }
+      ? { ...placedModule, ...positionClearOfMaster(position, masterHeight()) }
       : placedModule))
   }
 
@@ -387,8 +389,7 @@ export function App (): JSX.Element {
     const placed: PlacedModule = {
       id: crypto.randomUUID(),
       kind,
-      x: Math.max(ARTBOARD_MARGIN, pendingPlacement.x),
-      y: Math.max(ARTBOARD_MARGIN, pendingPlacement.y)
+      ...positionClearOfMaster(pendingPlacement, masterHeight())
     }
     setPlacedModules(current => [...current, placed])
     setPendingPlacement(null)
