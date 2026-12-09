@@ -439,7 +439,11 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   useEffect(() => {
     const previousAllocation = previousAllocationRef.current
     const voiceCountToCheck = Math.max(previousAllocation.length, allocation.length)
-    const atTime = Tone.now()
+    // `immediate()` and not `now()`: the pitch beside it is assigned, so a gate written
+    // a lookahead into the future would open a hundred milliseconds after the note it
+    // belongs to — and the detector would then report that future crossing and add a
+    // second lookahead on top of it.
+    const atTime = Tone.immediate()
     for (let voiceIndex = 0; voiceIndex < voiceCountToCheck; voiceIndex += 1) {
       const previousKey = previousAllocation[voiceIndex] ?? null
       const heldKey = allocation[voiceIndex] ?? null

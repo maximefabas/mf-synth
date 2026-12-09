@@ -135,6 +135,11 @@ release arriving inside a dip would otherwise be overtaken by the reopening alre
 books. **A retrigger is a dip with a duration**: -1 and +1 written in one breath leave no
 edge for anything to see, so `GATE_RETRIGGER_DIP_SECONDS` is real time on the wire.
 
+**The time to write one at is `Tone.immediate()`, never `Tone.now()`.** The second is a
+lookahead into the future, and a gate written there opens a hundred milliseconds after
+the pitch beside it, which is assigned. Worse, the detector would faithfully report that
+future crossing and `gateCrossingTime` would add a second lookahead on top of it.
+
 **A gate in is watched in the audio thread, not read once a frame.** A gate's whole
 substance is *when*, and `requestAnimationFrame` can only say which frame it crossed in —
 sixteen milliseconds of slack, a different amount every time, heard as a loose attack.
