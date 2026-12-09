@@ -51,7 +51,8 @@ import {
   cableInto,
   canConnect,
   connectionEndsOf,
-  outPortDescriptionOf
+  outPortDescriptionOf,
+  outPortIdsOf
 } from './connecting.js'
 import { renderModule } from './modules.js'
 import './styles.css'
@@ -80,6 +81,9 @@ export function App (): JSX.Element {
   const [isSoundOn, setIsSoundOn] = useState(true)
   const patchFileRef = useRef<HTMLInputElement>(null)
   const artboardRef = useRef<HTMLDivElement>(null)
+  // The last port list each module reported, read where the state would be a render
+  // behind: two reports can land before the artboard renders between them.
+  const reportedPortLayoutsRef = useRef<Record<string, ModulePortLayout>>({})
 
   useEffect(() => { setAudioOutputMuted(!isSoundOn) }, [isSoundOn])
 
@@ -127,15 +131,26 @@ export function App (): JSX.Element {
   }, [])
 
   // A module's port list is state — a keyboard's voice count rewrites it — so a cable
-  // can outlive the port it was plugged into, and has to go with it.
+  // can outlive the port it was plugged into, and has to go with it. **Only a port that
+  // was declared and is gone takes its cable**: a module mounting declares its bands first
+  // and its control-row jacks a render later, so a port not declared yet is one still on
+  // its way, and a loaded patch's cables into control rows were pruned by mistaking one
+  // for the other.
   const changeModulePorts = useCallback((id: string, layout: ModulePortLayout): void => {
+    const previousLayout = reportedPortLayoutsRef.current[id]
+    reportedPortLayoutsRef.current = { ...reportedPortLayoutsRef.current, [id]: layout }
     setPortLayouts(current => ({ ...current, [id]: layout }))
+    if (previousLayout === undefined) return
+    const goneOutPortIds = outPortIdsOf(previousLayout)
+      .filter(portId => outPortDescriptionOf(layout, portId) === undefined)
+    const remainingInPortIds = inPortDescriptionsOf(layout).map(inPort => inPort.id)
+    const goneInPortIds = inPortDescriptionsOf(previousLayout)
+      .map(inPort => inPort.id)
+      .filter(portId => !remainingInPortIds.includes(portId))
+    if (goneOutPortIds.length === 0 && goneInPortIds.length === 0) return
     setConnections(current => current.filter(connection => {
-      if (connection.source.moduleId === id
-        && outPortDescriptionOf(layout, connection.source.portId) === undefined) return false
-      if (connection.destination.moduleId === id
-        && !inPortDescriptionsOf(layout)
-          .some(inPort => inPort.id === connection.destination.portId)) return false
+      if (connection.source.moduleId === id && goneOutPortIds.includes(connection.source.portId)) return false
+      if (connection.destination.moduleId === id && goneInPortIds.includes(connection.destination.portId)) return false
       return true
     }))
   }, [])
@@ -170,6 +185,7 @@ export function App (): JSX.Element {
       setConnections([])
       setModuleHeights({})
       setPortLayouts({})
+      reportedPortLayoutsRef.current = {}
       setPlacedModules(withMasterInCorner(patch.modules))
       setLoadGeneration(current => current + 1)
       setConnections(patch.connections.map(connection => ({

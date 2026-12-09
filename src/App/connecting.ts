@@ -9,6 +9,10 @@ import {
 import { type Connection, type PlacedModule, type PortReference } from './board.js'
 
 
+export function outPortIdsOf (layout: ModulePortLayout): string[] {
+  return layout.outBands.flatMap(outBand => outBand.ports.map(outPort => outPort.id))
+}
+
 export function outPortDescriptionOf (layout: ModulePortLayout, portId: string): OutPortDescription | undefined {
   return layout.outBands
     .flatMap(outBand => outBand.ports)
