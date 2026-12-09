@@ -45,6 +45,7 @@ import {
   type ModulePortLayout,
   type OutPortDescription,
   PLACEABLE_SYNTH_MODULE_KINDS,
+  SYNTH_MODULE_KINDS,
   SYNTH_MODULE_TITLES,
   type SynthModuleKind
 } from '../synth/index.js'
@@ -111,14 +112,40 @@ function pulledBackTowards (
   return { x: from.x + (deltaX * ratio), y: from.y + (deltaY * ratio) }
 }
 
-/** The master sits at the artboard's own corner and stays there; the rest open beside
- * it, which is a convenience rather than a decision. */
-const INITIAL_MODULES: PlacedModule[] = [
-  { id: MASTER_MODULE_ID, kind: 'master', x: ARTBOARD_MARGIN, y: ARTBOARD_MARGIN },
-  { id: 'initial-keyboard', kind: 'keyboard', x: 460, y: ARTBOARD_MARGIN },
-  { id: 'initial-vco', kind: 'vco', x: 880, y: ARTBOARD_MARGIN },
-  { id: 'initial-channel', kind: 'channel', x: 1300, y: ARTBOARD_MARGIN }
-]
+/** The columns the board opens in, and the empty band between two of them. */
+const INITIAL_COLUMN_COUNT = 3
+const INITIAL_COLUMN_GAP = ARTBOARD_MARGIN
+
+/** **One of every kind, on the board at load**, so the whole rack is there to be looked
+ * at before anything is wired. The master comes first and so lands in the artboard's own
+ * corner; the order of the rest is the order `SYNTH_MODULE_KINDS` declares them in. */
+const INITIAL_MODULES: PlacedModule[] = SYNTH_MODULE_KINDS.map((kind, index) => ({
+  id: kind === 'master' ? MASTER_MODULE_ID : `initial-${kind}`,
+  kind,
+  x: ARTBOARD_MARGIN + ((index % INITIAL_COLUMN_COUNT) * (MODULE_WIDTH + INITIAL_COLUMN_GAP)),
+  y: ARTBOARD_MARGIN
+}))
+
+/** The same modules, each one dropped into whichever column is currently the shortest —
+ * which is what keeps three columns of wildly unequal blocks about as tall as each other.
+ * A height is measured rather than declared, so this can only run once the browser has
+ * answered, and it runs exactly once: a module's place is the user's from then on. */
+function columnStackedModules (
+  placedModules: PlacedModule[],
+  moduleHeights: Record<string, number>
+): PlacedModule[] {
+  const columnBottoms = new Array<number>(INITIAL_COLUMN_COUNT).fill(ARTBOARD_MARGIN)
+  return placedModules.map(placedModule => {
+    const shortestColumn = columnBottoms.indexOf(Math.min(...columnBottoms))
+    const y = columnBottoms[shortestColumn] ?? ARTBOARD_MARGIN
+    columnBottoms[shortestColumn] = y + (moduleHeights[placedModule.id] ?? 0) + ARTBOARD_MARGIN
+    return {
+      ...placedModule,
+      x: ARTBOARD_MARGIN + (shortestColumn * (MODULE_WIDTH + INITIAL_COLUMN_GAP)),
+      y
+    }
+  })
+}
 
 /** Big enough to hold every module plus the margin. The viewport is the floor, and the
  * stylesheet sets it — `min-width` and `min-height` beat these two whenever they are
@@ -275,6 +302,17 @@ export function App (): JSX.Element {
   const [loadGeneration, setLoadGeneration] = useState(0)
   const patchFileRef = useRef<HTMLInputElement>(null)
   const artboardRef = useRef<HTMLDivElement>(null)
+  const hasStackedColumnsRef = useRef(false)
+
+  // The opening layout, settled the first time every module on the board has answered
+  // with a height. A patch of its own carries positions, so loading one closes this for
+  // good rather than re-stacking what the file placed.
+  useEffect(() => {
+    if (hasStackedColumnsRef.current) return
+    if (placedModules.some(placedModule => moduleHeights[placedModule.id] === undefined)) return
+    hasStackedColumnsRef.current = true
+    setPlacedModules(current => columnStackedModules(current, moduleHeights))
+  }, [placedModules, moduleHeights])
 
   useEffect(() => {
     function handleKeyDown (event: KeyboardEvent): void {
@@ -350,6 +388,7 @@ export function App (): JSX.Element {
         return
       }
       holdLoadedSettings(patch.settings)
+      hasStackedColumnsRef.current = true
       setPendingConnection(null)
       setPendingPlacement(null)
       setConnections([])
