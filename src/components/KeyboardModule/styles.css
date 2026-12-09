@@ -29,9 +29,3 @@
   flex-shrink: 1;
   min-width: 0;
 }
-
-.keyboard-module__shortcut-modifiers {
-  flex-grow: 1;
-  flex-shrink: 1;
-  min-width: 0;
-}

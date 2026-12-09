@@ -26,11 +26,11 @@ import {
   toggledParameterDisplay
 } from '../ParameterField/index.js'
 import { ChoiceField } from '../ChoiceField/index.js'
+import { ShortcutRows } from './ShortcutRows/index.js'
 import { ToggleField } from '../ToggleField/index.js'
 import {
   ControlPort,
   type ModuleFrameProps,
-  type ModuleOutBand,
   ModuleRow,
   ModuleRowName,
   SynthModule
@@ -56,8 +56,6 @@ import {
   DEFAULT_ROOT_PITCH_CLASS,
   DEFAULT_TEMPERAMENT,
   isTemperament,
-  MAX_REFERENCE_FREQUENCY_HERTZ,
-  MIN_REFERENCE_FREQUENCY_HERTZ,
   noteNumberToFrequency,
   type Temperament,
   TEMPERAMENTS,
@@ -66,22 +64,13 @@ import {
 import {
   alterationFor,
   blankShortcut,
-  formatModifiers,
-  isModifierCombinationTaken,
-  isShortcutAction,
   type KeyboardShortcut,
-  modifiersOfEvent,
-  SHORTCUT_ACTION_LABELS,
-  SHORTCUT_ACTIONS,
-  withTrailingBlankShortcut
+  modifiersOfEvent
 } from '../../shortcuts/index.js'
 import {
   allocateVoices,
-  type HeldNote,
   isNotePriority,
   isVoiceOverflow,
-  MAX_VOICE_COUNT,
-  MIN_VOICE_COUNT,
   NOTE_PRIORITIES,
   type NotePriority,
   VOICE_OVERFLOWS,
@@ -90,117 +79,40 @@ import {
 import { fullScaleOfValue } from '../../control-scale/index.js'
 import { OSCILLATOR_FREQUENCY_SCALE } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
-import { type ControlScale } from '../../control-scale/index.js'
+import {
+  clampedNoteNumber,
+  clampedVelocity,
+  DEFAULT_NOTE_PRIORITY,
+  DEFAULT_OCTAVE_SHIFT,
+  DEFAULT_VELOCITY,
+  DEFAULT_VOICE_COUNT,
+  DEFAULT_VOICE_OVERFLOW,
+  type HeldKey,
+  IDLE_VOICE_READING,
+  MAX_VELOCITY,
+  NOTE_OFF_VELOCITY,
+  NOTE_STREAM_PORT_ID,
+  OCTAVE_PORT_ID,
+  OCTAVE_SHIFT_SCALE,
+  OVERFLOW_PORT_ID,
+  PRIORITY_PORT_ID,
+  REFERENCE_PORT_ID,
+  REFERENCE_SCALE,
+  ROOT_PORT_ID,
+  TEMPERAMENT_PORT_ID,
+  VELOCITY_PORT_ID,
+  VELOCITY_SCALE,
+  voiceGatePortId,
+  VOICE_COUNT_SCALE,
+  voiceOutBands,
+  voicePitchPortId,
+  VOICES_PORT_ID,
+  type VoiceSignals,
+  voiceVelocityPortId
+} from './parameters.js'
 import './styles.css'
 
 const c = clss('keyboard-module')
-
-export const NOTE_STREAM_PORT_ID = 'notes'
-
-const NOTE_OFF_VELOCITY = 0
-
-const MIN_VELOCITY = 1
-const DEFAULT_VELOCITY = 100
-
-const DEFAULT_OCTAVE_SHIFT = 0
-const DEFAULT_VOICE_COUNT = 1
-const DEFAULT_NOTE_PRIORITY: NotePriority = 'last'
-const DEFAULT_VOICE_OVERFLOW: VoiceOverflow = 'steal'
-
-const IDLE_VOICE_READING = '--'
-
-/** MIDI counts velocity to 127 and a cable carries nothing of the sort, so the jack puts
- * out the same 0..1 a rack would — a full-scale control voltage. */
-const MAX_VELOCITY = 127
-
-const MIN_MIDI_NOTE_NUMBER = 0
-const MAX_MIDI_NOTE_NUMBER = 127
-
-const VELOCITY_PORT_ID = 'velocity'
-const REFERENCE_PORT_ID = 'reference'
-const VOICES_PORT_ID = 'voices'
-const PRIORITY_PORT_ID = 'priority'
-const OVERFLOW_PORT_ID = 'overflow'
-const OCTAVE_PORT_ID = 'octave'
-const TEMPERAMENT_PORT_ID = 'temperament'
-const ROOT_PORT_ID = 'root'
-
-const VOICE_COUNT_SCALE: ControlScale = {
-  min: MIN_VOICE_COUNT,
-  max: MAX_VOICE_COUNT,
-  curve: 'linear',
-  step: 1
-}
-
-const OCTAVE_SHIFT_SCALE: ControlScale = {
-  min: MIN_OCTAVE_SHIFT,
-  max: MAX_OCTAVE_SHIFT,
-  curve: 'linear',
-  step: 1
-}
-
-const VELOCITY_SCALE: ControlScale = {
-  min: MIN_VELOCITY,
-  max: MAX_VELOCITY,
-  curve: 'linear',
-  step: 1
-}
-
-const REFERENCE_SCALE: ControlScale = {
-  min: MIN_REFERENCE_FREQUENCY_HERTZ,
-  max: MAX_REFERENCE_FREQUENCY_HERTZ,
-  curve: 'linear',
-  step: 1,
-  unit: 'Hz at A4'
-}
-
-/** An octave shortcut reaches past the control's own range — that is the point of it,
- * the keyboard getting wider rather than moving — so the note it lands on is the one
- * thing that has to be held inside MIDI. */
-function clampedNoteNumber (noteNumber: number): number {
-  return Math.min(MAX_MIDI_NOTE_NUMBER, Math.max(MIN_MIDI_NOTE_NUMBER, noteNumber))
-}
-
-function clampedVelocity (velocity: number): number {
-  return Math.min(MAX_VELOCITY, Math.max(MIN_VELOCITY, Math.round(velocity)))
-}
-
-type VoiceSignals = {
-  pitch: Tone.Signal<'number'>
-  gate: Tone.Signal<'number'>
-  velocity: Tone.Signal<'number'>
-}
-
-export function voicePitchPortId (voiceIndex: number): string {
-  return `voice-${voiceIndex}-pitch`
-}
-
-export function voiceGatePortId (voiceIndex: number): string {
-  return `voice-${voiceIndex}-gate`
-}
-
-function voiceVelocityPortId (voiceIndex: number): string {
-  return `voice-${voiceIndex}-velocity`
-}
-
-/** A held key keeps the note it was pressed with, so shifting octave mid-press cannot
- * leave a note-on without its matching note-off. */
-type HeldKey = HeldNote & { keyboardCode: string }
-
-
-function voiceOutBands (voiceCount: number): ModuleOutBand[] {
-  const bands: ModuleOutBand[] = []
-  for (let voiceIndex = 0; voiceIndex < voiceCount; voiceIndex += 1) {
-    bands.push({
-      ports: [
-        { id: voicePitchPortId(voiceIndex), name: 'pitch', signalKind: 'signal' },
-        { id: voiceGatePortId(voiceIndex), name: 'gate', signalKind: 'signal' },
-        { id: voiceVelocityPortId(voiceIndex), name: 'velocity', signalKind: 'signal' }
-      ]
-    })
-  }
-  return bands
-}
 
 // [WIP] The note events still go to the console as well as down the `notes` jack, until
 // mf-cli has a transport to send them to instead.
@@ -252,30 +164,6 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
     const created = createPortEventEmitter()
     emittersRef.current.set(portId, created)
     return created
-  }
-
-  function changeShortcut (shortcutIndex: number, shortcut: KeyboardShortcut): void {
-    setShortcuts(current => withTrailingBlankShortcut(current.map((candidate, candidateIndex) =>
-      candidateIndex === shortcutIndex ? shortcut : candidate)))
-  }
-
-  /** The field records what is held rather than what is typed, so the keystroke never
-   * reaches it as text. A combination another row already spells is refused outright,
-   * since matching is exact and two rows claiming one combination would be a coin toss. */
-  function captureModifiers (
-    shortcutIndex: number,
-    shortcut: KeyboardShortcut,
-    event: JSX.TargetedKeyboardEvent<HTMLInputElement>
-  ): void {
-    event.preventDefault()
-    if (event.key === 'Backspace' || event.key === 'Delete') {
-      changeShortcut(shortcutIndex, { ...shortcut, modifiers: [] })
-      return
-    }
-    const modifiers = modifiersOfEvent(event)
-    if (modifiers.length === 0) return
-    if (isModifierCombinationTaken(shortcuts, modifiers, shortcutIndex)) return
-    changeShortcut(shortcutIndex, { ...shortcut, modifiers })
   }
 
   const { moduleId } = frameProps
@@ -691,36 +579,10 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
         onChanged={value => setReferenceFrequency(value ?? DEFAULT_REFERENCE_FREQUENCY_HERTZ)}
       />
     </ModuleRow>
-    {/* A row of its own, because a combination spelled out and an action named together
-        need the whole width — more than what is left of a row after the name column. */}
-    <ModuleRow>
-      <ModuleRowName>shortcuts</ModuleRowName>
-    </ModuleRow>
-    {shortcuts.map((shortcut, shortcutIndex) => <ModuleRow key={shortcutIndex}>
-      <input
-        className={c('shortcut-modifiers')}
-        type='text'
-        value={formatModifiers(shortcut.modifiers)}
-        placeholder='hold keys'
-        onKeyDown={e => captureModifiers(shortcutIndex, shortcut, e)}
-      />
-      <select
-        value={shortcut.action ?? ''}
-        onChange={e => {
-          const chosen = e.currentTarget.value
-          changeShortcut(shortcutIndex, {
-            ...shortcut,
-            action: isShortcutAction(chosen) ? chosen : null
-          })
-        }}>
-        <option value=''>no action</option>
-        {SHORTCUT_ACTIONS.map(candidate => <option
-          key={candidate}
-          value={candidate}>
-          {SHORTCUT_ACTION_LABELS[candidate]}
-        </option>)}
-      </select>
-    </ModuleRow>)}
+    <ShortcutRows
+      shortcuts={shortcuts}
+      onChanged={setShortcuts}
+    />
     {/* One row per voice, in the order of the out bands above — three jacks to a band
         leave no room there for a reading of their own. */}
     {allocation.map((heldKey, voiceIndex) => <ModuleRow key={voiceIndex}>
