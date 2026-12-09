@@ -1,0 +1,38 @@
+import { type JSX } from 'preact'
+import { ChannelModule } from '../components/ChannelModule/index.js'
+import { ClipperModule } from '../components/ClipperModule/index.js'
+import { EnvelopeModule } from '../components/EnvelopeModule/index.js'
+import { KeyboardModule } from '../components/KeyboardModule/index.js'
+import { MasterModule } from '../components/MasterModule/index.js'
+import { MathModule } from '../components/MathModule/index.js'
+import { MergerModule } from '../components/MergerModule/index.js'
+import { PolyVcoModule } from '../components/PolyVcoModule/index.js'
+import { ScopeModule } from '../components/ScopeModule/index.js'
+import { SplitterModule } from '../components/SplitterModule/index.js'
+import { type ModuleFrameProps } from '../components/SynthModule/index.js'
+import { VcaModule } from '../components/VcaModule/index.js'
+import { VcoModule } from '../components/VcoModule/index.js'
+import { type PlacedModule } from './board.js'
+
+/** A kind and the component it is drawn as. The key carries the load generation, so a
+ * patch landing remounts every module and each reads its settings as it mounts. */
+export function renderModule (
+  placedModule: PlacedModule,
+  loadGeneration: number,
+  frameProps: ModuleFrameProps
+): JSX.Element {
+  const { kind } = placedModule
+  const id = `${placedModule.id}-${loadGeneration}`
+  if (kind === 'master') return <MasterModule key={id} {...frameProps} />
+  if (kind === 'keyboard') return <KeyboardModule key={id} {...frameProps} />
+  if (kind === 'vco') return <VcoModule key={id} {...frameProps} />
+  if (kind === 'poly-vco') return <PolyVcoModule key={id} {...frameProps} />
+  if (kind === 'merger') return <MergerModule key={id} {...frameProps} />
+  if (kind === 'splitter') return <SplitterModule key={id} {...frameProps} />
+  if (kind === 'vca') return <VcaModule key={id} {...frameProps} />
+  if (kind === 'clipper') return <ClipperModule key={id} {...frameProps} />
+  if (kind === 'envelope') return <EnvelopeModule key={id} {...frameProps} />
+  if (kind === 'math') return <MathModule key={id} {...frameProps} />
+  if (kind === 'scope') return <ScopeModule key={id} {...frameProps} />
+  return <ChannelModule key={id} {...frameProps} />
+}

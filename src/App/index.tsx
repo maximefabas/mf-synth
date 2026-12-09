@@ -2,7 +2,6 @@ import { type JSX } from 'preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { applyAudioConnections, setAudioOutputMuted, startAudio } from '../audio/index.js'
-import { MAIN_INPUT_PORT_ID } from '../audio/strip.js'
 import { isTypingTarget } from '../computer-keyboard/index.js'
 import { cableColorOrRandom, randomCableColor } from '../cable-color/index.js'
 import { applyEventConnections } from '../events/index.js'
@@ -12,42 +11,13 @@ import {
   PATCH_FILE_NAME,
   readPatch
 } from '../patch/index.js'
-import { ChannelModule } from '../components/ChannelModule/index.js'
-import { ClipperModule } from '../components/ClipperModule/index.js'
 import {
-  EnvelopeModule,
-  GATE_PORT_ID as ENVELOPE_GATE_PORT_ID
-} from '../components/EnvelopeModule/index.js'
-import {
-  KeyboardModule,
-  voiceGatePortId,
-  voicePitchPortId
-} from '../components/KeyboardModule/index.js'
-import { MasterModule } from '../components/MasterModule/index.js'
-import { MathModule } from '../components/MathModule/index.js'
-import { MergerModule } from '../components/MergerModule/index.js'
-import { PolyVcoModule } from '../components/PolyVcoModule/index.js'
-import { ScopeModule } from '../components/ScopeModule/index.js'
-import { SplitterModule } from '../components/SplitterModule/index.js'
-import {
-  type ModuleFrameProps,
   moduleInPortPosition,
   moduleOutPortPosition,
   type ModulePortReference,
-  MODULE_WIDTH,
-  PORT_JACK_SIZE,
   type PortAvailability,
   type PortDirection
 } from '../components/SynthModule/index.js'
-import {
-  GAIN_PORT_ID as VCA_GAIN_PORT_ID,
-  INPUT_PORT_ID as VCA_INPUT_PORT_ID,
-  VcaModule
-} from '../components/VcaModule/index.js'
-import {
-  FREQUENCY_PORT_ID as VCO_FREQUENCY_PORT_ID,
-  VcoModule
-} from '../components/VcoModule/index.js'
 import {
   type CableKind,
   cableKindAcceptedBy,
@@ -55,283 +25,35 @@ import {
   EMPTY_MODULE_PORT_LAYOUT,
   isPlaceableSynthModuleKind,
   type ModulePortLayout,
-  type OutPortDescription,
-  OUTPUT_PORT_ID,
   PLACEABLE_SYNTH_MODULE_KINDS,
-  SYNTH_MODULE_TITLES,
-  type SynthModuleKind
+  SYNTH_MODULE_TITLES
 } from '../synth/index.js'
+import {
+  ARTBOARD_MARGIN,
+  artboardSize,
+  columnStackedModules,
+  type Connection,
+  INITIAL_CONNECTIONS,
+  INITIAL_MODULES,
+  type PendingConnection,
+  type PlacedModule,
+  type PortReference
+} from './board.js'
+import {
+  CABLE_END_INSET,
+  cableArrowheadId,
+  pulledBackTowards
+} from './cable-geometry.js'
+import {
+  cableInto,
+  canConnect,
+  connectionEndsOf,
+  outPortDescriptionOf
+} from './connecting.js'
+import { renderModule } from './modules.js'
 import './styles.css'
 
 const c = clss('app')
-
-type PlacedModule = {
-  id: string
-  kind: SynthModuleKind
-  x: number
-  y: number
-}
-
-type PortReference = {
-  moduleId: string
-  portId: string
-}
-
-type Connection = {
-  id: string
-  source: PortReference
-  destination: PortReference
-  /** Drawn once, when the cable is made, and carried in the patch file from then on —
-   * so a board looks the same the next time it is opened. */
-  color: string
-}
-
-/** A cable is pulled from whichever end is clicked first, so what is held is an origin
- * and the direction it leaves by — only on landing does it sort itself into a source
- * and a destination. Its colour is drawn at the start of the pull rather than on
- * landing, so the wire in hand is already the wire that will settle. */
-type PendingConnection = {
-  origin: PortReference
-  originDirection: PortDirection
-  pointerX: number
-  pointerY: number
-  color: string
-}
-
-/** The empty band the artboard keeps around what it holds: nothing is dragged closer
- * than this to the top or left edge, and the artboard grows to keep this much past the
- * module furthest right and furthest down. */
-const ARTBOARD_MARGIN = 40
-
-const MASTER_MODULE_ID = 'master'
-
-/** **A marker cannot inherit the stroke of the line it caps**, so one is declared per
- * colour on the board and the line points at the one matching its own. The names are
- * CSS's own and so are already safe in an id. */
-function cableArrowheadId (color: string): string {
-  return `cable-arrowhead-${color}`
-}
-
-/** A cable stops at the rim of the jack it reaches rather than at its centre, so the
- * arrowhead points at the hole instead of sitting inside it. Half a jack's width. */
-const CABLE_END_INSET = PORT_JACK_SIZE / 2
-
-function pulledBackTowards (
-  from: { x: number, y: number },
-  to: { x: number, y: number },
-  inset: number
-): { x: number, y: number } {
-  const deltaX = to.x - from.x
-  const deltaY = to.y - from.y
-  const length = Math.hypot(deltaX, deltaY)
-  if (length <= inset) return to
-  const ratio = (length - inset) / length
-  return { x: from.x + (deltaX * ratio), y: from.y + (deltaY * ratio) }
-}
-
-/** The columns the board opens in, and the empty band between two of them. */
-const INITIAL_COLUMN_COUNT = 3
-const INITIAL_COLUMN_GAP = ARTBOARD_MARGIN
-
-/** **The board opens as a monophonic synthesizer**, which is the smallest patch that
- * plays a note and the one every other starts from: a keyboard of one voice tunes an
- * oscillator and opens an envelope, the envelope opens the amplifier the oscillator runs
- * through, and the amplifier reaches the master. Every other kind is added by hand, and
- * the order here is the order the signal travels. */
-const INITIAL_MODULE_KINDS: SynthModuleKind[] = ['keyboard', 'vco', 'envelope', 'vca', 'master']
-
-function initialModuleId (kind: SynthModuleKind): string {
-  return kind === 'master' ? MASTER_MODULE_ID : `initial-${kind}`
-}
-
-const INITIAL_MODULES: PlacedModule[] = INITIAL_MODULE_KINDS.map((kind, index) => ({
-  id: initialModuleId(kind),
-  kind,
-  x: ARTBOARD_MARGIN + ((index % INITIAL_COLUMN_COUNT) * (MODULE_WIDTH + INITIAL_COLUMN_GAP)),
-  y: ARTBOARD_MARGIN
-}))
-
-/** The chain, as five cables. The first voice is the only one a keyboard opens with, so
- * `pitch` and `gate` both come off it — a second voice is a second chain, which is
- * roadmap row 4's business and not the opening board's. */
-const INITIAL_CONNECTIONS: Connection[] = [
-  {
-    source: { moduleId: initialModuleId('keyboard'), portId: voicePitchPortId(0) },
-    destination: { moduleId: initialModuleId('vco'), portId: VCO_FREQUENCY_PORT_ID }
-  },
-  {
-    source: { moduleId: initialModuleId('keyboard'), portId: voiceGatePortId(0) },
-    destination: { moduleId: initialModuleId('envelope'), portId: ENVELOPE_GATE_PORT_ID }
-  },
-  {
-    source: { moduleId: initialModuleId('vco'), portId: OUTPUT_PORT_ID },
-    destination: { moduleId: initialModuleId('vca'), portId: VCA_INPUT_PORT_ID }
-  },
-  {
-    source: { moduleId: initialModuleId('envelope'), portId: OUTPUT_PORT_ID },
-    destination: { moduleId: initialModuleId('vca'), portId: VCA_GAIN_PORT_ID }
-  },
-  {
-    source: { moduleId: initialModuleId('vca'), portId: OUTPUT_PORT_ID },
-    destination: { moduleId: initialModuleId('master'), portId: MAIN_INPUT_PORT_ID }
-  }
-].map(ends => ({ id: crypto.randomUUID(), ...ends, color: randomCableColor() }))
-
-/** The same modules, each one dropped into whichever column is currently the shortest —
- * which is what keeps three columns of wildly unequal blocks about as tall as each other.
- * A height is measured rather than declared, so this can only run once the browser has
- * answered, and it runs exactly once: a module's place is the user's from then on. */
-function columnStackedModules (
-  placedModules: PlacedModule[],
-  moduleHeights: Record<string, number>
-): PlacedModule[] {
-  const columnBottoms = new Array<number>(INITIAL_COLUMN_COUNT).fill(ARTBOARD_MARGIN)
-  return placedModules.map(placedModule => {
-    const shortestColumn = columnBottoms.indexOf(Math.min(...columnBottoms))
-    const y = columnBottoms[shortestColumn] ?? ARTBOARD_MARGIN
-    columnBottoms[shortestColumn] = y + (moduleHeights[placedModule.id] ?? 0) + ARTBOARD_MARGIN
-    return {
-      ...placedModule,
-      x: ARTBOARD_MARGIN + (shortestColumn * (MODULE_WIDTH + INITIAL_COLUMN_GAP)),
-      y
-    }
-  })
-}
-
-/** Big enough to hold every module plus the margin. The viewport is the floor, and the
- * stylesheet sets it — `min-width` and `min-height` beat these two whenever they are
- * the smaller of the pair. */
-function artboardSize (
-  placedModules: PlacedModule[],
-  moduleHeights: Record<string, number>
-): { width: number, height: number } {
-  const rightEdges = placedModules.map(placedModule => placedModule.x + MODULE_WIDTH)
-  const bottomEdges = placedModules.map(placedModule => placedModule.y + (moduleHeights[placedModule.id] ?? 0))
-  return {
-    width: Math.max(0, ...rightEdges) + ARTBOARD_MARGIN,
-    height: Math.max(0, ...bottomEdges) + ARTBOARD_MARGIN
-  }
-}
-
-function outPortDescriptionOf (layout: ModulePortLayout, portId: string): OutPortDescription | undefined {
-  return layout.outBands
-    .flatMap(outBand => outBand.ports)
-    .find(outPort => outPort.id === portId)
-}
-
-/** The kinds that hold a signal back long enough for Web Audio to run a cycle through
- * them — a render quantum, 128 samples, is the engine's own threshold. **None exists
- * yet**, so the clause below refuses every audio loop until a delay module lands here. */
-const DELAYING_SYNTH_MODULE_KINDS: SynthModuleKind[] = []
-
-/** The modules an audio cable reaches from this one directly. Only audio counts: an
- * event is not a stream at all, so it cannot starve the engine the way an undelayed
- * audio loop does. */
-function audioDestinationsOf (
-  moduleId: string,
-  connections: Connection[],
-  portLayouts: Record<string, ModulePortLayout>
-): string[] {
-  return connections
-    .filter(connection => connection.source.moduleId === moduleId)
-    .filter(connection => {
-      const layout = portLayouts[connection.source.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT
-      return outPortDescriptionOf(layout, connection.source.portId)?.signalKind === 'signal'
-    })
-    .map(connection => connection.destination.moduleId)
-}
-
-/** The audio path from one module to another, module by module, or null when there is
- * none. The path itself is what the caller needs: whether a loop is allowed depends on
- * what sits along it. */
-function audioPathBetween (
-  fromModuleId: string,
-  toModuleId: string,
-  connections: Connection[],
-  portLayouts: Record<string, ModulePortLayout>
-): string[] | null {
-  const visited = new Set<string>()
-  function walk (moduleId: string, travelled: string[]): string[] | null {
-    if (moduleId === toModuleId) return [...travelled, moduleId]
-    if (visited.has(moduleId)) return null
-    visited.add(moduleId)
-    for (const nextModuleId of audioDestinationsOf(moduleId, connections, portLayouts)) {
-      const found = walk(nextModuleId, [...travelled, moduleId])
-      if (found !== null) return found
-    }
-    return null
-  }
-  return walk(fromModuleId, [])
-}
-
-/** Three refusals: a module cannot feed itself, an in port cannot accept what the out
- * carries, and an audio cable cannot close a loop. **An in port still holds one cable at
- * a time** — no jack anywhere takes two plugs, and summing is what a `Merger` is for —
- * but a second cable arriving replaces the first rather than being refused, which is
- * what unplugging and replugging would do and saves the cutting. An out feeds as many
- * destinations as it likes, which is the one place a patchboard is still looser than a
- * rack.
- *
- * **The loop is refused because Web Audio mutes it**, silently and whole, unless
- * something on it delays by a render quantum. A patch that stops making a sound with no
- * cable looking wrong is worse than a cable that will not land. */
-function canConnect (
-  sourcePort: PortReference,
-  destinationPort: PortReference,
-  portLayouts: Record<string, ModulePortLayout>,
-  connections: Connection[],
-  placedModules: PlacedModule[]
-): boolean {
-  if (sourcePort.moduleId === destinationPort.moduleId) return false
-  const sourceLayout = portLayouts[sourcePort.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT
-  const destinationLayout = portLayouts[destinationPort.moduleId] ?? EMPTY_MODULE_PORT_LAYOUT
-  const outPort = outPortDescriptionOf(sourceLayout, sourcePort.portId)
-  const inPort = [...destinationLayout.inPorts, ...destinationLayout.controlPorts]
-    .find(candidate => candidate.id === destinationPort.portId)
-  if (outPort === undefined || inPort === undefined) return false
-  if (!inPort.accepts.includes(outPort.signalKind)) return false
-  if (outPort.signalKind !== 'signal') return true
-  const loopingPath = audioPathBetween(
-    destinationPort.moduleId,
-    sourcePort.moduleId,
-    connections,
-    portLayouts
-  )
-  if (loopingPath === null) return true
-  return loopingPath.some(moduleId => {
-    const kind = placedModules.find(placedModule => placedModule.id === moduleId)?.kind
-    return kind !== undefined && DELAYING_SYNTH_MODULE_KINDS.includes(kind)
-  })
-}
-
-function cableInto (
-  connections: Connection[],
-  destinationPort: PortReference
-): Connection | undefined {
-  return connections.find(connection => connection.destination.moduleId === destinationPort.moduleId
-    && connection.destination.portId === destinationPort.portId)
-}
-
-function renderModule (
-  placedModule: PlacedModule,
-  loadGeneration: number,
-  frameProps: ModuleFrameProps
-): JSX.Element {
-  const { kind } = placedModule
-  const id = `${placedModule.id}-${loadGeneration}`
-  if (kind === 'master') return <MasterModule key={id} {...frameProps} />
-  if (kind === 'keyboard') return <KeyboardModule key={id} {...frameProps} />
-  if (kind === 'vco') return <VcoModule key={id} {...frameProps} />
-  if (kind === 'poly-vco') return <PolyVcoModule key={id} {...frameProps} />
-  if (kind === 'merger') return <MergerModule key={id} {...frameProps} />
-  if (kind === 'splitter') return <SplitterModule key={id} {...frameProps} />
-  if (kind === 'vca') return <VcaModule key={id} {...frameProps} />
-  if (kind === 'clipper') return <ClipperModule key={id} {...frameProps} />
-  if (kind === 'envelope') return <EnvelopeModule key={id} {...frameProps} />
-  if (kind === 'math') return <MathModule key={id} {...frameProps} />
-  if (kind === 'scope') return <ScopeModule key={id} {...frameProps} />
-  return <ChannelModule key={id} {...frameProps} />
-}
 
 export function App (): JSX.Element {
   const [placedModules, setPlacedModules] = useState<PlacedModule[]>(INITIAL_MODULES)
@@ -562,16 +284,6 @@ export function App (): JSX.Element {
 
   function deleteConnection (id: string): void {
     setConnections(current => current.filter(connection => connection.id !== id))
-  }
-
-  function connectionEndsOf (
-    portReference: PortReference,
-    direction: PortDirection,
-    origin: PortReference
-  ): { source: PortReference, destination: PortReference } {
-    return direction === 'in'
-      ? { source: origin, destination: portReference }
-      : { source: portReference, destination: origin }
   }
 
   function clickPort (moduleId: string, port: ModulePortReference): void {
