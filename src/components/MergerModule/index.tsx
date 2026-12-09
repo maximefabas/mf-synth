@@ -1,4 +1,4 @@
-import { type JSX } from 'preact'
+import { Fragment, type JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
 import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
@@ -9,8 +9,8 @@ import {
   toggledParameterDisplay
 } from '../ParameterField/index.js'
 import {
+  ControlPort,
   type ModuleFrameProps,
-  type ModuleInPort,
   ModuleRow,
   ModuleRowName,
   SynthModule
@@ -49,7 +49,11 @@ type Settings = {
  * active mixer: unity per channel, a knob to set it by, and the rail as the backstop —
  * two full-scale sources would otherwise reach ±2 with every control untouched. The
  * level is a control rather than a jack because a voltage-controlled level is a `VCA`,
- * which is its own block and belongs before this one. */
+ * which is its own block and belongs before this one.
+ *
+ * **An input and its level are two things**, unlike a parameter and its jack: the cable
+ * brings the signal and the level scales it, so the level stays a live control under a
+ * cable. Each input is a row with its jack, and its level is the row beneath it. */
 export function MergerModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [inputCount, setInputCount] = useState(1)
@@ -127,29 +131,28 @@ export function MergerModule (frameProps: ModuleFrameProps): JSX.Element {
 
   useModuleSettingsReader<Settings>(moduleId, { levels })
 
-  const inPorts: ModuleInPort[] = drivenInputs.map((unusedValue, inputIndex) => ({
-    id: inputPortId(inputIndex),
-    name: `input ${inputIndex + 1}`,
-    accepts: ['signal'],
-    onNameClicked: () => setLevelDisplay(toggledParameterDisplay(levelDisplay)),
-    control: <ParameterField
-          controlScale={LEVEL_SCALE}
-      value={levels[inputIndex] ?? DEFAULT_LEVEL}
-      display={levelDisplay}
-      drivenValue={null}
-      unsetSliderValue={DEFAULT_LEVEL}
-      onChanged={level => setLevelAt(inputIndex, level ?? DEFAULT_LEVEL)}
-    />
-  }))
-
   return <SynthModule
     {...frameProps}
     title='Merger'
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] }]}
-    inPorts={inPorts}>
-    <ModuleRow>
-      <ModuleRowName>summing</ModuleRowName>
-      <span>{drivenInputs.filter(isDriven => isDriven).length}</span>
-    </ModuleRow>
+    inPorts={[]}>
+    {drivenInputs.map((unusedValue, inputIndex) => <Fragment key={inputPortId(inputIndex)}>
+      <ModuleRow>
+        <ControlPort portId={inputPortId(inputIndex)} accepts={['signal']} />
+        <ModuleRowName>{`input ${inputIndex + 1}`}</ModuleRowName>
+      </ModuleRow>
+      <ModuleRow>
+        <ModuleRowName onClicked={() => setLevelDisplay(toggledParameterDisplay(levelDisplay))}>
+          level
+        </ModuleRowName>
+        <ParameterField
+          controlScale={LEVEL_SCALE}
+          value={levels[inputIndex] ?? DEFAULT_LEVEL}
+          display={levelDisplay}
+          unsetSliderValue={DEFAULT_LEVEL}
+          onChanged={level => setLevelAt(inputIndex, level ?? DEFAULT_LEVEL)}
+        />
+      </ModuleRow>
+    </Fragment>)}
   </SynthModule>
 }
