@@ -1,4 +1,4 @@
-.vco-module__partials-field {
+.oscillator-parameters__partials-field {
   flex-grow: 1;
   flex-shrink: 1;
   min-width: 0;
@@ -6,7 +6,7 @@
 
 /* Said beside the count rather than in it: zero partials means every one of them, which
    the figure alone does not say. */
-.vco-module__partials-hint {
+.oscillator-parameters__partials-hint {
   flex-grow: 0;
   flex-shrink: 0;
 }
