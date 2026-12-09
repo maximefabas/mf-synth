@@ -644,13 +644,16 @@ export function App (): JSX.Element {
   const modulesInRenderOrder = [...placedModules]
     .sort((firstModule, secondModule) => firstModule.id.localeCompare(secondModule.id))
 
+  // Capture rather than bubble: a jack stops a pointer press from reaching the artboard,
+  // so that grabbing one does not drag the module with it — and a board patched entirely
+  // by clicking jacks would then never start the audio context.
   return <div
     ref={artboardRef}
     className={c('artboard')}
     style={{ '--PRV-width': `${width}px`, '--PRV-height': `${height}px` }}
     onClick={handleArtboardClick}
     onContextMenu={handleArtboardContextMenu}
-    onPointerDown={() => { void startAudio() }}
+    onPointerDownCapture={() => { void startAudio() }}
     onPointerMove={handleArtboardPointerMove}>
     {modulesInRenderOrder.map(placedModule => renderModule(placedModule, loadGeneration, {
       moduleId: placedModule.id,
