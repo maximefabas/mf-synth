@@ -181,7 +181,9 @@ is an `Envelope` between the gate and a `VCA` that makes a note end.
 | **`VCO`** | one oscillator. `frequency` is the in a keyboard's pitch lands on; `coarse` and `fine` bend what it decides, in semitones and cents, and have jacks of their own |
 | **`Poly VCO`** | one set of controls, several oscillators — every voice the same waveform, only its frequency differing. Both the summed out and a per-voice out. Its controls are the `VCO`'s, from one component, `OscillatorParameters` |
 | **`VCA`** | one signal in, the same out, scaled between silence and unity. What an `Envelope` opens and closes |
+| **`Poly VCA`** | an input, a gain jack and an out per voice, plus the voices summed. The gain row is the `VCA`'s, from `VcaParameters`; a voice's own gain cable replaces it for that voice |
 | **`Envelope`** | the block that ends a note. A gate says when, this says how, and what comes out is full scale |
+| **`Poly Envelope`** | a gate in and an out per voice. The four stages are the `Envelope`'s, from `EnvelopeParameters` |
 | **`Clipper`** | the ceiling as a block: an output stage driven past its supply. `drive` is the one place a block goes above unity |
 | **`Math`** | a `WaveShaper` whose curve is an expression of `IN`, baked into 4096 points and run per sample. `abs(IN)` is a rectifier, `IN*IN*IN` a distortion |
 | **`Merger`** | summing as a module, clipped at ±1: a row per input, and beneath it that input's level, which stays live under a cable |
@@ -238,6 +240,11 @@ signal back down instead of flattening it, so one cycle comes out with several p
 band per voice. What is left is the other half: one chain is one voice, as in hardware, so N
 voices means N copies of `VCO` + `Envelope` + `VCA`. `Tone.PolySynth` sidesteps it by
 wrapping an *instrument*, never a graph assembled by hand.
+
+`Poly VCO`, `Poly Envelope` and `Poly VCA` are that chain with one block of parameters each,
+so N voices is three modules and one cable per voice per hop rather than N copies. Every
+block added from here on, a filter first, needs its poly twin built the same way: the
+parameters as a shared component, the voices as the module's own.
 
 ## 6 — A shrinking voice count strands cables
 
