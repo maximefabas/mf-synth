@@ -204,6 +204,8 @@ through untouched — otherwise typing an oscillator's partials plays a chord. A
 a checkbox makes nothing of a letter and so keeps playing: a slider that swallowed the
 keyboard until it was clicked away would be worse than the bug. Only keydown is guarded,
 never keyup, or a note held while focus moved would never be released.
+`computer-keyboard/`'s `isTypingTarget` is what answers, and the sound switch's space
+reads it too.
 
 **The key listeners bind once and read what moves through a ref.** Listing the octave or
 the tuning as a dependency would rebind them, and rebinding runs the release above — so
@@ -270,6 +272,23 @@ rather than to the artboard, so scrolling a wide board never leaves them behind.
   pushing new values into live components. Nothing survives a load by accident.
 - **A file off a disk is not trusted.** Every field is checked before it reaches state,
   and a malformed patch is refused whole rather than applied by halves.
+
+### The sound switch
+
+**`sound on` / `sound off`, right of the two patch buttons, cuts everything the page
+plays**, and **space toggles it** from anywhere on the board. It sets
+`Tone.getDestination().mute`, so it is one gate across the whole graph rather than a pass
+over the modules — nothing has to be visited and nothing is left half-silent.
+
+**It is the page's switch, not a parameter of the patch.** A `Master`'s own `mute` is a
+control a cable reaches and a file remembers; this one sits outside the graph, no jack
+can drive it, and a saved board carries no trace of it. A patch loaded while the sound is
+off stays off, which is the point.
+
+Space is read on `window` through the same guard the note keys use, so a space typed into
+a field is a space. **Everywhere else it is taken** — including on a focused checkbox,
+which would otherwise swallow it: a switch meant to cut everything cannot be one that
+depends on what was clicked last.
 
 ### The numeric chain
 
