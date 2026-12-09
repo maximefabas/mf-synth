@@ -5,9 +5,11 @@ import {
   MAIN_INPUT_PORT_ID,
   MAX_STRIP_VOLUME_DECIBELS,
   MIN_STRIP_VOLUME_DECIBELS,
+  MUTE_PORT_ID,
   PAN_SCALE,
   STRIP_VOLUME_SCALE,
   useChannelStrip,
+  useDrivenMute,
   VOLUME_PORT_ID
 } from '../../audio/strip.js'
 import { LevelMeter } from '../LevelMeter/index.js'
@@ -54,6 +56,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
     PAN_SCALE,
     frameProps.isPortDriven('pan')
   )
+  const drivenIsMuted = useDrivenMute(frameProps.moduleId, frameProps.isPortDriven(MUTE_PORT_ID))
   const { channelDecibels } = useChannelStrip({
     moduleId: frameProps.moduleId,
     reachesDestination: false,
@@ -62,7 +65,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
     isVolumeDriven,
     pan,
     isPanDriven: frameProps.isPortDriven('pan'),
-    isMuted
+    isMuted: drivenIsMuted ?? isMuted
   })
 
   useModuleSettingsReader<Settings>(frameProps.moduleId, { volumeDecibels, pan, isMuted })
@@ -112,9 +115,11 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
       />
     </ModuleRow>
     <ModuleRow>
+      <ControlPort portId={MUTE_PORT_ID} accepts={['signal']} />
       <ModuleRowName>mute</ModuleRowName>
       <ToggleField
         isOn={isMuted}
+        drivenIsOn={drivenIsMuted}
         onChanged={setIsMuted}
       />
     </ModuleRow>

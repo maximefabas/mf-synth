@@ -2,3 +2,12 @@
   flex-grow: 0;
   flex-shrink: 0;
 }
+
+/* Held at the field height, so the row does not move when a cable goes in. */
+.toggle-field__reading {
+  flex-grow: 0;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  min-height: var(--control-height);
+}

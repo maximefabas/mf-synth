@@ -6,13 +6,14 @@ const c = clss('toggle-field')
 
 type Props = {
   isOn: boolean
+  /** What a cable is setting the switch to, read through the gate law. Driven, the
+   * checkbox gives way to a reading, exactly as a number field does. */
+  drivenIsOn?: boolean | null
   onChanged: (isOn: boolean) => void
 }
 
-/** **No cable reaches a toggle.** The three that carried one — two mutes and a
- * retrigger — lost their jacks with `numeric` on 2026-12-09, so this is a control and
- * never a reading, which is what lets it be one tag. */
-export function ToggleField ({ isOn, onChanged }: Props): JSX.Element {
+export function ToggleField ({ isOn, drivenIsOn = null, onChanged }: Props): JSX.Element {
+  if (drivenIsOn !== null) return <span className={c('reading')}>{drivenIsOn ? 'on' : 'off'}</span>
   return <input
     className={c()}
     type='checkbox'

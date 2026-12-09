@@ -5,14 +5,17 @@ import {
   type ControlJack,
   createControlJack,
   createCurveControlJack,
+  createSampledControlJack,
   registerModuleAudio,
-  unregisterModuleAudio
+  unregisterModuleAudio,
+  useDrivenPortValue
 } from './index.js'
 import {
   type ControlScale,
   controlCurveOf,
   valueAtFullScale
 } from '../control-scale/index.js'
+import { isGateOpenAtFullScale } from '../gate/index.js'
 
 export const MIN_STRIP_VOLUME_DECIBELS = -60
 export const MAX_STRIP_VOLUME_DECIBELS = 6
@@ -36,6 +39,16 @@ export const MAIN_INPUT_PORT_ID = 'input'
 export const PAN_PORT_ID = 'pan'
 export const BALANCE_PORT_ID = 'balance'
 export const VOLUME_PORT_ID = 'volume'
+
+/** **A mute takes a voltage, read by the gate law**: zero and above mutes, below zero
+ * lets the signal through. It has no `Param` behind it, so its jack is a sampled one. */
+export const MUTE_PORT_ID = 'mute'
+
+/** Whether a cable into a strip's mute is muting it, or `null` while the hole is empty. */
+export function useDrivenMute (moduleId: string, isDriven: boolean): boolean | null {
+  const fullScaleValue = useDrivenPortValue(moduleId, MUTE_PORT_ID, isDriven)
+  return fullScaleValue === null ? null : isGateOpenAtFullScale(fullScaleValue)
+}
 
 export const STRIP_VOLUME_SCALE: ControlScale = {
   min: MIN_STRIP_VOLUME_DECIBELS,
@@ -146,6 +159,7 @@ export function useChannelStrip (options: Options): StripReading {
     panJack.gate.connect(channel.pan)
     const volumeJack = createVolumeControlJack()
     volumeJack.gate.connect(volumeGain.gain)
+    const muteJack = createSampledControlJack()
     channelRef.current = channel
     volumeGainRef.current = volumeGain
     panJackRef.current = panJack
@@ -155,7 +169,8 @@ export function useChannelStrip (options: Options): StripReading {
       inputs: {
         [MAIN_INPUT_PORT_ID]: channel,
         [PAN_PORT_ID]: panJack.input,
-        [VOLUME_PORT_ID]: volumeJack.input
+        [VOLUME_PORT_ID]: volumeJack.input,
+        [MUTE_PORT_ID]: muteJack.input
       }
     })
 
@@ -173,6 +188,7 @@ export function useChannelStrip (options: Options): StripReading {
       unregisterModuleAudio(moduleId)
       panJack.dispose()
       volumeJack.dispose()
+      muteJack.dispose()
       channel.dispose()
       volumeGain.dispose()
       meter.dispose()
@@ -257,6 +273,7 @@ export function useMasterStrip (options: {
     rightBalanceJack.gate.connect(right.gain)
     const volumeJack = createVolumeControlJack()
     volumeJack.gate.connect(volumeGain.gain)
+    const muteJack = createSampledControlJack()
     channelRef.current = channel
     volumeGainRef.current = volumeGain
     volumeJackRef.current = volumeJack
@@ -267,7 +284,8 @@ export function useMasterStrip (options: {
       inputs: {
         [MAIN_INPUT_PORT_ID]: channel,
         [BALANCE_PORT_ID]: balanceInput,
-        [VOLUME_PORT_ID]: volumeJack.input
+        [VOLUME_PORT_ID]: volumeJack.input,
+        [MUTE_PORT_ID]: muteJack.input
       }
     })
 
@@ -287,6 +305,7 @@ export function useMasterStrip (options: {
       rightBalanceJack.dispose()
       balanceInput.dispose()
       volumeJack.dispose()
+      muteJack.dispose()
       channel.dispose()
       volumeGain.dispose()
       split.dispose()
