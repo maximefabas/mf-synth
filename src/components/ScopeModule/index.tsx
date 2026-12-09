@@ -50,6 +50,13 @@ const NUMERIC_BOUND_SCALE: ControlScale = {
 }
 const NUMERIC_LINE_COLOR = '#ff3344'
 
+const IDLE_READING = '--'
+
+const IDLE_CHANNEL_DECIBELS = Array.from(
+  { length: METER_CHANNEL_COUNT },
+  () => MIN_STRIP_VOLUME_DECIBELS
+)
+
 /** How much of the past both timelines hold — long enough to watch a voice be taken and
  * given back. **Counted in seconds and not in frames**: a frame is 1/60 of a second on
  * one screen, 1/120 on another and a tenth of one in a backgrounded tab, so a strip
@@ -105,6 +112,13 @@ function resizeScope (canvas: HTMLCanvasElement): void {
   if (canvas.width === width && canvas.height === height) return
   canvas.width = width
   canvas.height = height
+}
+
+function clearScope (canvas: HTMLCanvasElement): void {
+  resizeScope(canvas)
+  const context = canvas.getContext('2d')
+  if (context === null) return
+  context.clearRect(0, 0, canvas.width, canvas.height)
 }
 
 /** A gate read as a gate: the last few seconds of the in port drawn as a band, newest at
@@ -189,13 +203,11 @@ function drawScope (canvas: HTMLCanvasElement, samples: Float32Array): void {
  * holds one number, and averages to nothing on an audio one; the scope is what to read
  * an audio signal by; the meter says how loud it is. */
 export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
-  const [value, setValue] = useState(0)
-  const [channelDecibels, setChannelDecibels] = useState<number[]>(
-    Array.from({ length: METER_CHANNEL_COUNT }, () => MIN_STRIP_VOLUME_DECIBELS)
-  )
-  const [isGateOpen, setIsGateOpen] = useState(false)
+  const [value, setValue] = useState<number | null>(null)
+  const [channelDecibels, setChannelDecibels] = useState<number[]>(IDLE_CHANNEL_DECIBELS)
+  const [isGateOpen, setIsGateOpen] = useState<boolean | null>(null)
   const [heldNoteCount, setHeldNoteCount] = useState(0)
-  const [lastEventReading, setLastEventReading] = useState('--')
+  const [lastEventReading, setLastEventReading] = useState(IDLE_READING)
   const heldNoteNumbersRef = useRef<number[]>([])
   const waveformRef = useRef<Tone.Waveform | null>(null)
   const meterRef = useRef<Tone.Meter | null>(null)
@@ -210,9 +222,13 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
   const [numericMinimum, setNumericMinimum] = useState(DEFAULT_NUMERIC_MIN)
   const [numericMaximum, setNumericMaximum] = useState(DEFAULT_NUMERIC_MAX)
   const [numericBoundsDisplay, setNumericBoundsDisplay] = useState<ParameterDisplay>('number')
+  const isInputCabled = frameProps.isPortDriven(INPUT_PORT_ID)
+  const isNoteStreamCabled = frameProps.isPortDriven(EVENT_IN_PORT_ID)
   const { value: numericValue, listener: numericListener } = useNumericInput(
     frameProps.isPortDriven(NUMERIC_IN_PORT_ID)
   )
+  const isInputCabledRef = useRef(isInputCabled)
+  isInputCabledRef.current = isInputCabled
   numericValueRef.current = numericValue
   numericBoundsRef.current = { minimum: numericMinimum, maximum: numericMaximum }
 
@@ -226,6 +242,13 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
     setHeldNoteCount(heldNoteNumbersRef.current.length)
     setLastEventReading(`${portEvent.note.type} ${midiNoteNumberToName(portEvent.note.noteNumber)}`)
   })
+
+  useEffect(() => {
+    if (isNoteStreamCabled) return
+    heldNoteNumbersRef.current = []
+    setHeldNoteCount(0)
+    setLastEventReading(IDLE_READING)
+  }, [isNoteStreamCabled])
 
   const { moduleId } = frameProps
   useEffect(() => {
@@ -265,33 +288,50 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
   // move a line is work nobody needs done.
   useEffect(() => {
     let frameRequest = requestAnimationFrame(function read (): void {
+      const nowSeconds = nowInSeconds()
       const waveform = waveformRef.current
       const meter = meterRef.current
-      if (meter !== null) {
-        const level = meter.getValue()
-        setChannelDecibels(typeof level === 'number' ? [level] : level)
-      }
-      if (waveform !== null) {
-        const samples = waveform.getValue()
-        setValue(meanOf(samples))
-        // The strip below reads the same in port as a gate, which is all a gate is: the
-        // oscilloscope above covers twenty milliseconds, where a gate's length is read in
-        // seconds, so the two answer different questions about one voltage.
-        const isOpen = isGateOpenAtFullScale(meanOf(samples))
-        gateStateRef.current = isOpen
-        setIsGateOpen(previous => previous === isOpen ? previous : isOpen)
-        if (scopeRef.current !== null) drawScope(scopeRef.current, samples)
-      }
-      const nowSeconds = nowInSeconds()
-      const history = gateHistoryRef.current
-      history.push({ atSeconds: nowSeconds, isOpen: gateStateRef.current })
-      dropSamplesBeforeWindow(history, nowSeconds)
-      if (gateTimelineRef.current !== null) {
-        drawGateHistory(gateTimelineRef.current, history, nowSeconds)
+      // An empty hole reads zero, and zero is what `gate/`'s law calls open — so a scope
+      // that kept sampling would paint a gate nothing is sending. There is no reading to
+      // take at all until a cable is in: the readings say so and the canvases hold
+      // nothing.
+      if (!isInputCabledRef.current) {
+        gateStateRef.current = false
+        gateHistoryRef.current = []
+        setValue(null)
+        setIsGateOpen(null)
+        setChannelDecibels(IDLE_CHANNEL_DECIBELS)
+        if (scopeRef.current !== null) clearScope(scopeRef.current)
+        if (gateTimelineRef.current !== null) clearScope(gateTimelineRef.current)
+      } else {
+        if (meter !== null) {
+          const level = meter.getValue()
+          setChannelDecibels(typeof level === 'number' ? [level] : level)
+        }
+        if (waveform !== null) {
+          const samples = waveform.getValue()
+          setValue(meanOf(samples))
+          // The strip below reads the same in port as a gate, which is all a gate is: the
+          // oscilloscope above covers twenty milliseconds, where a gate's length is read in
+          // seconds, so the two answer different questions about one voltage.
+          const isOpen = isGateOpenAtFullScale(meanOf(samples))
+          gateStateRef.current = isOpen
+          setIsGateOpen(previous => previous === isOpen ? previous : isOpen)
+          if (scopeRef.current !== null) drawScope(scopeRef.current, samples)
+        }
+        const history = gateHistoryRef.current
+        history.push({ atSeconds: nowSeconds, isOpen: gateStateRef.current })
+        dropSamplesBeforeWindow(history, nowSeconds)
+        if (gateTimelineRef.current !== null) {
+          drawGateHistory(gateTimelineRef.current, history, nowSeconds)
+        }
       }
       const numericHistory = numericHistoryRef.current
-      numericHistory.push({ atSeconds: nowSeconds, value: numericValueRef.current })
-      dropSamplesBeforeWindow(numericHistory, nowSeconds)
+      if (numericValueRef.current === null) numericHistory.length = 0
+      else {
+        numericHistory.push({ atSeconds: nowSeconds, value: numericValueRef.current })
+        dropSamplesBeforeWindow(numericHistory, nowSeconds)
+      }
       if (numericTimelineRef.current !== null) {
         const { minimum, maximum } = numericBoundsRef.current
         drawNumericHistory(numericTimelineRef.current, numericHistory, minimum, maximum, nowSeconds)
@@ -315,7 +355,7 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
     <div className={c()}>
       <div className={c('reading')}>
         <span className={c('reading-name')}>value</span>
-        <span className={c('value')}>{value.toFixed(4)}</span>
+        <span className={c('value')}>{value === null ? IDLE_READING : value.toFixed(4)}</span>
       </div>
       <canvas
         ref={scopeRef}
@@ -323,7 +363,9 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
       />
       <div className={c('reading')}>
         <span className={c('reading-name')}>gate</span>
-        <span className={c('value')}>{isGateOpen ? 'open' : 'closed'}</span>
+        <span className={c('value')}>
+          {isGateOpen === null ? IDLE_READING : isGateOpen ? 'open' : 'closed'}
+        </span>
         <span className={c('span')}>{`${TIMELINE_WINDOW_SECONDS} s`}</span>
       </div>
       <canvas
@@ -339,7 +381,7 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
       <div className={c('reading')}>
         <span className={c('reading-name')}>numeric</span>
         <span className={c('value')}>
-          {numericValue === null ? '--' : numericValue.toFixed(4)}
+          {numericValue === null ? IDLE_READING : numericValue.toFixed(4)}
         </span>
         <span className={c('span')}>{`${TIMELINE_WINDOW_SECONDS} s`}</span>
       </div>
