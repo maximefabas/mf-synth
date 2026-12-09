@@ -1,9 +1,12 @@
 import { type JSX } from 'preact'
 import { ChannelModule } from '../components/ChannelModule/index.js'
 import { ClipperModule } from '../components/ClipperModule/index.js'
+import { CompressorModule } from '../components/CompressorModule/index.js'
+import { DelayModule } from '../components/DelayModule/index.js'
 import { EnvelopeModule } from '../components/EnvelopeModule/index.js'
 import { KeyboardModule } from '../components/KeyboardModule/index.js'
 import { LfoModule } from '../components/LfoModule/index.js'
+import { LimiterModule } from '../components/LimiterModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
 import { MathModule } from '../components/MathModule/index.js'
 import { MergerModule } from '../components/MergerModule/index.js'
@@ -12,6 +15,7 @@ import { PolyEnvelopeModule } from '../components/PolyEnvelopeModule/index.js'
 import { PolyVcaModule } from '../components/PolyVcaModule/index.js'
 import { PolyVcfModule } from '../components/PolyVcfModule/index.js'
 import { PolyVcoModule } from '../components/PolyVcoModule/index.js'
+import { ReverbModule } from '../components/ReverbModule/index.js'
 import { ScopeModule } from '../components/ScopeModule/index.js'
 import { SplitterModule } from '../components/SplitterModule/index.js'
 import { type ModuleFrameProps } from '../components/SynthModule/index.js'
@@ -51,6 +55,10 @@ export function renderModule (
   if (kind === 'clipper') return <ClipperModule key={id} {...frameProps} />
   if (kind === 'envelope') return <EnvelopeModule key={id} {...frameProps} />
   if (kind === 'poly-envelope') return <PolyEnvelopeModule key={id} {...frameProps} />
+  if (kind === 'delay') return <DelayModule key={id} {...frameProps} />
+  if (kind === 'reverb') return <ReverbModule key={id} {...frameProps} />
+  if (kind === 'compressor') return <CompressorModule key={id} {...frameProps} />
+  if (kind === 'limiter') return <LimiterModule key={id} {...frameProps} />
   if (kind === 'math') return <MathModule key={id} {...frameProps} />
   if (kind === 'scope') return <ScopeModule key={id} {...frameProps} />
   return <ChannelModule key={id} {...frameProps} />
