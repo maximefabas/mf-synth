@@ -25,15 +25,18 @@ const SUSTAIN_PORT_ID = 'sustain'
 const RELEASE_PORT_ID = 'release'
 
 const MIN_STAGE_SECONDS = 0.001
-const MAX_STAGE_SECONDS = 10
+/** An hour, so a release can hold a note for as long as anyone listens. Tone bounds a
+ * stage below at zero and nowhere above. */
+const MAX_STAGE_SECONDS = 3600
 
 const DEFAULT_ATTACK_SECONDS = 0.01
 const DEFAULT_DECAY_SECONDS = 0.1
 const DEFAULT_SUSTAIN = 0.5
 const DEFAULT_RELEASE_SECONDS = 1
 
-/** Exponential: a millisecond matters at the short end and a tenth of a second does not
- * at the long one. */
+/** Exponential: a millisecond matters at the short end and a minute does not at the long
+ * one, so equal travel multiplies the time — the middle of the travel is about two
+ * seconds. */
 const STAGE_SCALE: ControlScale = {
   min: MIN_STAGE_SECONDS,
   max: MAX_STAGE_SECONDS,
