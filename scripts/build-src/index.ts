@@ -1,9 +1,14 @@
 /**
  * Bundles the app into `dist`.
  *
- * esbuild and nothing else: one entry point, ESM out. `ESBUILD_WATCH=true` keeps it
- * running and rebuilding, which is what `npm start` uses while `http-server` serves the
- * same directory.
+ * esbuild and nothing else, ESM out. `ESBUILD_WATCH=true` keeps it running and
+ * rebuilding, which is what `npm start` uses while `http-server` serves the same
+ * directory.
+ *
+ * **Two entry points, and the second one is not an import.** `src/gate-detector/` runs in
+ * the audio thread rather than in the page, which means a file of its own at a URL the
+ * page can hand to `addAudioWorkletModule` — so it is bundled separately and lands at
+ * `dist/gate-detector.js`, under the name `audio/` asks for it by.
  */
 
 import fs from 'node:fs/promises'
@@ -21,7 +26,10 @@ async function copyShell (): Promise<void> {
 const WATCH = process.env.ESBUILD_WATCH === 'true'
 
 const options: BuildOptions = {
-  entryPoints: [path.join(CWD, 'src/index.tsx')],
+  entryPoints: {
+    index: path.join(CWD, 'src/index.tsx'),
+    'gate-detector': path.join(CWD, 'src/gate-detector/index.ts')
+  },
   outdir: DIST,
   tsconfig: path.join(CWD, 'src/tsconfig.json'),
   format: 'esm',
