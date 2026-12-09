@@ -7,6 +7,13 @@ import {
   steppedValueAtFullScale,
   valueAtFullScale
 } from '../control-scale/index.js'
+import {
+  GATE_CLOSED_VALUE,
+  GATE_DETECTOR_PROCESSOR_NAME,
+  GATE_OPEN_VALUE,
+  GATE_RETRIGGER_DIP_SECONDS,
+  type GateCrossing
+} from '../gate/index.js'
 // Tone re-exports its classes from the package root but not the node types its own
 // `connect()` is typed with, so these two come from the path they are declared at.
 import type { InputNode, ToneAudioNode } from 'tone/build/esm/core/context/ToneAudioNode.js'
@@ -235,6 +242,86 @@ export function createSampledControlJack (): SampledControlJack {
     input: terminator,
     dispose: () => terminator.dispose()
   }
+}
+
+/** **The third kind of jack, and the only one that reports an instant.** A gate is an
+ * ordinary signal, so a cable lands on a node here exactly as it does on a sampled jack
+ * — but what the receiver wants is the *crossing*, and a level read once a frame can only
+ * say which frame it crossed in. Sixteen milliseconds of slack, different every time, is
+ * heard as a loose attack.
+ *
+ * So the detection goes into the audio thread: `gate-detector/` examines the voltage
+ * sample by sample and posts each crossing out with its own timestamp. A jack is usable
+ * before the worklet has loaded and reports nothing until it has. */
+export type GateJack = {
+  input: Tone.ToneAudioNode
+  dispose: () => void
+}
+
+/** Where `scripts/build-src` puts the detector's own bundle. */
+const GATE_DETECTOR_MODULE_URL = '/gate-detector.js'
+
+/** One fetch per page however many gate jacks ask for it, since registering a processor
+ * name twice on one context throws. */
+let gateDetectorModule: Promise<void> | null = null
+
+function loadGateDetector (): Promise<void> {
+  gateDetectorModule ??= Tone.getContext().addAudioWorkletModule(GATE_DETECTOR_MODULE_URL)
+  return gateDetectorModule
+}
+
+export function createGateJack (onCrossing: (crossing: GateCrossing) => void): GateJack {
+  const terminator = new Tone.Gain(1)
+  let detector: AudioWorkletNode | null = null
+  let isDisposed = false
+  // [WIP] Declaring no output is what makes the detector a sink, so the graph pulls it
+  // although nothing comes out the other side. If a gate ever reads nothing in a browser,
+  // the fallback is one output into a `Gain(0)` on the destination.
+  void loadGateDetector().then(() => {
+    if (isDisposed) return
+    detector = Tone.getContext().createAudioWorkletNode(GATE_DETECTOR_PROCESSOR_NAME, {
+      numberOfInputs: 1,
+      numberOfOutputs: 0
+    })
+    detector.port.onmessage = message => onCrossing(message.data as GateCrossing)
+    terminator.connect(detector)
+  })
+  return {
+    input: terminator,
+    dispose: () => {
+      isDisposed = true
+      if (detector !== null) detector.port.onmessage = null
+      terminator.dispose()
+    }
+  }
+}
+
+/** When a crossing takes effect, which is **the crossing's own moment plus the lookahead
+ * Tone schedules everything by** rather than « now ». The detection runs a couple of
+ * milliseconds behind the voltage and the lookahead is a hundred, so the instant asked
+ * for is still ahead of the clock: the offset is a constant — the very one
+ * `triggerAttack()` with no argument already carries — and the jitter is gone. The clamp
+ * is the floor under a message that arrived later than the lookahead. */
+export function gateCrossingTime (crossing: GateCrossing): number {
+  const context = Tone.getContext()
+  return Math.max(crossing.atSeconds + context.lookAhead, context.currentTime)
+}
+
+/** A gate out, written as the voltage it is. **Scheduled rather than assigned, and the
+ * schedule cleared first**: a release arriving inside a retrigger dip would otherwise be
+ * overtaken by the reopening that dip had already booked. */
+export function writeGate (gate: Tone.Signal<'number'>, isOpen: boolean, atTime: number): void {
+  gate.cancelScheduledValues(atTime)
+  gate.setValueAtTime(isOpen ? GATE_OPEN_VALUE : GATE_CLOSED_VALUE, atTime)
+}
+
+/** A voice handed a new note without being released. **On a wire an edge has to have a
+ * duration**, so closing and reopening in one breath says nothing at all — it dips, for
+ * longer than the detector's hold, and comes back. */
+export function writeGateRetrigger (gate: Tone.Signal<'number'>, atTime: number): void {
+  gate.cancelScheduledValues(atTime)
+  gate.setValueAtTime(GATE_CLOSED_VALUE, atTime)
+  gate.setValueAtTime(GATE_OPEN_VALUE, atTime + GATE_RETRIGGER_DIP_SECONDS)
 }
 
 /** What a cable is setting a control to, **in the control's own terms** — hertz, cents,
