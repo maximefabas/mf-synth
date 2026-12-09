@@ -90,7 +90,9 @@ const PHASE_SCALE: ControlScale = {
   unit: 'deg'
 }
 
-type PortId = 'frequency'
+export const FREQUENCY_PORT_ID = 'frequency'
+
+type PortId = typeof FREQUENCY_PORT_ID
 
 const DEFAULT_PORT_DISPLAYS: Record<PortId, ParameterDisplay> = {
   frequency: 'range'
@@ -307,7 +309,7 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] }]}
     inPorts={[
       {
-        id: 'frequency',
+        id: FREQUENCY_PORT_ID,
         name: 'frequency',
         accepts: ['signal'],
         onNameClicked: () => togglePortDisplay('frequency'),

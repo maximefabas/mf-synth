@@ -2,6 +2,7 @@ import { type JSX } from 'preact'
 import { useState } from 'preact/hooks'
 import {
   DEFAULT_STRIP_VOLUME_DECIBELS,
+  MAIN_INPUT_PORT_ID,
   MAX_STRIP_VOLUME_DECIBELS,
   MIN_STRIP_VOLUME_DECIBELS,
   PAN_SCALE,
@@ -93,7 +94,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
           onChanged={setPan}
         />
       },
-      { id: 'input', name: 'input', accepts: ['signal'] }
+      { id: MAIN_INPUT_PORT_ID, name: 'input', accepts: ['signal'] }
     ]}>
     <ModuleRow>
       <ControlPort portId={VOLUME_PORT_ID} accepts={['signal']} />

@@ -5,7 +5,8 @@ import {
   BALANCE_PORT_ID,
   BALANCE_SCALE,
   DEFAULT_BALANCE,
-  DEFAULT_STRIP_VOLUME_DECIBELS,
+  DEFAULT_MASTER_VOLUME_DECIBELS,
+  MAIN_INPUT_PORT_ID,
   MAX_STRIP_VOLUME_DECIBELS,
   MIN_STRIP_VOLUME_DECIBELS,
   STRIP_VOLUME_SCALE,
@@ -39,7 +40,7 @@ type Settings = {
 
 export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
-  const [volumeDecibels, setVolumeDecibels] = useState(loaded?.volumeDecibels ?? DEFAULT_STRIP_VOLUME_DECIBELS)
+  const [volumeDecibels, setVolumeDecibels] = useState(loaded?.volumeDecibels ?? DEFAULT_MASTER_VOLUME_DECIBELS)
   const [volumeDisplay, setVolumeDisplay] = useState<ParameterDisplay>('range')
   const [balance, setBalance] = useState(loaded?.balance ?? DEFAULT_BALANCE)
   const [balanceDisplay, setBalanceDisplay] = useState<ParameterDisplay>('range')
@@ -73,7 +74,7 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
     {...frameProps}
     title='Master'
     outBands={[]}
-    inPorts={[{ id: 'input', name: 'input', accepts: ['signal'] }]}>
+    inPorts={[{ id: MAIN_INPUT_PORT_ID, name: 'input', accepts: ['signal'] }]}>
     <ModuleRow>
       <ControlPort portId={VOLUME_PORT_ID} accepts={['signal']} />
       <ModuleRowName onClicked={() => setVolumeDisplay(toggledParameterDisplay(volumeDisplay))}>
@@ -85,8 +86,8 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
         showsPositiveSign
         display={volumeDisplay}
         drivenValue={drivenVolume}
-        unsetSliderValue={DEFAULT_STRIP_VOLUME_DECIBELS}
-        onChanged={value => setVolumeDecibels(value ?? DEFAULT_STRIP_VOLUME_DECIBELS)}
+        unsetSliderValue={DEFAULT_MASTER_VOLUME_DECIBELS}
+        onChanged={value => setVolumeDecibels(value ?? DEFAULT_MASTER_VOLUME_DECIBELS)}
       />
     </ModuleRow>
     <ModuleRow>

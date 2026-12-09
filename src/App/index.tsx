@@ -2,6 +2,7 @@ import { type JSX } from 'preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { applyAudioConnections, setAudioOutputMuted, startAudio } from '../audio/index.js'
+import { MAIN_INPUT_PORT_ID } from '../audio/strip.js'
 import { isTypingTarget } from '../computer-keyboard/index.js'
 import { cableColorOrRandom, randomCableColor } from '../cable-color/index.js'
 import { applyEventConnections } from '../events/index.js'
@@ -13,8 +14,15 @@ import {
 } from '../patch/index.js'
 import { ChannelModule } from '../components/ChannelModule/index.js'
 import { ClipperModule } from '../components/ClipperModule/index.js'
-import { EnvelopeModule } from '../components/EnvelopeModule/index.js'
-import { KeyboardModule } from '../components/KeyboardModule/index.js'
+import {
+  EnvelopeModule,
+  GATE_PORT_ID as ENVELOPE_GATE_PORT_ID
+} from '../components/EnvelopeModule/index.js'
+import {
+  KeyboardModule,
+  voiceGatePortId,
+  voicePitchPortId
+} from '../components/KeyboardModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
 import { MathModule } from '../components/MathModule/index.js'
 import { MergerModule } from '../components/MergerModule/index.js'
@@ -31,8 +39,15 @@ import {
   type PortAvailability,
   type PortDirection
 } from '../components/SynthModule/index.js'
-import { VcaModule } from '../components/VcaModule/index.js'
-import { VcoModule } from '../components/VcoModule/index.js'
+import {
+  GAIN_PORT_ID as VCA_GAIN_PORT_ID,
+  INPUT_PORT_ID as VCA_INPUT_PORT_ID,
+  VcaModule
+} from '../components/VcaModule/index.js'
+import {
+  FREQUENCY_PORT_ID as VCO_FREQUENCY_PORT_ID,
+  VcoModule
+} from '../components/VcoModule/index.js'
 import {
   type CableKind,
   cableKindAcceptedBy,
@@ -41,8 +56,8 @@ import {
   isPlaceableSynthModuleKind,
   type ModulePortLayout,
   type OutPortDescription,
+  OUTPUT_PORT_ID,
   PLACEABLE_SYNTH_MODULE_KINDS,
-  SYNTH_MODULE_KINDS,
   SYNTH_MODULE_TITLES,
   type SynthModuleKind
 } from '../synth/index.js'
@@ -118,15 +133,49 @@ function pulledBackTowards (
 const INITIAL_COLUMN_COUNT = 3
 const INITIAL_COLUMN_GAP = ARTBOARD_MARGIN
 
-/** **One of every kind, on the board at load**, so the whole rack is there to be looked
- * at before anything is wired. The master comes first and so lands in the artboard's own
- * corner; the order of the rest is the order `SYNTH_MODULE_KINDS` declares them in. */
-const INITIAL_MODULES: PlacedModule[] = SYNTH_MODULE_KINDS.map((kind, index) => ({
-  id: kind === 'master' ? MASTER_MODULE_ID : `initial-${kind}`,
+/** **The board opens as a monophonic synthesizer**, which is the smallest patch that
+ * plays a note and the one every other starts from: a keyboard of one voice tunes an
+ * oscillator and opens an envelope, the envelope opens the amplifier the oscillator runs
+ * through, and the amplifier reaches the master. Every other kind is added by hand, and
+ * the order here is the order the signal travels. */
+const INITIAL_MODULE_KINDS: SynthModuleKind[] = ['keyboard', 'vco', 'envelope', 'vca', 'master']
+
+function initialModuleId (kind: SynthModuleKind): string {
+  return kind === 'master' ? MASTER_MODULE_ID : `initial-${kind}`
+}
+
+const INITIAL_MODULES: PlacedModule[] = INITIAL_MODULE_KINDS.map((kind, index) => ({
+  id: initialModuleId(kind),
   kind,
   x: ARTBOARD_MARGIN + ((index % INITIAL_COLUMN_COUNT) * (MODULE_WIDTH + INITIAL_COLUMN_GAP)),
   y: ARTBOARD_MARGIN
 }))
+
+/** The chain, as five cables. The first voice is the only one a keyboard opens with, so
+ * `pitch` and `gate` both come off it — a second voice is a second chain, which is
+ * roadmap row 4's business and not the opening board's. */
+const INITIAL_CONNECTIONS: Connection[] = [
+  {
+    source: { moduleId: initialModuleId('keyboard'), portId: voicePitchPortId(0) },
+    destination: { moduleId: initialModuleId('vco'), portId: VCO_FREQUENCY_PORT_ID }
+  },
+  {
+    source: { moduleId: initialModuleId('keyboard'), portId: voiceGatePortId(0) },
+    destination: { moduleId: initialModuleId('envelope'), portId: ENVELOPE_GATE_PORT_ID }
+  },
+  {
+    source: { moduleId: initialModuleId('vco'), portId: OUTPUT_PORT_ID },
+    destination: { moduleId: initialModuleId('vca'), portId: VCA_INPUT_PORT_ID }
+  },
+  {
+    source: { moduleId: initialModuleId('envelope'), portId: OUTPUT_PORT_ID },
+    destination: { moduleId: initialModuleId('vca'), portId: VCA_GAIN_PORT_ID }
+  },
+  {
+    source: { moduleId: initialModuleId('vca'), portId: OUTPUT_PORT_ID },
+    destination: { moduleId: initialModuleId('master'), portId: MAIN_INPUT_PORT_ID }
+  }
+].map(ends => ({ id: crypto.randomUUID(), ...ends, color: randomCableColor() }))
 
 /** The same modules, each one dropped into whichever column is currently the shortest —
  * which is what keeps three columns of wildly unequal blocks about as tall as each other.
@@ -292,7 +341,7 @@ export function App (): JSX.Element {
   const [controlPortOffsets, setControlPortOffsets] = useState<
     Record<string, Record<string, { x: number, y: number }>>
   >({})
-  const [connections, setConnections] = useState<Connection[]>([])
+  const [connections, setConnections] = useState<Connection[]>(INITIAL_CONNECTIONS)
   const [pendingPlacement, setPendingPlacement] = useState<{ x: number, y: number } | null>(null)
   const [pendingConnection, setPendingConnection] = useState<PendingConnection | null>(null)
   // Bumped on every load so the modules remount: each one reads its settings as it

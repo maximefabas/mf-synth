@@ -18,6 +18,11 @@ export const MIN_STRIP_VOLUME_DECIBELS = -60
 export const MAX_STRIP_VOLUME_DECIBELS = 6
 export const DEFAULT_STRIP_VOLUME_DECIBELS = 0
 
+/** **A master opens twelve decibels down where a channel opens at unity**, because
+ * everything the board makes sums here: the opening position leaves room above it
+ * rather than putting the first cable plugged in at the ceiling. */
+export const DEFAULT_MASTER_VOLUME_DECIBELS = -12
+
 export const MIN_STRIP_PAN = -1
 export const MAX_STRIP_PAN = 1
 export const STRIP_PAN_STEP = 0.01
@@ -224,8 +229,8 @@ export function useMasterStrip (options: {
   })
 
   useEffect(() => {
-    const channel = new Tone.Channel({ volume: DEFAULT_STRIP_VOLUME_DECIBELS, pan: 0 })
-    const volumeGain = new Tone.Gain(Tone.dbToGain(DEFAULT_STRIP_VOLUME_DECIBELS))
+    const channel = new Tone.Channel({ volume: DEFAULT_MASTER_VOLUME_DECIBELS, pan: 0 })
+    const volumeGain = new Tone.Gain(Tone.dbToGain(DEFAULT_MASTER_VOLUME_DECIBELS))
     const split = new Tone.Split({ channels: METER_CHANNEL_COUNT })
     const left = new Tone.Gain(1)
     const right = new Tone.Gain(1)

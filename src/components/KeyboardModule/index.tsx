@@ -103,7 +103,7 @@ const MIN_VELOCITY = 1
 const DEFAULT_VELOCITY = 100
 
 const DEFAULT_OCTAVE_SHIFT = 0
-const DEFAULT_VOICE_COUNT = 4
+const DEFAULT_VOICE_COUNT = 1
 const DEFAULT_NOTE_PRIORITY: NotePriority = 'last'
 const DEFAULT_VOICE_OVERFLOW: VoiceOverflow = 'steal'
 
@@ -171,11 +171,11 @@ type VoiceSignals = {
   velocity: Tone.Signal<'number'>
 }
 
-function voicePitchPortId (voiceIndex: number): string {
+export function voicePitchPortId (voiceIndex: number): string {
   return `voice-${voiceIndex}-pitch`
 }
 
-function voiceGatePortId (voiceIndex: number): string {
+export function voiceGatePortId (voiceIndex: number): string {
   return `voice-${voiceIndex}-gate`
 }
 

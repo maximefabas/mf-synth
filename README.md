@@ -828,8 +828,8 @@ else's to decide, and a `Clipper` wherever full scale is to be hit on purpose.
   second to move a line is work nobody needs done — and is sized in device pixels so a
   two-pixel line is not drawn blurred on a dense screen.
 - **`VcaModule`** — one signal in, the same signal out, scaled between silence and unity.
-  It is what an `Envelope` opens and closes: set the gain to 0 and let a cable do the
-  swinging, the control being what the voltage is added to rather than a limit on it.
+  It is what an `Envelope` opens and closes, and the gain knob needs nothing done to it
+  for that: a cable takes the place of the control it lands on.
 
   **Unity is the ceiling**, whatever the name says: a voltage-controlled amplifier
   attenuates, louder than the source is `Channel` and `Master`'s business the way it is a
@@ -849,8 +849,11 @@ else's to decide, and a `Clipper` wherever full scale is to be hit on purpose.
   Nyquist as grit and `4x` being where the cost sits. The curve itself lives in
   `clipping/`, which `Merger` and `Numeric -> CV` call with no drive at all.
 - **`EnvelopeModule`** — the block that ends a note. A gate says when, this says how, and
-  what comes out is a control voltage between 0 and full scale, so it drives a `VCA`'s
-  gain, a filter's cutoff or a pitch and the patch says which. **`Tone.Envelope` and not
+  what comes out is **full scale**, so it drives a `VCA`'s gain, a filter's cutoff or a
+  pitch and the patch says which. `Tone.Envelope` runs 0 to 1 and a cable carries -1 to
+  +1, so a `GainToAudio` sits between the two: closed is the bottom of whatever it drives
+  and the peak is the top. Without it an envelope at rest left a `VCA` at half gain, which
+  is a note that never ends. **`Tone.Envelope` and not
   `Tone.AmplitudeEnvelope`**: the second is an envelope fused with its own gain stage,
   sitting in the audio path, which no rack has and which would make the `VCA` beside it
   redundant. Nothing audio passes through it. Its four stages are plain Tone properties
@@ -933,14 +936,23 @@ drives them then is a `Tone.Meter` fed by the strip's own gain and polled on
 `requestAnimationFrame` — Web Audio analysis is pull-based, so there is no event to
 subscribe to.
 
-**The artboard opens with one of every module on it**, in three columns, so the whole
-rack can be looked at before anything is wired. `INITIAL_MODULES` in `App` is built off
-`SYNTH_MODULE_KINDS`, so a new kind appears there for free; the master comes first in that
-list and so keeps the artboard's own corner. The `y` of each cannot be written down — a
-module's height is whatever its contents come to, and only the browser knows it — so one
-effect runs when every module has answered with a height and drops each into whichever
-column is then the shortest. It runs once: a module's place is the user's from that point,
-and loading a patch closes it for good, a patch carrying positions of its own.
+**The artboard opens as a monophonic synthesizer**, which is the smallest patch that
+plays a note: a `Keyboard` of one voice, a `VCO`, an `Envelope`, a `VCA` and the `Master`,
+wired `pitch -> frequency`, `gate -> gate`, `VCO -> VCA`, `Envelope -> gain` and
+`VCA -> input`. `INITIAL_MODULES` and `INITIAL_CONNECTIONS` in `App` are that board, and a
+new module kind no longer appears on it for free — it is a chain rather than an inventory,
+so a kind that belongs on it is put there. The board opened with one of every kind until
+2026-12-09, which showed the whole rack and played nothing.
+
+**No `Channel` on it**, deliberately: a channel is a mixer strip and there is one source
+to mix. The `Master`'s own volume opens at **-12 dB** rather than unity, which is the room
+a second voice needs when it is added.
+
+The `y` of each module cannot be written down — a module's height is whatever its contents
+come to, and only the browser knows it — so one effect runs when every module has answered
+with a height and drops each into whichever column is then the shortest. It runs once: a
+module's place is the user's from that point, and loading a patch closes it for good, a
+patch carrying positions of its own.
 
 # Roadmap
 
