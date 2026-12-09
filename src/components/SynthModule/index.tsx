@@ -21,9 +21,8 @@ export const MODULE_ROW_HEIGHT = 30
 
 const ROW_CONTENT_WIDTH = MODULE_WIDTH - (2 * MODULE_BORDER_WIDTH) - (2 * MODULE_ROW_PADDING)
 
-/** A band divides its width into equal columns — one per port, plus one for its reading
- * when it has one — so a jack's place is computed from the column it heads rather than
- * measured off the text beside it. */
+/** A band divides its width into equal columns, one per port, so a jack's place is
+ * computed from the column it heads rather than measured off the text beside it. */
 function portColumnCenterOffsetX (portIndex: number, columnCount: number): number {
   return MODULE_BORDER_WIDTH
     + MODULE_ROW_PADDING
@@ -73,8 +72,8 @@ export type ModuleOutPort = {
 
 export type ModuleOutBand = {
   ports: ModuleOutPort[]
-  /** What the band's ports are carrying, in the column after them. Only a band with
-   * room for it — one port, in practice — can hold one. */
+  /** What the band's port is carrying, filling the width the port leaves. Only a band of
+   * one port holds one, since its jack is then the first column's whatever the width. */
   reading?: ComponentChildren
 }
 
@@ -360,7 +359,7 @@ export function SynthModule ({
   const portLayout: ModulePortLayout = {
     outBands: outBands.map(outBand => ({
       ports: outBand.ports.map(outPort => ({ id: outPort.id, signalKind: outPort.signalKind })),
-      columnCount: outBand.ports.length + (outBand.reading === undefined ? 0 : 1)
+      columnCount: outBand.ports.length
     })),
     inPorts: inPorts.map(inPort => ({ id: inPort.id, accepts: inPort.accepts })),
     controlPorts: controlPorts.map(inPort => ({ id: inPort.id, accepts: inPort.accepts }))
@@ -440,10 +439,8 @@ export function SynthModule ({
     </div>
     {outBands.map(outBand => <div
       key={outBand.ports.map(outPort => outPort.id).join(' ')}
-      className={c('band', 'output')}
-      style={{
-        '--PRV-band-column-count': outBand.ports.length + (outBand.reading === undefined ? 0 : 1)
-      }}
+      className={c('band', outBand.reading === undefined ? ['output'] : ['output', 'read'])}
+      style={{ '--PRV-band-column-count': outBand.ports.length }}
       {...bandHandlers}>
       {outBand.ports.map(outPort => <Port
         key={outPort.id}

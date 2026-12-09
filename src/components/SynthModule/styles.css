@@ -70,7 +70,13 @@
   justify-self: start;
 }
 
-/* The last column of an out band, where what its ports are carrying is shown. */
+/* A band of one port and its reading: the port at its own width, the reading the rest. */
+.synth-module__band.synth-module__band--output.synth-module__band--read {
+  grid-template-columns: max-content 1fr;
+  column-gap: 8px;
+}
+
+/* The last column of an out band, where what its port is carrying is shown. */
 .synth-module__out-reading {
   display: flex;
   align-items: center;
