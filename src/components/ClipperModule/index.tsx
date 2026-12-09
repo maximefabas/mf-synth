@@ -5,8 +5,11 @@ import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
   type ControlJack,
   createControlJack,
+  createSampledControlJack,
   registerModuleAudio,
+  type SampledControlJack,
   unregisterModuleAudio,
+  useDrivenChoice,
   useDrivenControlValue
 } from '../../audio/index.js'
 import {
@@ -29,7 +32,6 @@ import {
   SynthModule
 } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
-import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
@@ -38,6 +40,8 @@ const c = clss('clipper-module')
 
 const INPUT_PORT_ID = 'input'
 const DRIVE_PORT_ID = 'drive'
+const CURVE_PORT_ID = 'curve'
+const OVERSAMPLING_PORT_ID = 'oversampling'
 
 /** Unity and upward: pushing a signal into the ceiling is where the harmonics come from,
  * so the drive stage is the one place a block is allowed past full scale — the shaper
@@ -77,6 +81,8 @@ export function ClipperModule (frameProps: ModuleFrameProps): JSX.Element {
   const driveNodeRef = useRef<Tone.Gain | null>(null)
   const shaperRef = useRef<Tone.WaveShaper | null>(null)
   const driveJackRef = useRef<ControlJack | null>(null)
+  const curveJackRef = useRef<SampledControlJack | null>(null)
+  const oversamplingJackRef = useRef<SampledControlJack | null>(null)
 
   const { moduleId } = frameProps
   const drivenDrive = useDrivenControlValue(
@@ -85,26 +91,18 @@ export function ClipperModule (frameProps: ModuleFrameProps): JSX.Element {
     DRIVE_SCALE,
     frameProps.isPortDriven(DRIVE_PORT_ID)
   )
-  useNumericControls(moduleId, {
-    curve: {
-      min: 0,
-      max: CLIPPING_CURVE_KINDS.length - 1,
-      step: 1,
-      apply: index => {
-        const chosen = CLIPPING_CURVE_KINDS[index]
-        if (chosen !== undefined) setCurveKind(chosen)
-      }
-    },
-    oversampling: {
-      min: 0,
-      max: OVERSAMPLINGS.length - 1,
-      step: 1,
-      apply: index => {
-        const chosen = OVERSAMPLINGS[index]
-        if (chosen !== undefined) setOversampling(chosen)
-      }
-    }
-  })
+  const drivenCurveKind = useDrivenChoice(
+    moduleId,
+    CURVE_PORT_ID,
+    CLIPPING_CURVE_KINDS,
+    frameProps.isPortDriven(CURVE_PORT_ID)
+  )
+  const drivenOversampling = useDrivenChoice(
+    moduleId,
+    OVERSAMPLING_PORT_ID,
+    OVERSAMPLINGS,
+    frameProps.isPortDriven(OVERSAMPLING_PORT_ID)
+  )
 
   // `curve` is read off the options as `mapping`: Tone's constructor applies that one and
   // leaves the identically named option alone.
@@ -114,21 +112,34 @@ export function ClipperModule (frameProps: ModuleFrameProps): JSX.Element {
     driveNode.connect(shaper)
     const driveJack = createControlJack(DRIVE_SCALE)
     driveJack.gate.connect(driveNode.gain)
+    const curveJack = createSampledControlJack()
+    const oversamplingJack = createSampledControlJack()
     driveNodeRef.current = driveNode
     shaperRef.current = shaper
     driveJackRef.current = driveJack
+    curveJackRef.current = curveJack
+    oversamplingJackRef.current = oversamplingJack
     registerModuleAudio(moduleId, {
       outputs: { [OUTPUT_PORT_ID]: shaper },
-      inputs: { [INPUT_PORT_ID]: driveNode, [DRIVE_PORT_ID]: driveJack.input }
+      inputs: {
+        [INPUT_PORT_ID]: driveNode,
+        [DRIVE_PORT_ID]: driveJack.input,
+        [CURVE_PORT_ID]: curveJack.input,
+        [OVERSAMPLING_PORT_ID]: oversamplingJack.input
+      }
     })
     return () => {
       unregisterModuleAudio(moduleId)
       driveJack.dispose()
+      curveJack.dispose()
+      oversamplingJack.dispose()
       driveNode.dispose()
       shaper.dispose()
       driveNodeRef.current = null
       shaperRef.current = null
       driveJackRef.current = null
+      curveJackRef.current = null
+      oversamplingJackRef.current = null
     }
   }, [moduleId])
 
@@ -143,12 +154,14 @@ export function ClipperModule (frameProps: ModuleFrameProps): JSX.Element {
     driveNode.gain.value = isDriveDriven ? 0 : drive
   }, [isDriveDriven, drive])
 
+  const curveKindInUse = drivenCurveKind ?? curveKind
+  const oversamplingInUse = drivenOversampling ?? oversampling
   useEffect(() => {
     const shaper = shaperRef.current
     if (shaper === null) return
-    shaper.curve = clippingCurve(curveKind)
-    shaper.oversample = oversampling
-  }, [curveKind, oversampling])
+    shaper.curve = clippingCurve(curveKindInUse)
+    shaper.oversample = oversamplingInUse
+  }, [curveKindInUse, oversamplingInUse])
 
   useModuleSettingsReader<Settings>(moduleId, { drive, curveKind, oversampling })
 
@@ -175,22 +188,24 @@ export function ClipperModule (frameProps: ModuleFrameProps): JSX.Element {
     ]}>
     <div className={c()}>
       <div className={c('control')}>
-        <ControlPort portId='curve' accepts={['numeric']} />
+        <ControlPort portId={CURVE_PORT_ID} accepts={['signal']} />
         <span className={c('control-name')}>curve</span>
         <ChoiceField
           value={curveKind}
           options={CLIPPING_CURVE_KINDS}
-          isDriven={frameProps.isPortDriven('curve')}
+          isDriven={frameProps.isPortDriven(CURVE_PORT_ID)}
+          drivenValue={drivenCurveKind}
           onChanged={chosen => { if (isClippingCurveKind(chosen)) setCurveKind(chosen) }}
         />
       </div>
       <div className={c('control')}>
-        <ControlPort portId='oversampling' accepts={['numeric']} />
+        <ControlPort portId={OVERSAMPLING_PORT_ID} accepts={['signal']} />
         <span className={c('control-name')}>oversampling</span>
         <ChoiceField
           value={oversampling}
           options={OVERSAMPLINGS}
-          isDriven={frameProps.isPortDriven('oversampling')}
+          isDriven={frameProps.isPortDriven(OVERSAMPLING_PORT_ID)}
+          drivenValue={drivenOversampling}
           onChanged={chosen => { if (isOversampling(chosen)) setOversampling(chosen) }}
         />
       </div>

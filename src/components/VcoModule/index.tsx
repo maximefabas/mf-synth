@@ -9,7 +9,9 @@ import {
   registerModuleAudio,
   type SampledControlJack,
   unregisterModuleAudio,
-  useDrivenControlValue
+  useDrivenChoice,
+  useDrivenControlValue,
+  useDrivenSteppedControlValue
 } from '../../audio/index.js'
 import {
   type ParameterDisplay,
@@ -32,7 +34,6 @@ import {
   OSCILLATOR_TYPE_CHOICES,
   type OscillatorTypeChoice
 } from '../../synth/index.js'
-import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
@@ -96,6 +97,8 @@ const DEFAULT_PORT_DISPLAYS: Record<PortId, ParameterDisplay> = {
 const COARSE_PORT_ID = 'coarse'
 const FINE_PORT_ID = 'fine'
 const PHASE_PORT_ID = 'phase'
+const TYPE_PORT_ID = 'type'
+const PARTIALS_PORT_ID = 'partials'
 
 /** Tone spells the waveform and its partial count into one string — `sine4` — and reads
  * `custom` off the `partials` array instead of a named curve. */
@@ -154,20 +157,22 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const coarseJackRef = useRef<ControlJack | null>(null)
   const fineJackRef = useRef<ControlJack | null>(null)
   const phaseJackRef = useRef<SampledControlJack | null>(null)
+  const typeJackRef = useRef<SampledControlJack | null>(null)
+  const partialCountJackRef = useRef<SampledControlJack | null>(null)
 
   const { moduleId } = frameProps
-  const numericValues = useNumericControls(moduleId, {
-    partials: { min: 0, max: MAX_PARTIAL_COUNT, step: 1, apply: setPartialCount },
-    type: {
-      min: 0,
-      max: OSCILLATOR_TYPE_CHOICES.length - 1,
-      step: 1,
-      apply: index => {
-        const chosen = OSCILLATOR_TYPE_CHOICES[index]
-        if (chosen !== undefined) setOscillatorType(chosen)
-      }
-    }
-  })
+  const drivenOscillatorType = useDrivenChoice(
+    moduleId,
+    TYPE_PORT_ID,
+    OSCILLATOR_TYPE_CHOICES,
+    frameProps.isPortDriven(TYPE_PORT_ID)
+  )
+  const drivenPartialCount = useDrivenSteppedControlValue(
+    moduleId,
+    PARTIALS_PORT_ID,
+    PARTIAL_COUNT_SCALE,
+    frameProps.isPortDriven(PARTIALS_PORT_ID)
+  )
   const isCoarseDriven = frameProps.isPortDriven(COARSE_PORT_ID)
   const isFineDriven = frameProps.isPortDriven(FINE_PORT_ID)
   const drivenFrequency = useDrivenControlValue(
@@ -199,18 +204,24 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
     const fineJack = createControlJack(FINE_SCALE)
     fineJack.gate.connect(oscillator.detune)
     const phaseJack = createSampledControlJack()
+    const typeJack = createSampledControlJack()
+    const partialCountJack = createSampledControlJack()
     oscillatorRef.current = oscillator
     frequencyJackRef.current = frequencyJack
     coarseJackRef.current = coarseJack
     fineJackRef.current = fineJack
     phaseJackRef.current = phaseJack
+    typeJackRef.current = typeJack
+    partialCountJackRef.current = partialCountJack
     registerModuleAudio(moduleId, {
       outputs: { [OUTPUT_PORT_ID]: oscillator },
       inputs: {
         frequency: frequencyJack.input,
         [COARSE_PORT_ID]: coarseJack.input,
         [FINE_PORT_ID]: fineJack.input,
-        [PHASE_PORT_ID]: phaseJack.input
+        [PHASE_PORT_ID]: phaseJack.input,
+        [TYPE_PORT_ID]: typeJack.input,
+        [PARTIALS_PORT_ID]: partialCountJack.input
       }
     })
     return () => {
@@ -220,12 +231,16 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
       coarseCents.dispose()
       fineJack.dispose()
       phaseJack.dispose()
+      typeJack.dispose()
+      partialCountJack.dispose()
       oscillator.dispose()
       oscillatorRef.current = null
       frequencyJackRef.current = null
       coarseJackRef.current = null
       fineJackRef.current = null
       phaseJackRef.current = null
+      typeJackRef.current = null
+      partialCountJackRef.current = null
     }
   }, [moduleId])
 
@@ -255,13 +270,15 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   }, [isCoarseDriven, isFineDriven, coarseSemitones, detuneCents])
 
   const phaseInUse = drivenPhase ?? phaseDegrees
+  const oscillatorTypeInUse = drivenOscillatorType ?? oscillatorType
+  const partialCountInUse = drivenPartialCount ?? partialCount
   useEffect(() => {
     const oscillator = oscillatorRef.current
     if (oscillator === null) return
-    if (oscillatorType === 'custom') oscillator.partials = parsePartials(partials)
-    else oscillator.type = composeOscillatorType(oscillatorType, partialCount)
+    if (oscillatorTypeInUse === 'custom') oscillator.partials = parsePartials(partials)
+    else oscillator.type = composeOscillatorType(oscillatorTypeInUse, partialCountInUse)
     oscillator.phase = phaseInUse
-  }, [oscillatorType, partialCount, partials, phaseInUse])
+  }, [oscillatorTypeInUse, partialCountInUse, partials, phaseInUse])
   const [partialCountDisplay, setPartialCountDisplay] = useState<ParameterDisplay>('range')
   const [phaseDisplay, setPhaseDisplay] = useState<ParameterDisplay>('range')
 
@@ -304,17 +321,20 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
     ]}>
     <div className={c()}>
       <div className={c('control')}>
-        <ControlPort portId='type' accepts={['numeric']} />
+        <ControlPort portId={TYPE_PORT_ID} accepts={['signal']} />
         <span className={c('control-name')}>type</span>
         <ChoiceField
           value={oscillatorType}
           options={OSCILLATOR_TYPE_CHOICES}
-          isDriven={frameProps.isPortDriven('type')}
+          isDriven={frameProps.isPortDriven(TYPE_PORT_ID)}
+          drivenValue={drivenOscillatorType}
           onChanged={chosen => { if (isOscillatorTypeChoice(chosen)) setOscillatorType(chosen) }}
         />
       </div>
-      {oscillatorType !== 'custom' && <div className={c('control')}>
-        <ControlPort portId='partials' accepts={['numeric']} />
+      {/* `custom` reads its shape off the `partials` text instead of a count, so the
+          count's row — and the hole in it — belong to the waveform in use, cable or not. */}
+      {oscillatorTypeInUse !== 'custom' && <div className={c('control')}>
+        <ControlPort portId={PARTIALS_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -325,13 +345,13 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
           controlScale={PARTIAL_COUNT_SCALE}
           value={partialCount}
           display={partialCountDisplay}
-          drivenValue={numericValues.partials ?? null}
+          drivenValue={drivenPartialCount}
           unsetSliderValue={DEFAULT_PARTIAL_COUNT}
           onChanged={value => setPartialCount(value ?? DEFAULT_PARTIAL_COUNT)}
         />
-        <span className={c('control-hint')}>{partialCount === 0 ? 'all' : ''}</span>
+        <span className={c('control-hint')}>{partialCountInUse === 0 ? 'all' : ''}</span>
       </div>}
-      {oscillatorType === 'custom' && <label className={c('control')}>
+      {oscillatorTypeInUse === 'custom' && <label className={c('control')}>
         <span className={c('control-name')}>partials</span>
         <input
           className={c('control-wide-field')}
