@@ -1,4 +1,5 @@
-/* The page's sound switch, drawn as the toolbar's is: inverted while the sound is off. */
+/* The page's sound switch, inverted while the sound is off so a silent board says so from
+   across the room. */
 .master-module__sound-switch {
   flex-grow: 0;
   flex-shrink: 0;

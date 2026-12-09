@@ -44,7 +44,7 @@ type Settings = {
 }
 
 type Props = ModuleFrameProps & {
-  /** The page's own sound switch, the one the toolbar and the space bar flip too. */
+  /** The page's own sound switch, the one the space bar flips too. */
   isSoundOn: boolean
   onSoundSwitched: (isSoundOn: boolean) => void
 }

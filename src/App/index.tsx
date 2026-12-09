@@ -90,7 +90,7 @@ export function App (): JSX.Element {
 
   // Space reaches the board the way a note key does, guard included: a space typed into a
   // field is a space. The default is taken off it because the page scrolls on one, because
-  // a space on the focused sound button would activate it a second time, and because a
+  // a space on the focused sound switch would activate it a second time, and because a
   // switch meant to cut everything cannot be one a focused checkbox swallows.
   useEffect(() => {
     function handleKeyDown (event: KeyboardEvent): void {
@@ -524,13 +524,6 @@ export function App (): JSX.Element {
         type='button'
         onClick={() => patchFileRef.current?.click()}>
         load
-      </button>
-      <button
-        className={c('toolbar-button', isSoundOn ? [] : ['off'])}
-        type='button'
-        aria-pressed={isSoundOn}
-        onClick={() => setIsSoundOn(current => !current)}>
-        sound {isSoundOn ? 'on' : 'off'}
       </button>
       <input
         ref={patchFileRef}

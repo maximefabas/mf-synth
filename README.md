@@ -137,8 +137,8 @@ wired, and what each block holds. A module's settings stay where the module keep
 block is handed its settings once, at birth. A file off a disk is checked field by field
 and refused whole rather than applied by halves.
 
-**`sound on` / `sound off` in the toolbar, the switch in the `Master`'s header, and space
-from anywhere, cut everything the page plays.** It sets `Tone.getDestination().mute`, so it is one gate across the whole
+**The `on` / `off` switch in the `Master`'s header, and space from anywhere, cut
+everything the page plays.** It sets `Tone.getDestination().mute`, so it is one gate across the whole
 graph — and it is the page's switch rather than a parameter of the patch: no jack reaches
 it and no saved board carries it.
 
