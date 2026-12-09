@@ -1,6 +1,12 @@
 import { useEffect, useState } from 'preact/hooks'
 import * as Tone from 'tone'
-import { type ControlScale, controlScaleCurve, valueAtFullScale } from '../control-scale/index.js'
+import {
+  choiceIndexAtFullScale,
+  type ControlScale,
+  controlScaleCurve,
+  steppedValueAtFullScale,
+  valueAtFullScale
+} from '../control-scale/index.js'
 // Tone re-exports its classes from the package root but not the node types its own
 // `connect()` is typed with, so these two come from the path they are declared at.
 import type { InputNode, ToneAudioNode } from 'tone/build/esm/core/context/ToneAudioNode.js'
@@ -234,4 +240,43 @@ export function useDrivenControlValue (
 ): number | null {
   const fullScaleValue = useDrivenPortValue(moduleId, portId, isDriven)
   return fullScaleValue === null ? null : valueAtFullScale(scale, fullScaleValue)
+}
+
+/** What a cable is setting a whole-numbered control to — a partial count, a voice count,
+ * an octave — landed on the scale's own step. **This is the quantizer behind a discrete
+ * jack**, and it is here rather than in the patch: a cable into a count has nowhere else
+ * to round, and an unrounded one sent `sine1.6` to Tone once already. */
+export function useDrivenSteppedControlValue (
+  moduleId: string,
+  portId: string,
+  scale: ControlScale,
+  isDriven: boolean
+): number | null {
+  const fullScaleValue = useDrivenPortValue(moduleId, portId, isDriven)
+  return fullScaleValue === null ? null : steppedValueAtFullScale(scale, fullScaleValue)
+}
+
+/** Which option a cable is picking out of a list, by the equal-band law — the other half
+ * of the quantizer behind a discrete jack. The count divides full scale, so a list of
+ * five waveforms is five equal bands however they are ordered. */
+export function useDrivenChoiceIndex (
+  moduleId: string,
+  portId: string,
+  choiceCount: number,
+  isDriven: boolean
+): number | null {
+  const fullScaleValue = useDrivenPortValue(moduleId, portId, isDriven)
+  return fullScaleValue === null ? null : choiceIndexAtFullScale(choiceCount, fullScaleValue)
+}
+
+/** The option itself, for the lists that are held as their own value rather than as an
+ * index into one. */
+export function useDrivenChoice<Choice extends string> (
+  moduleId: string,
+  portId: string,
+  choices: readonly Choice[],
+  isDriven: boolean
+): Choice | null {
+  const index = useDrivenChoiceIndex(moduleId, portId, choices.length, isDriven)
+  return index === null ? null : (choices[index] ?? null)
 }

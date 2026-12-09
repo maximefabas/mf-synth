@@ -90,3 +90,26 @@ export function steppedValue (scale: ControlScale, value: number): number {
   const stepped = Number((scale.min + (stepCount * scale.step)).toFixed(stepDecimalPlaces(scale)))
   return clamped(stepped, scale.min, scale.max)
 }
+
+/** **A choice in a list, and the law a discrete jack converts by.** The count is what
+ * divides full scale, not the indices: `n` options get `n` bands of equal width, so a
+ * cable sweeping the hole dwells exactly as long on the first option as on any other.
+ *
+ * Reading `0` to `n - 1` as a `ControlScale` and rounding would not do that — it is the
+ * right law for a quantity, where the two ends are real values a slider has to land on,
+ * and it gives the first and last option half the width of the rest. A waveform list is
+ * not a quantity: there is no distance between `square` and `sawtooth` to preserve. */
+export function choiceIndexAtFullScale (choiceCount: number, fullScaleValue: number): number {
+  if (choiceCount <= 0) return 0
+  const progress = (clamped(fullScaleValue, FULL_SCALE_MINIMUM, FULL_SCALE_MAXIMUM) + 1) / 2
+  return Math.min(choiceCount - 1, Math.floor(progress * choiceCount))
+}
+
+/** **A whole-numbered quantity, and the other law a discrete jack converts by** — a
+ * partial count, a voice count, an octave. Here the scale *is* the parameter, so a cable
+ * is read through it exactly as the slider is and then lands on the same step: `min` and
+ * `max` are figures that have to be reachable, which is why the rounding is the one
+ * `steppedValue` already does rather than the equal bands above. */
+export function steppedValueAtFullScale (scale: ControlScale, fullScaleValue: number): number {
+  return steppedValue(scale, valueAtFullScale(scale, fullScaleValue))
+}
