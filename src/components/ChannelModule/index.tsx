@@ -1,6 +1,5 @@
 import { type JSX } from 'preact'
 import { useState } from 'preact/hooks'
-import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
   DEFAULT_STRIP_VOLUME_DECIBELS,
   MAX_STRIP_VOLUME_DECIBELS,
@@ -18,13 +17,16 @@ import {
 } from '../ParameterField/index.js'
 import { useDrivenControlValue } from '../../audio/index.js'
 import { ToggleField } from '../ToggleField/index.js'
-import { ControlPort, type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import {
+  ControlPort,
+  type ModuleFrameProps,
+  ModuleRow,
+  ModuleRowName,
+  SynthModule
+} from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
-import './styles.css'
-
-const c = clss('channel-module')
 
 type Settings = {
   volumeDecibels: number
@@ -97,34 +99,29 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
       },
       { id: 'input', name: 'input', accepts: ['signal'] }
     ]}>
-    <div className={c()}>
-      <div className={c('control')}>
-        <ControlPort portId={VOLUME_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setVolumeDisplay(toggledParameterDisplay(volumeDisplay))}>
-          volume
-        </button>
-        <ParameterField
-          controlScale={STRIP_VOLUME_SCALE}
-          value={volumeDecibels}
-          showsPositiveSign
-          display={volumeDisplay}
-          drivenValue={drivenVolume}
-          unsetSliderValue={DEFAULT_STRIP_VOLUME_DECIBELS}
-          onChanged={value => setVolumeDecibels(value ?? DEFAULT_STRIP_VOLUME_DECIBELS)}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId='mute' accepts={['numeric']} />
-        <span className={c('control-name')}>mute</span>
-        <ToggleField
-          isOn={isMuted}
-          isDriven={frameProps.isPortDriven('mute')}
-          onChanged={setIsMuted}
-        />
-      </div>
-    </div>
+    <ModuleRow>
+      <ControlPort portId={VOLUME_PORT_ID} accepts={['signal']} />
+      <ModuleRowName onClicked={() => setVolumeDisplay(toggledParameterDisplay(volumeDisplay))}>
+        volume
+      </ModuleRowName>
+      <ParameterField
+        controlScale={STRIP_VOLUME_SCALE}
+        value={volumeDecibels}
+        showsPositiveSign
+        display={volumeDisplay}
+        drivenValue={drivenVolume}
+        unsetSliderValue={DEFAULT_STRIP_VOLUME_DECIBELS}
+        onChanged={value => setVolumeDecibels(value ?? DEFAULT_STRIP_VOLUME_DECIBELS)}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId='mute' accepts={['numeric']} />
+      <ModuleRowName>mute</ModuleRowName>
+      <ToggleField
+        isOn={isMuted}
+        isDriven={frameProps.isPortDriven('mute')}
+        onChanged={setIsMuted}
+      />
+    </ModuleRow>
   </SynthModule>
 }

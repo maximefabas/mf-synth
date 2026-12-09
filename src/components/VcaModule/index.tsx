@@ -1,7 +1,6 @@
 import { type JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
-import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
   type ControlJack,
   createControlJack,
@@ -14,13 +13,16 @@ import {
   ParameterField,
   toggledParameterDisplay
 } from '../ParameterField/index.js'
-import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import {
+  type ModuleFrameProps,
+  ModuleRow,
+  ModuleRowName,
+  ModuleRowValue,
+  SynthModule
+} from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { type ControlScale } from '../../control-scale/index.js'
-import './styles.css'
-
-const c = clss('vca-module')
 
 const INPUT_PORT_ID = 'input'
 const GAIN_PORT_ID = 'gain'
@@ -122,11 +124,9 @@ export function VcaModule (frameProps: ModuleFrameProps): JSX.Element {
       },
       { id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] }
     ]}>
-    <div className={c()}>
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>passes</span>
-        <span className={c('value')}>{`${Math.round(gain * 100)}%`}</span>
-      </div>
-    </div>
+    <ModuleRow>
+      <ModuleRowName>passes</ModuleRowName>
+      <ModuleRowValue>{`${Math.round(gain * 100)}%`}</ModuleRowValue>
+    </ModuleRow>
   </SynthModule>
 }

@@ -1,7 +1,6 @@
 import { type JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
-import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
 import {
   registerModuleNumeric,
@@ -15,12 +14,15 @@ import {
   useExpressionProgram
 } from '../../expression/index.js'
 import { ExpressionEditor } from '../ExpressionEditor/index.js'
-import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import {
+  type ModuleFrameProps,
+  ModuleRow,
+  ModuleRowName,
+  ModuleRowValue,
+  SynthModule
+} from '../SynthModule/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { OUTPUT_PORT_ID } from '../../synth/index.js'
-import './styles.css'
-
-const c = clss('cv-to-numeric-module')
 
 const INPUT_PORT_ID = 'input'
 const SAMPLE_COUNT = 64
@@ -98,19 +100,17 @@ export function CvToNumericModule (frameProps: ModuleFrameProps): JSX.Element {
     title='CV -> Numeric'
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: 'value', signalKind: 'numeric' }] }]}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] }]}>
-    <div className={c()}>
-      <ExpressionEditor
-        state={expressionProgram}
-        inputDescription='the sampled voltage, -1 to 1'
-      />
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>out</span>
-        <span className={c('value')}>{value.toFixed(4)}</span>
-      </div>
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>in</span>
-        <span className={c('value')}>{sampledValue.toFixed(4)}</span>
-      </div>
-    </div>
+    <ExpressionEditor
+      state={expressionProgram}
+      inputDescription='the sampled voltage, -1 to 1'
+    />
+    <ModuleRow>
+      <ModuleRowName>out</ModuleRowName>
+      <ModuleRowValue>{value.toFixed(4)}</ModuleRowValue>
+    </ModuleRow>
+    <ModuleRow>
+      <ModuleRowName>in</ModuleRowName>
+      <ModuleRowValue>{sampledValue.toFixed(4)}</ModuleRowValue>
+    </ModuleRow>
   </SynthModule>
 }

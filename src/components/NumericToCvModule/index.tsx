@@ -23,7 +23,13 @@ import {
 } from '../../expression/index.js'
 import { ChoiceField } from '../ChoiceField/index.js'
 import { ExpressionEditor } from '../ExpressionEditor/index.js'
-import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import {
+  type ModuleFrameProps,
+  ModuleRow,
+  ModuleRowName,
+  ModuleRowValue,
+  SynthModule
+} from '../SynthModule/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import './styles.css'
@@ -108,33 +114,31 @@ export function NumericToCvModule (frameProps: ModuleFrameProps): JSX.Element {
     title='Numeric -> CV'
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] }]}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['numeric'] }]}>
-    <div className={c()}>
-      <ExpressionEditor
-        state={expressionProgram}
-        inputDescription='the number arriving'
+    <ExpressionEditor
+      state={expressionProgram}
+      inputDescription='the number arriving'
+    />
+    <ModuleRow>
+      <ModuleRowName>ceiling</ModuleRowName>
+      <ChoiceField
+        value={ceilingKind}
+        options={CLIPPING_CURVE_KINDS}
+        isDriven={false}
+        onChanged={chosen => { if (isClippingCurveKind(chosen)) setCeilingKind(chosen) }}
       />
-      <div className={c('control')}>
-        <span className={c('reading-name')}>ceiling</span>
-        <ChoiceField
-          value={ceilingKind}
-          options={CLIPPING_CURVE_KINDS}
-          isDriven={false}
-          onChanged={chosen => { if (isClippingCurveKind(chosen)) setCeilingKind(chosen) }}
-        />
-      </div>
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>out</span>
-        <span className={c('value', { refused: isRefusing })}>
-          {value === null ? '--' : emittedValue.toFixed(4)}
-        </span>
-        <span className={c('note')}>
-          {isRefusing ? 'held' : isClipping ? 'clipped' : ''}
-        </span>
-      </div>
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>in</span>
-        <span className={c('value')}>{value === null ? '--' : value.toFixed(4)}</span>
-      </div>
-    </div>
+    </ModuleRow>
+    <ModuleRow>
+      <ModuleRowName>out</ModuleRowName>
+      <ModuleRowValue isRefused={isRefusing}>
+        {value === null ? '--' : emittedValue.toFixed(4)}
+      </ModuleRowValue>
+      <span className={c('note')}>
+        {isRefusing ? 'held' : isClipping ? 'clipped' : ''}
+      </span>
+    </ModuleRow>
+    <ModuleRow>
+      <ModuleRowName>in</ModuleRowName>
+      <ModuleRowValue>{value === null ? '--' : value.toFixed(4)}</ModuleRowValue>
+    </ModuleRow>
   </SynthModule>
 }

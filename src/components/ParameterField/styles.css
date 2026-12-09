@@ -1,7 +1,6 @@
-/* `min-height` and not `height`: what holds the row open is this box, so a slider, a
-   number field and the track that replaces either under a cable all leave the row the
-   same height — a row that shrank would move every module below it, and the cables with
-   it. Everything inside is centred in it rather than carrying a height of its own. */
+/* The row around it holds the height; this one fills it. A slider, a number field and
+   the track that replaces either under a cable all stand in the same box, centred in it,
+   so swapping one for another moves nothing. */
 .parameter-field {
   flex-grow: 1;
   flex-shrink: 1;
@@ -16,9 +15,8 @@
    for the other. `border-box` so a number field's border and padding stay inside it.
 
    The margin is what the height alone did not buy: a browser's own stylesheet gives
-   `input[type="range"]` a 2px margin all round and nothing else in this row one, so the
-   slider stood 4px taller than the number field and than the gauge that replaces either
-   — and a module of a dozen rows visibly shrank as cables went in. */
+   `input[type="range"]` a 2px margin all round and nothing else here one, so the slider
+   stood 4px taller than the number field and than the gauge that replaces either. */
 .parameter-field__input {
   flex-grow: 1;
   flex-shrink: 1;

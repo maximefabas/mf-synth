@@ -1,7 +1,6 @@
 import { type JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
-import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
   createGateJack,
   createSampledControlJack,
@@ -23,14 +22,14 @@ import {
 import {
   ControlPort,
   type ModuleFrameProps,
+  ModuleRow,
+  ModuleRowName,
+  ModuleRowValue,
   SynthModule
 } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { type ControlScale } from '../../control-scale/index.js'
-import './styles.css'
-
-const c = clss('envelope-module')
 
 const GATE_PORT_ID = 'gate'
 
@@ -224,79 +223,65 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
     title='Envelope'
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] }]}
     inPorts={[{ id: GATE_PORT_ID, name: 'gate', accepts: ['signal', 'note-stream'] }]}>
-    <div className={c()}>
-      <div className={c('control')}>
-        <ControlPort portId={ATTACK_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setAttackDisplay(toggledParameterDisplay(attackDisplay))}>
-          attack
-        </button>
-        <ParameterField
-          controlScale={STAGE_SCALE}
-          value={attackSeconds}
-          display={attackDisplay}
-          drivenValue={drivenAttack}
-          unsetSliderValue={DEFAULT_ATTACK_SECONDS}
-          onChanged={value => setAttackSeconds(value ?? DEFAULT_ATTACK_SECONDS)}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId={DECAY_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setDecayDisplay(toggledParameterDisplay(decayDisplay))}>
-          decay
-        </button>
-        <ParameterField
-          controlScale={STAGE_SCALE}
-          value={decaySeconds}
-          display={decayDisplay}
-          drivenValue={drivenDecay}
-          unsetSliderValue={DEFAULT_DECAY_SECONDS}
-          onChanged={value => setDecaySeconds(value ?? DEFAULT_DECAY_SECONDS)}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId={SUSTAIN_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setSustainDisplay(toggledParameterDisplay(sustainDisplay))}>
-          sustain
-        </button>
-        <ParameterField
-          controlScale={SUSTAIN_SCALE}
-          value={sustain}
-          display={sustainDisplay}
-          drivenValue={drivenSustain}
-          unsetSliderValue={DEFAULT_SUSTAIN}
-          onChanged={value => setSustain(value ?? DEFAULT_SUSTAIN)}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId={RELEASE_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setReleaseDisplay(toggledParameterDisplay(releaseDisplay))}>
-          release
-        </button>
-        <ParameterField
-          controlScale={STAGE_SCALE}
-          value={releaseSeconds}
-          display={releaseDisplay}
-          drivenValue={drivenRelease}
-          unsetSliderValue={DEFAULT_RELEASE_SECONDS}
-          onChanged={value => setReleaseSeconds(value ?? DEFAULT_RELEASE_SECONDS)}
-        />
-      </div>
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>gate</span>
-        <span className={c('value')}>{isOpen ? 'open' : 'closed'}</span>
-      </div>
-    </div>
+    <ModuleRow>
+      <ControlPort portId={ATTACK_PORT_ID} accepts={['signal']} />
+      <ModuleRowName onClicked={() => setAttackDisplay(toggledParameterDisplay(attackDisplay))}>
+        attack
+      </ModuleRowName>
+      <ParameterField
+        controlScale={STAGE_SCALE}
+        value={attackSeconds}
+        display={attackDisplay}
+        drivenValue={drivenAttack}
+        unsetSliderValue={DEFAULT_ATTACK_SECONDS}
+        onChanged={value => setAttackSeconds(value ?? DEFAULT_ATTACK_SECONDS)}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId={DECAY_PORT_ID} accepts={['signal']} />
+      <ModuleRowName onClicked={() => setDecayDisplay(toggledParameterDisplay(decayDisplay))}>
+        decay
+      </ModuleRowName>
+      <ParameterField
+        controlScale={STAGE_SCALE}
+        value={decaySeconds}
+        display={decayDisplay}
+        drivenValue={drivenDecay}
+        unsetSliderValue={DEFAULT_DECAY_SECONDS}
+        onChanged={value => setDecaySeconds(value ?? DEFAULT_DECAY_SECONDS)}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId={SUSTAIN_PORT_ID} accepts={['signal']} />
+      <ModuleRowName onClicked={() => setSustainDisplay(toggledParameterDisplay(sustainDisplay))}>
+        sustain
+      </ModuleRowName>
+      <ParameterField
+        controlScale={SUSTAIN_SCALE}
+        value={sustain}
+        display={sustainDisplay}
+        drivenValue={drivenSustain}
+        unsetSliderValue={DEFAULT_SUSTAIN}
+        onChanged={value => setSustain(value ?? DEFAULT_SUSTAIN)}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId={RELEASE_PORT_ID} accepts={['signal']} />
+      <ModuleRowName onClicked={() => setReleaseDisplay(toggledParameterDisplay(releaseDisplay))}>
+        release
+      </ModuleRowName>
+      <ParameterField
+        controlScale={STAGE_SCALE}
+        value={releaseSeconds}
+        display={releaseDisplay}
+        drivenValue={drivenRelease}
+        unsetSliderValue={DEFAULT_RELEASE_SECONDS}
+        onChanged={value => setReleaseSeconds(value ?? DEFAULT_RELEASE_SECONDS)}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ModuleRowName>gate</ModuleRowName>
+      <ModuleRowValue>{isOpen ? 'open' : 'closed'}</ModuleRowValue>
+    </ModuleRow>
   </SynthModule>
 }

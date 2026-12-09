@@ -1,42 +1,6 @@
-.numeric-to-cv-module {
-  display: flex;
-  flex-direction: column;
-  row-gap: 4px;
-}
-
-.numeric-to-cv-module__reading {
-  display: flex;
-  align-items: center;
-  column-gap: 4px;
-}
-
-.numeric-to-cv-module__reading-name {
-  flex-grow: 0;
-  flex-shrink: 0;
-  min-width: 8ch;
-}
-
-.numeric-to-cv-module__value {
-  flex-grow: 1;
-  flex-shrink: 1;
-  min-width: 0;
-  text-align: right;
-}
-
-.numeric-to-cv-module__control {
-  display: flex;
-  align-items: center;
-  column-gap: 4px;
-  min-height: var(--control-height);
-}
-
+/* Whether the ceiling was reached, or the formula gave something arithmetic cannot
+   answer for — said beside the figure rather than in place of it. */
 .numeric-to-cv-module__note {
   flex-grow: 0;
   flex-shrink: 0;
-}
-
-/* A value arithmetic could not answer for, so the signal kept what it had. The same
-   color an unparseable formula takes, being the same kind of refusal. */
-.numeric-to-cv-module__value.numeric-to-cv-module__value--refused {
-  color: var(--cable-numeric-color);
 }

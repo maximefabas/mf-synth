@@ -1,6 +1,5 @@
 import { type JSX } from 'preact'
 import { useEffect } from 'preact/hooks'
-import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
   type ExpressionProgram,
   IDENTITY_EXPRESSION_PROGRAM,
@@ -14,12 +13,15 @@ import {
   useNumericEmitter,
   useNumericInput
 } from '../../numeric/index.js'
-import { type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import {
+  type ModuleFrameProps,
+  ModuleRow,
+  ModuleRowName,
+  ModuleRowValue,
+  SynthModule
+} from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
-import './styles.css'
-
-const c = clss('math-module')
 
 const INPUT_PORT_ID = 'input'
 
@@ -65,21 +67,19 @@ export function MathModule (frameProps: ModuleFrameProps): JSX.Element {
     title='Math'
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: 'value', signalKind: 'numeric' }] }]}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['numeric'] }]}>
-    <div className={c()}>
-      <ExpressionEditor
-        state={expressionProgram}
-        inputDescription='the number arriving'
-      />
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>out</span>
-        <span className={c('value')}>
-          {!isResultValid ? 'does not parse' : result === null ? '--' : result.toFixed(4)}
-        </span>
-      </div>
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>in</span>
-        <span className={c('value')}>{value === null ? '--' : value.toFixed(4)}</span>
-      </div>
-    </div>
+    <ExpressionEditor
+      state={expressionProgram}
+      inputDescription='the number arriving'
+    />
+    <ModuleRow>
+      <ModuleRowName>out</ModuleRowName>
+      <ModuleRowValue>
+        {!isResultValid ? 'does not parse' : result === null ? '--' : result.toFixed(4)}
+      </ModuleRowValue>
+    </ModuleRow>
+    <ModuleRow>
+      <ModuleRowName>in</ModuleRowName>
+      <ModuleRowValue>{value === null ? '--' : value.toFixed(4)}</ModuleRowValue>
+    </ModuleRow>
   </SynthModule>
 }

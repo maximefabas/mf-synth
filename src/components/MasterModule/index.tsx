@@ -1,6 +1,5 @@
 import { type JSX } from 'preact'
 import { useState } from 'preact/hooks'
-import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { useDrivenControlValue } from '../../audio/index.js'
 import {
   BALANCE_PORT_ID,
@@ -20,12 +19,15 @@ import {
   toggledParameterDisplay
 } from '../ParameterField/index.js'
 import { ToggleField } from '../ToggleField/index.js'
-import { ControlPort, type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
+import {
+  ControlPort,
+  type ModuleFrameProps,
+  ModuleRow,
+  ModuleRowName,
+  SynthModule
+} from '../SynthModule/index.js'
 import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
-import './styles.css'
-
-const c = clss('master-module')
 
 // [WIP] The last brick before the speakers: this is the module that will hold
 // `Tone.getDestination()`, and the only one whose output leaves the patch. Nothing
@@ -76,67 +78,59 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
     title='Master'
     outBands={[]}
     inPorts={[{ id: 'input', name: 'input', accepts: ['signal'] }]}>
-    <div className={c()}>
-      <div className={c('control')}>
-        <ControlPort portId={VOLUME_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setVolumeDisplay(toggledParameterDisplay(volumeDisplay))}>
-          volume
-        </button>
-        <ParameterField
-          controlScale={STRIP_VOLUME_SCALE}
-          value={volumeDecibels}
-          showsPositiveSign
-          display={volumeDisplay}
-          drivenValue={drivenVolume}
-          unsetSliderValue={DEFAULT_STRIP_VOLUME_DECIBELS}
-          onChanged={value => setVolumeDecibels(value ?? DEFAULT_STRIP_VOLUME_DECIBELS)}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId={BALANCE_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setBalanceDisplay(toggledParameterDisplay(balanceDisplay))}>
-          balance
-        </button>
-        <ParameterField
-          controlScale={BALANCE_SCALE}
-          value={balance}
-          showsPositiveSign
-          display={balanceDisplay}
-          drivenValue={drivenBalance}
-          unsetSliderValue={DEFAULT_BALANCE}
-          onChanged={value => setBalance(value ?? DEFAULT_BALANCE)}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId='mute' accepts={['numeric']} />
-        <span className={c('control-name')}>mute</span>
-        <ToggleField
-          isOn={isMuted}
-          isDriven={frameProps.isPortDriven('mute')}
-          onChanged={setIsMuted}
-        />
-      </div>
-      {/* A browser keeps a page silent until someone has touched it, so this reads
-          `suspended` until the first press anywhere on the artboard. */}
-      <label className={c('control')}>
-        <span className={c('control-name')}>audio</span>
-        <span>{contextState}</span>
-      </label>
-      {/* The master has no out band to hang a meter from, so its own goes here. */}
-      <div className={c('control')}>
-        <span className={c('control-name')}>out</span>
-        <LevelMeter
-          channelDecibels={channelDecibels}
-          minDecibels={MIN_STRIP_VOLUME_DECIBELS}
-          maxDecibels={MAX_STRIP_VOLUME_DECIBELS}
-        />
-      </div>
-    </div>
+    <ModuleRow>
+      <ControlPort portId={VOLUME_PORT_ID} accepts={['signal']} />
+      <ModuleRowName onClicked={() => setVolumeDisplay(toggledParameterDisplay(volumeDisplay))}>
+        volume
+      </ModuleRowName>
+      <ParameterField
+        controlScale={STRIP_VOLUME_SCALE}
+        value={volumeDecibels}
+        showsPositiveSign
+        display={volumeDisplay}
+        drivenValue={drivenVolume}
+        unsetSliderValue={DEFAULT_STRIP_VOLUME_DECIBELS}
+        onChanged={value => setVolumeDecibels(value ?? DEFAULT_STRIP_VOLUME_DECIBELS)}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId={BALANCE_PORT_ID} accepts={['signal']} />
+      <ModuleRowName onClicked={() => setBalanceDisplay(toggledParameterDisplay(balanceDisplay))}>
+        balance
+      </ModuleRowName>
+      <ParameterField
+        controlScale={BALANCE_SCALE}
+        value={balance}
+        showsPositiveSign
+        display={balanceDisplay}
+        drivenValue={drivenBalance}
+        unsetSliderValue={DEFAULT_BALANCE}
+        onChanged={value => setBalance(value ?? DEFAULT_BALANCE)}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId='mute' accepts={['numeric']} />
+      <ModuleRowName>mute</ModuleRowName>
+      <ToggleField
+        isOn={isMuted}
+        isDriven={frameProps.isPortDriven('mute')}
+        onChanged={setIsMuted}
+      />
+    </ModuleRow>
+    {/* A browser keeps a page silent until someone has touched it, so this reads
+        `suspended` until the first press anywhere on the artboard. */}
+    <ModuleRow>
+      <ModuleRowName>audio</ModuleRowName>
+      <span>{contextState}</span>
+    </ModuleRow>
+    {/* The master has no out band to hang a meter from, so its own goes here. */}
+    <ModuleRow>
+      <ModuleRowName>out</ModuleRowName>
+      <LevelMeter
+        channelDecibels={channelDecibels}
+        minDecibels={MIN_STRIP_VOLUME_DECIBELS}
+        maxDecibels={MAX_STRIP_VOLUME_DECIBELS}
+      />
+    </ModuleRow>
   </SynthModule>
 }

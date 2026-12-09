@@ -18,6 +18,8 @@ import {
   type ModuleFrameProps,
   type ModuleInPort,
   type ModuleOutBand,
+  ModuleRow,
+  ModuleRowName,
   SynthModule
 } from '../SynthModule/index.js'
 import {
@@ -218,82 +220,72 @@ export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
     title='Poly VCO'
     outBands={outBands}
     inPorts={inPorts}>
-    <div className={c()}>
-      <label className={c('control')}>
-        <span className={c('control-name')}>type</span>
-        <select
-          value={oscillatorType}
-          onChange={e => {
-            const chosen = e.currentTarget.value
-            if (isOscillatorTypeChoice(chosen)) setOscillatorType(chosen)
-          }}>
-          {OSCILLATOR_TYPE_CHOICES.map(candidateType => <option
-            key={candidateType}
-            value={candidateType}>
-            {candidateType}
-          </option>)}
-        </select>
-      </label>
-      {oscillatorType !== 'custom' && <div className={c('control')}>
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setPartialCountDisplay(toggledParameterDisplay(partialCountDisplay))}>
-          partials
-        </button>
-        <ParameterField
-          controlScale={PARTIAL_COUNT_SCALE}
-          value={partialCount}
-          display={partialCountDisplay}
-          unsetSliderValue={DEFAULT_PARTIAL_COUNT}
-          onChanged={value => setPartialCount(value ?? DEFAULT_PARTIAL_COUNT)}
-        />
-        <span className={c('control-hint')}>{partialCount === 0 ? 'all' : ''}</span>
-      </div>}
-      {oscillatorType === 'custom' && <label className={c('control')}>
-        <span className={c('control-name')}>partials</span>
-        <input
-          className={c('control-wide-field')}
-          type='text'
-          value={partials}
-          onInput={e => setPartials(e.currentTarget.value)}
-        />
-      </label>}
-      <div className={c('control')}>
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setPhaseDisplay(toggledParameterDisplay(phaseDisplay))}>
-          phase
-        </button>
-        <ParameterField
-          controlScale={PHASE_SCALE}
-          value={phaseDegrees}
-          display={phaseDisplay}
-          unsetSliderValue={DEFAULT_PHASE_DEGREES}
-          onChanged={value => setPhaseDegrees(value ?? DEFAULT_PHASE_DEGREES)}
-        />
-      </div>
-      <div className={c('control')}>
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setDetuneDisplay(toggledParameterDisplay(detuneDisplay))}>
-          detune
-        </button>
-        <ParameterField
-          controlScale={DETUNE_SCALE}
-          value={detuneCents}
-          showsPositiveSign
-          display={detuneDisplay}
-          unsetSliderValue={0}
-          onChanged={setDetuneCents}
-        />
-      </div>
-      <div className={c('control')}>
-        <span className={c('control-name')}>voices</span>
-        <span>{drivenFrequencies.filter(isDriven => isDriven).length}</span>
-      </div>
-    </div>
+    <ModuleRow labelsItsField>
+      <ModuleRowName>type</ModuleRowName>
+      <select
+        value={oscillatorType}
+        onChange={e => {
+          const chosen = e.currentTarget.value
+          if (isOscillatorTypeChoice(chosen)) setOscillatorType(chosen)
+        }}>
+        {OSCILLATOR_TYPE_CHOICES.map(candidateType => <option
+          key={candidateType}
+          value={candidateType}>
+          {candidateType}
+        </option>)}
+      </select>
+    </ModuleRow>
+    {oscillatorType !== 'custom' && <ModuleRow>
+      <ModuleRowName
+        onClicked={() => setPartialCountDisplay(toggledParameterDisplay(partialCountDisplay))}>
+        partials
+      </ModuleRowName>
+      <ParameterField
+        controlScale={PARTIAL_COUNT_SCALE}
+        value={partialCount}
+        display={partialCountDisplay}
+        unsetSliderValue={DEFAULT_PARTIAL_COUNT}
+        onChanged={value => setPartialCount(value ?? DEFAULT_PARTIAL_COUNT)}
+      />
+      <span className={c('partials-hint')}>{partialCount === 0 ? 'all' : ''}</span>
+    </ModuleRow>}
+    {oscillatorType === 'custom' && <ModuleRow labelsItsField>
+      <ModuleRowName>partials</ModuleRowName>
+      <input
+        className={c('partials-field')}
+        type='text'
+        value={partials}
+        onInput={e => setPartials(e.currentTarget.value)}
+      />
+    </ModuleRow>}
+    <ModuleRow>
+      <ModuleRowName onClicked={() => setPhaseDisplay(toggledParameterDisplay(phaseDisplay))}>
+        phase
+      </ModuleRowName>
+      <ParameterField
+        controlScale={PHASE_SCALE}
+        value={phaseDegrees}
+        display={phaseDisplay}
+        unsetSliderValue={DEFAULT_PHASE_DEGREES}
+        onChanged={value => setPhaseDegrees(value ?? DEFAULT_PHASE_DEGREES)}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ModuleRowName onClicked={() => setDetuneDisplay(toggledParameterDisplay(detuneDisplay))}>
+        detune
+      </ModuleRowName>
+      <ParameterField
+        controlScale={DETUNE_SCALE}
+        value={detuneCents}
+        showsPositiveSign
+        display={detuneDisplay}
+        unsetSliderValue={0}
+        onChanged={setDetuneCents}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ModuleRowName>voices</ModuleRowName>
+      <span>{drivenFrequencies.filter(isDriven => isDriven).length}</span>
+    </ModuleRow>
   </SynthModule>
 }

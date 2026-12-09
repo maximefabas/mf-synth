@@ -1,7 +1,6 @@
 import { type JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
-import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
   type ControlJack,
   createControlJack,
@@ -29,14 +28,13 @@ import { ChoiceField } from '../ChoiceField/index.js'
 import {
   ControlPort,
   type ModuleFrameProps,
+  ModuleRow,
+  ModuleRowName,
   SynthModule
 } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { type ControlScale } from '../../control-scale/index.js'
-import './styles.css'
-
-const c = clss('clipper-module')
 
 const INPUT_PORT_ID = 'input'
 const DRIVE_PORT_ID = 'drive'
@@ -186,29 +184,27 @@ export function ClipperModule (frameProps: ModuleFrameProps): JSX.Element {
       },
       { id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] }
     ]}>
-    <div className={c()}>
-      <div className={c('control')}>
-        <ControlPort portId={CURVE_PORT_ID} accepts={['signal']} />
-        <span className={c('control-name')}>curve</span>
-        <ChoiceField
-          value={curveKind}
-          options={CLIPPING_CURVE_KINDS}
-          isDriven={frameProps.isPortDriven(CURVE_PORT_ID)}
-          drivenValue={drivenCurveKind}
-          onChanged={chosen => { if (isClippingCurveKind(chosen)) setCurveKind(chosen) }}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId={OVERSAMPLING_PORT_ID} accepts={['signal']} />
-        <span className={c('control-name')}>oversampling</span>
-        <ChoiceField
-          value={oversampling}
-          options={OVERSAMPLINGS}
-          isDriven={frameProps.isPortDriven(OVERSAMPLING_PORT_ID)}
-          drivenValue={drivenOversampling}
-          onChanged={chosen => { if (isOversampling(chosen)) setOversampling(chosen) }}
-        />
-      </div>
-    </div>
+    <ModuleRow>
+      <ControlPort portId={CURVE_PORT_ID} accepts={['signal']} />
+      <ModuleRowName>curve</ModuleRowName>
+      <ChoiceField
+        value={curveKind}
+        options={CLIPPING_CURVE_KINDS}
+        isDriven={frameProps.isPortDriven(CURVE_PORT_ID)}
+        drivenValue={drivenCurveKind}
+        onChanged={chosen => { if (isClippingCurveKind(chosen)) setCurveKind(chosen) }}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId={OVERSAMPLING_PORT_ID} accepts={['signal']} />
+      <ModuleRowName>oversampling</ModuleRowName>
+      <ChoiceField
+        value={oversampling}
+        options={OVERSAMPLINGS}
+        isDriven={frameProps.isPortDriven(OVERSAMPLING_PORT_ID)}
+        drivenValue={drivenOversampling}
+        onChanged={chosen => { if (isOversampling(chosen)) setOversampling(chosen) }}
+      />
+    </ModuleRow>
   </SynthModule>
 }

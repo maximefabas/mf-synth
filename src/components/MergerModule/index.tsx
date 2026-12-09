@@ -1,7 +1,6 @@
 import { type JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
-import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
 import { clippingCurve } from '../../clipping/index.js'
 import {
@@ -12,14 +11,13 @@ import {
 import {
   type ModuleFrameProps,
   type ModuleInPort,
+  ModuleRow,
+  ModuleRowName,
   SynthModule
 } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { type ControlScale } from '../../control-scale/index.js'
-import './styles.css'
-
-const c = clss('merger-module')
 
 const MIN_LEVEL = 0
 const MAX_LEVEL = 1
@@ -149,11 +147,9 @@ export function MergerModule (frameProps: ModuleFrameProps): JSX.Element {
     title='Merger'
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] }]}
     inPorts={inPorts}>
-    <div className={c()}>
-      <div className={c('reading')}>
-        <span className={c('reading-name')}>summing</span>
-        <span>{drivenInputs.filter(isDriven => isDriven).length}</span>
-      </div>
-    </div>
+    <ModuleRow>
+      <ModuleRowName>summing</ModuleRowName>
+      <span>{drivenInputs.filter(isDriven => isDriven).length}</span>
+    </ModuleRow>
   </SynthModule>
 }

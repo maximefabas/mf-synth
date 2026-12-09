@@ -22,6 +22,8 @@ import { ChoiceField } from '../ChoiceField/index.js'
 import {
   ControlPort,
   type ModuleFrameProps,
+  ModuleRow,
+  ModuleRowName,
   SynthModule
 } from '../SynthModule/index.js'
 import type { ToneOscillatorType } from 'tone'
@@ -319,100 +321,87 @@ export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
         />
       }
     ]}>
-    <div className={c()}>
-      <div className={c('control')}>
-        <ControlPort portId={TYPE_PORT_ID} accepts={['signal']} />
-        <span className={c('control-name')}>type</span>
-        <ChoiceField
-          value={oscillatorType}
-          options={OSCILLATOR_TYPE_CHOICES}
-          isDriven={frameProps.isPortDriven(TYPE_PORT_ID)}
-          drivenValue={drivenOscillatorType}
-          onChanged={chosen => { if (isOscillatorTypeChoice(chosen)) setOscillatorType(chosen) }}
-        />
-      </div>
-      {/* `custom` reads its shape off the `partials` text instead of a count, so the
-          count's row — and the hole in it — belong to the waveform in use, cable or not. */}
-      {oscillatorTypeInUse !== 'custom' && <div className={c('control')}>
-        <ControlPort portId={PARTIALS_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setPartialCountDisplay(toggledParameterDisplay(partialCountDisplay))}>
-          partials
-        </button>
-        <ParameterField
-          controlScale={PARTIAL_COUNT_SCALE}
-          value={partialCount}
-          display={partialCountDisplay}
-          drivenValue={drivenPartialCount}
-          unsetSliderValue={DEFAULT_PARTIAL_COUNT}
-          onChanged={value => setPartialCount(value ?? DEFAULT_PARTIAL_COUNT)}
-        />
-        <span className={c('control-hint')}>{partialCountInUse === 0 ? 'all' : ''}</span>
-      </div>}
-      {oscillatorTypeInUse === 'custom' && <label className={c('control')}>
-        <span className={c('control-name')}>partials</span>
-        <input
-          className={c('control-wide-field')}
-          type='text'
-          value={partials}
-          onInput={e => setPartials(e.currentTarget.value)}
-        />
-      </label>}
-      <div className={c('control')}>
-        <ControlPort portId={COARSE_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setCoarseDisplay(toggledParameterDisplay(coarseDisplay))}>
-          coarse
-        </button>
-        <ParameterField
-          controlScale={COARSE_SCALE}
-          value={coarseSemitones}
-          showsPositiveSign
-          display={coarseDisplay}
-          drivenValue={drivenCoarse}
-          unsetSliderValue={DEFAULT_COARSE_SEMITONES}
-          onChanged={value => setCoarseSemitones(value ?? DEFAULT_COARSE_SEMITONES)}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId={FINE_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setFineDisplay(toggledParameterDisplay(fineDisplay))}>
-          fine
-        </button>
-        <ParameterField
-          controlScale={FINE_SCALE}
-          value={detuneCents}
-          showsPositiveSign
-          display={fineDisplay}
-          drivenValue={drivenFine}
-          unsetSliderValue={0}
-          onChanged={setDetuneCents}
-        />
-      </div>
-      <div className={c('control')}>
-        <ControlPort portId={PHASE_PORT_ID} accepts={['signal']} />
-        <button
-          className={c('control-name', 'toggle')}
-          type='button'
-          onClick={() => setPhaseDisplay(toggledParameterDisplay(phaseDisplay))}>
-          phase
-        </button>
-        <ParameterField
-          controlScale={PHASE_SCALE}
-          value={phaseDegrees}
-          display={phaseDisplay}
-          drivenValue={drivenPhase}
-          unsetSliderValue={DEFAULT_PHASE_DEGREES}
-          onChanged={value => setPhaseDegrees(value ?? DEFAULT_PHASE_DEGREES)}
-        />
-      </div>
-    </div>
+    <ModuleRow>
+      <ControlPort portId={TYPE_PORT_ID} accepts={['signal']} />
+      <ModuleRowName>type</ModuleRowName>
+      <ChoiceField
+        value={oscillatorType}
+        options={OSCILLATOR_TYPE_CHOICES}
+        isDriven={frameProps.isPortDriven(TYPE_PORT_ID)}
+        drivenValue={drivenOscillatorType}
+        onChanged={chosen => { if (isOscillatorTypeChoice(chosen)) setOscillatorType(chosen) }}
+      />
+    </ModuleRow>
+    {/* `custom` reads its shape off the `partials` text instead of a count, so the
+        count's row — and the hole in it — belong to the waveform in use, cable or not. */}
+    {oscillatorTypeInUse !== 'custom' && <ModuleRow>
+      <ControlPort portId={PARTIALS_PORT_ID} accepts={['signal']} />
+      <ModuleRowName
+        onClicked={() => setPartialCountDisplay(toggledParameterDisplay(partialCountDisplay))}>
+        partials
+      </ModuleRowName>
+      <ParameterField
+        controlScale={PARTIAL_COUNT_SCALE}
+        value={partialCount}
+        display={partialCountDisplay}
+        drivenValue={drivenPartialCount}
+        unsetSliderValue={DEFAULT_PARTIAL_COUNT}
+        onChanged={value => setPartialCount(value ?? DEFAULT_PARTIAL_COUNT)}
+      />
+      <span className={c('partials-hint')}>{partialCountInUse === 0 ? 'all' : ''}</span>
+    </ModuleRow>}
+    {oscillatorTypeInUse === 'custom' && <ModuleRow labelsItsField>
+      <ModuleRowName>partials</ModuleRowName>
+      <input
+        className={c('partials-field')}
+        type='text'
+        value={partials}
+        onInput={e => setPartials(e.currentTarget.value)}
+      />
+    </ModuleRow>}
+    <ModuleRow>
+      <ControlPort portId={COARSE_PORT_ID} accepts={['signal']} />
+      <ModuleRowName onClicked={() => setCoarseDisplay(toggledParameterDisplay(coarseDisplay))}>
+        coarse
+      </ModuleRowName>
+      <ParameterField
+        controlScale={COARSE_SCALE}
+        value={coarseSemitones}
+        showsPositiveSign
+        display={coarseDisplay}
+        drivenValue={drivenCoarse}
+        unsetSliderValue={DEFAULT_COARSE_SEMITONES}
+        onChanged={value => setCoarseSemitones(value ?? DEFAULT_COARSE_SEMITONES)}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId={FINE_PORT_ID} accepts={['signal']} />
+      <ModuleRowName onClicked={() => setFineDisplay(toggledParameterDisplay(fineDisplay))}>
+        fine
+      </ModuleRowName>
+      <ParameterField
+        controlScale={FINE_SCALE}
+        value={detuneCents}
+        showsPositiveSign
+        display={fineDisplay}
+        drivenValue={drivenFine}
+        unsetSliderValue={0}
+        onChanged={setDetuneCents}
+      />
+    </ModuleRow>
+    <ModuleRow>
+      <ControlPort portId={PHASE_PORT_ID} accepts={['signal']} />
+      <ModuleRowName onClicked={() => setPhaseDisplay(toggledParameterDisplay(phaseDisplay))}>
+        phase
+      </ModuleRowName>
+      <ParameterField
+        controlScale={PHASE_SCALE}
+        value={phaseDegrees}
+        display={phaseDisplay}
+        drivenValue={drivenPhase}
+        unsetSliderValue={DEFAULT_PHASE_DEGREES}
+        onChanged={value => setPhaseDegrees(value ?? DEFAULT_PHASE_DEGREES)}
+      />
+    </ModuleRow>
   </SynthModule>
 }

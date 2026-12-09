@@ -1,7 +1,6 @@
 import { type JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
-import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
 import {
   type ParameterDisplay,
@@ -11,13 +10,12 @@ import {
 import {
   type ModuleFrameProps,
   type ModuleOutBand,
+  ModuleRow,
+  ModuleRowName,
   SynthModule
 } from '../SynthModule/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { type ControlScale } from '../../control-scale/index.js'
-import './styles.css'
-
-const c = clss('splitter-module')
 
 const INPUT_PORT_ID = 'input'
 
@@ -130,16 +128,11 @@ export function SplitterModule (frameProps: ModuleFrameProps): JSX.Element {
     title='Splitter'
     outBands={outBands}
     inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] }]}>
-    <div className={c()}>
-      <div className={c('reading')}>
-        <button
-          className={c('reading-name', 'toggle')}
-          type='button'
-          onClick={() => setLevelDisplay(toggledParameterDisplay(levelDisplay))}>
-          levels
-        </button>
-        <span>{cabledOutputs.filter(isCabled => isCabled).length} in use</span>
-      </div>
-    </div>
+    <ModuleRow>
+      <ModuleRowName onClicked={() => setLevelDisplay(toggledParameterDisplay(levelDisplay))}>
+        levels
+      </ModuleRowName>
+      <span>{cabledOutputs.filter(isCabled => isCabled).length} in use</span>
+    </ModuleRow>
   </SynthModule>
 }
