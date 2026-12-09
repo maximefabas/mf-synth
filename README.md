@@ -64,6 +64,11 @@ would break the moment the link does.
 - `src/styles.css` is one rule on `body`: no margin, so the keyboard reaches the edges,
   and `monospace` as the base family. There is no token bank and no theme here — the CSS
   is what makes a piano a piano and nothing more.
+- `src/gate-detector/` is **a second bundle and not an import**: it runs in an
+  `AudioWorkletGlobalScope` rather than in the page, so `scripts/build-src` gives it an
+  entry point of its own and it lands at `dist/gate-detector.js`, which `audio/` hands to
+  `addAudioWorkletModule`. `src/gate/` is the law it reads, and imports nothing so that
+  the worklet's bundle stays a kilobyte rather than all of Tone.
 - `scripts/` holds the build, typechecked by `scripts/tsconfig.json` and emitted beside
   its source as `.js` — which is why `scripts/**/*.js` is ignored.
 - Components come from `@mxfb/tools`, written against React and run under Preact through
@@ -216,25 +221,26 @@ time.
 the same key — which is the modular reading, two devices listening to one input, rather
 than a bug.
 
-### Two kinds of cable
+### A voice is voltages
 
-Tone carries **signals** through `connect()` and **note events** through method calls —
-`triggerAttack` / `triggerRelease`. They are not the same substance, and there is no
-`connect()` for the second. `SignalKind` is where the patchboard tells them apart, and
-`canConnect` refuses the crossings.
+In hardware a keyboard emits CV and Gate as real voltages, and the cable to a VCO's
+1V/oct input is a genuine patch. **The keyboard takes exactly that route**: `pitch`,
+`gate` and `velocity` are three control voltages on three jacks, patched separately —
+which is also what makes polyphony N copies of the whole chain rather than one box.
 
-In hardware the distinction does not exist — a keyboard emits CV and Gate as real
-voltages, and the cable to a VCO's 1V/oct input is a genuine patch. **The keyboard takes
-the same route**: its `pitch` is a control voltage and connects into the `VCO` as any
-signal would, its `gate` is an event and waits for an envelope. Both halves of one voice,
-patched separately, which is also what makes polyphony N copies of the whole chain rather
-than one box.
+**The gate is a voltage like the other two**, held high for as long as its voice has a
+note, and what the receiver acts on is the crossing of zero. A voice handed a new note
+without being released dips and comes back, which is what `retrigger` means; left high,
+the same note bends to a new pitch, which is legato.
 
-**That pitch voltage is a frequency in hertz**, and it connects into a `VCO`'s
-`frequency` as any signal would. It reads against the rule that a cable **sums** with the parameter's base
-value: the cable says how far from the reference the note is, and the control beside it
-becomes a tuning offset in the same units, which is what the knob does on a hardware
-oscillator. The sensible base under a pitch cable is therefore 0.
+**The pitch voltage travels in full scale** like every other cable, read against the
+`VCO`'s own frequency scale, so a cable into `frequency` replaces that control rather
+than offsetting it — bending a note the keyboard is deciding is what `coarse` and `fine`
+are for, and they have jacks of their own.
+
+The one thing that is not a voltage is the `notes` out, a whole keyboard's worth of note
+events left for the receiver to allocate. `SignalKind` is where the patchboard tells the
+two substances apart, and `canConnect` refuses the crossings.
 
 ## The rack
 
@@ -325,12 +331,18 @@ So a value leaves Web Audio and travels on its own:
   function is lowercase, so there is no `sin` variable and no `SIN` function and nothing
   to disambiguate. A step reading a name nothing has declared says which one in its own
   field rather than quietly reading it as zero.
-- **Every converter carries the same editor**, not a reduced one. `CV -> Numeric`,
-  `Numeric -> CV`, `Gate -> Numeric` and `Numeric -> Gate` hold an
-  `ExpressionProgram` apiece — named steps and all — applied to the number on the way
-  past, which is where the shaping is almost always wanted: a voltage reaching a
-  parameter is a voltage that needed scaling. `IN` means what the block is reading: the
-  sampled voltage in one, one-or-nought in another, the number arriving in the rest.
+- **Every converter carries the same editor**, not a reduced one. `CV -> Numeric` and
+  `Numeric -> CV` hold an `ExpressionProgram` apiece — named steps and all — applied to
+  the number on the way past, which is where the shaping is almost always wanted: a
+  voltage reaching a parameter is a voltage that needed scaling. `IN` means what the
+  block is reading: the sampled voltage in one, the number arriving in the other.
+
+  **There were two more, and they went with the gate pass.** `Gate -> Numeric` and
+  `Numeric -> Gate` were a threshold each, and a threshold is what these two write:
+  `max(0, sign(IN))` is the first and `sign(IN - 0.5)` the second. What has no
+  replacement is the path from a **note stream** to a number, which `Gate -> Numeric`
+  alone carried — a number cannot express a whole keyboard, so nothing else could take
+  it over.
 
   **`components/ExpressionEditor/` is the only place any of this is written.** A block
   that computes holds a program and renders that editor, so none of them can grow a way
@@ -533,31 +545,33 @@ the whole of what makes two ports compatible:
 
 | kind | what it is | who connects |
 | --- | --- | --- |
-| `signal` | a Web Audio stream `connect()` reaches, audio or control rate | a `VCO`'s out, a keyboard's pitch and velocity, an `Envelope`'s out → any parameter in |
-| `note-stream` | a whole keyboard's worth of notes, left for the receiver to allocate | a keyboard's `notes` → a future `PolySynth` |
-| `gate` | one voice going down and up | a keyboard's `gate` → an `Envelope` |
+| `signal` | a Web Audio stream `connect()` reaches, audio or control rate — **and a gate is one of these** | a `VCO`'s out, a keyboard's pitch, gate and velocity, an `Envelope`'s out → any parameter in, and a gate → an `Envelope`'s gate |
+| `note-stream` | a whole keyboard's worth of notes, left for the receiver to allocate | a keyboard's `notes` → an `Envelope`, a `Scope`, a future `PolySynth` |
+| `numeric` | a plain number in the parameter's own units, held rather than sampled and read whenever anyone asks | `Math`, the two converters, `Scope`'s numeric strip, and the three booleans still on it |
 
-A fourth, `numeric`, is neither a stream nor an edge: a plain number, held rather than
-sampled, read whenever anyone asks. **`numeric/` carries it**, the third transport beside
-`audio/` and `events/` and the same shape as both.
+**A gate is not a kind of its own, and that is the point** — it is a voltage, read
+against zero by whoever receives it, which is all a gate is in hardware. It used to be a
+JS event here, because Tone's `Envelope` opens on `triggerAttack()` and no `connect()`
+call carries a method call; what replaced that is a watch in the audio thread rather
+than a second transport. See [`CLAUDE.md`](./CLAUDE.md), and « The gate » below.
 
-The last two are JS events, not signals: Tone's `Envelope` is driven by
-`triggerAttack()` / `triggerRelease()`, and no `connect()` call carries a method call.
-**`events/` carries them**, and it is deliberately the same shape as `audio/`: a module
-registers an emitter per event out and a listener per event in, the artboard subscribes
-by difference, and one effect in `App` sends each cable to one half or the other by what
-its out port carries.
+**`numeric/` carries the third kind**, a transport beside `audio/` and `events/` and the
+same shape as both. `events/` carries the note stream, and the note stream alone: a
+module registers an emitter per event out and a listener per event in, the artboard
+subscribes by difference, and one effect in `App` sends each cable to one half or the
+other by what its out port carries.
 
-**Three signal kinds, two cable kinds.** `CableKind` is the coarser of the two — what is
-in the wire rather than what may be plugged in — and it is what gets drawn: **blue for a
-signal, yellow-orange for an event.** A jack lights up in the colour of the cable it
-would take, so what a port carries is legible before anything reaches it; a port
-refusing the cable being pulled stays black, since lighting it up would be an
-invitation. The two colors live on `:root` because the cable and the jack must not
-drift apart.
-So **nothing accepts them yet** — a `gate` or `notes` jack refuses every in port on the
-artboard today, and opens the moment an envelope and a `PolySynth` exist. An in port
-declares what it `accepts`, and that's the only check.
+**Three signal kinds, three cable kinds**, and since the gate pass they are in
+bijection — `CableKind` is what gets drawn, **blue for a signal, yellow-orange for an
+event, red for a numeric**, and it now differs from `SignalKind` in name only. A jack
+lights up in the colour of the cable it would take, so what a port carries is legible
+before anything reaches it; a port refusing the cable being pulled stays black, since
+lighting it up would be an invitation. The colors live on `:root` because the cable and
+the jack must not drift apart.
+
+One in port accepts two kinds that are drawn apart — an `Envelope`'s gate takes a
+voltage or a note stream — and it is listed signal first, so the hole is painted as what
+it mostly carries. An in port declares what it `accepts`, and that is the only check.
 
 **Both bands and header are drag handles.** Hovering gives `cursor: grab`, `grabbing`
 while held. The controls band is not a handle, so a slider is still a slider. In an out
@@ -639,18 +653,18 @@ Sources feed a **`Channel`**, several channels meet in a **`Merger`**, and that 
 several destinations at a level each; a `VCA` sits wherever a signal's level is something
 else's to decide, and a `Clipper` wherever full scale is to be hit on purpose.
 
-- **`KeyboardModule`** — the only source of note events on the artboard, and the only
-  module with more than one out. Every control it carries is a plain JS value with no
-  `Param` behind it, so **every one of its jacks is a sampled one**: `velocity` and
-  `reference` read a continuous scale, `voices` and `octave` land on a step, and
-  `priority`, `overflow`, `temperament` and `root` pick a band out of a list. Only
-  `retrigger` is still numeric, being a boolean owed a gate.
+- **`KeyboardModule`** — the only source of notes on the artboard, and the only module
+  with more than one out. Every control it carries is a plain JS value with no `Param`
+  behind it, so **every one of its jacks is a sampled one**: `velocity` and `reference`
+  read a continuous scale, `voices` and `octave` land on a step, and `priority`,
+  `overflow`, `temperament` and `root` pick a band out of a list. Only `retrigger` is
+  still numeric, being a boolean owed a CV jack read against zero.
 
   | out | kind | |
   | --- | --- | --- |
   | `notes` | `note-stream` | the raw, unallocated stream, for whatever allocates its own voices |
-  | `pitch` | `signal` | one band per voice, three columns | 
-  | `gate` | `gate` | |
+  | `pitch` | `signal` | one band per voice, three columns |
+  | `gate` | `signal` | ±1, held high while the voice has a note |
   | `velocity` | `signal` | constant at 100 until a real MIDI keyboard exists to vary it |
 
   Out bands come to `1 + voices`, and turning `voices` rewrites them — cables on a band
@@ -663,8 +677,7 @@ else's to decide, and a `Clipper` wherever full scale is to be hit on purpose.
   | `overflow` | `steal` / `ignore` | what a note arriving on a full keyboard does |
   | `octave` | −4 … +5 | a field like the others, and `W` / `X` still move it |
   | `velocity` | 1-127 | what every note is pressed at, since a computer keyboard senses nothing |
-  | `retrigger` | boolean | whether a voice handed a different note is closed and reopened |
-  | `retrigger` | boolean | read by whatever receives a gate, so by nothing yet |
+  | `retrigger` | boolean | whether a voice handed a different note dips its gate and comes back, or holds it high and bends |
   | `temperament` | seven tables | how a note number becomes hertz |
   | `root` | `C` … `B` | the note the temperament is built from; inert under `equal` |
   | `reference` | 380-500 Hz | where A4 sits |
@@ -795,12 +808,15 @@ else's to decide, and a `Clipper` wherever full scale is to be hit on purpose.
 
 - **`ScopeModule`** — **its out replicates its in exactly**, a unity gain with an
   analyser tapped off it, so it reads a patch without altering it the way a scope's thru
-  does. It carries **two pairs**, a signal in and out and a gate in and out, rather than
-  one pair whose kind follows whatever is plugged into it — which would have been the
-  first polymorphic port in the design, and is a trigger jack of its own on real
-  hardware. A gate has no value to plot, only a history, so it reads as a **band
-  six seconds wide**, newest at the right: open and closed as a word says nothing about a
-  voice being stolen, and this does. **Both timelines are counted in seconds, never in
+  does. One pair, a signal in and out, plus two ins that have no out: a `note-stream` and
+  a `numeric`, since an out port already feeds as many destinations as it likes and a thru
+  buys an event nothing.
+
+  **The signal in is read twice over**, which is the whole reason the gate strip survived
+  the gate pass: the oscilloscope covers twenty milliseconds, where a gate's length is
+  read in seconds. So the same voltage is also thresholded at zero and drawn as a **band
+  six seconds wide**, newest at the right — open and closed as a word says nothing about
+  a voice being stolen, and this does. **Both timelines are counted in seconds, never in
   frames** — a frame is 1/60 of a second on one screen, 1/120 on another and a tenth of
   one in a backgrounded tab, so a strip measured in frames covered a different span on
   every machine and said so nowhere. Each sample is stamped and leaves by age, a gate bar
@@ -839,10 +855,15 @@ else's to decide, and a `Clipper` wherever full scale is to be hit on purpose.
   sitting in the audio path, which no rack has and which would make the `VCA` beside it
   redundant. Nothing audio passes through it. Its four stages are plain Tone properties
   rather than `Param`s, so each takes a **sampled** jack — nothing for a `connect()` call
-  to reach, so the voltage is read once a frame and written through the setter. It takes a
-  `gate` or a whole `note-stream`, the stream opening on the
-  first note held and closing on the last released, so a second note under the first does
-  not restart the attack.
+  to reach, so the voltage is read once a frame and written through the setter.
+
+  **Its `gate` in is a signal in**, and the crossings of zero are what it acts on: any
+  voltage opens it, a keyboard's voice as much as a square oscillator. Tone's envelope
+  opens on a method call rather than on a voltage, so something has to watch the wire,
+  and that watch runs in the audio thread rather than once a frame — see « The gate »
+  above. The same hole still takes a whole `note-stream`, which opens on the first note
+  held and closes on the last released, so a second note under the first does not restart
+  the attack.
 - **`SplitterModule`** — one signal to several destinations, each **at its own depth**. A
   plain split would be ceremony, since an out port already feeds as many places as it
   likes; what earns the block is the level on every branch — one modulation source
@@ -925,16 +946,18 @@ and loading a patch closes it for good, a patch carrying positions of its own.
 
 | | scope | what to do |
 | --- | --- | --- |
-| 1 | taxonomy | **Three kinds of block, a visual style each** — REAL (`VCO`, `VCA`, `Master`…), COMPOSED (`PolyVco`), NUMERIC (`Math`, the four converters). A real module takes numeric inputs **without becoming numeric**: a knob being automated breaks nothing |
-| 2 | modules | **Go up the chain**, each designed when it is wanted rather than ahead of it, and each built from Tone's *components* tier rather than `Tone.Synth` so the modular metaphor stays literal. Filter, LFO and noise first. Then a **`Delay`**, which `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the list is empty, so every audio loop is refused until one exists. **A sampled jack belongs in that same list**: it breaks a loop as surely as a numeric hop does, and a cable back into one is refused today. Then a **`Limiter`**, the honest form of the fit-the-signal-in option: a static scale is `IN / peak` in a `Math` block already, so what is missing is the one that tracks the peak and reduces gain over an attack and a release. And the three colors the `Clipper` does not cover, each a chosen component rather than a ceiling being hit: **`Overdrive`**, whose knee is a curve because diodes conduct gradually, **`Saturator`**, which compresses peaks progressively from well below full scale the way tape and a transformer do, and **`Wavefolder`**, which reflects the signal back down instead of flattening it, so one cycle comes out with several peaks |
+| 1 | taxonomy | **Three kinds of block, a visual style each** — REAL (`VCO`, `VCA`, `Master`…), COMPOSED (`PolyVco`), NUMERIC (`Math`, the two converters). A real module takes numeric inputs **without becoming numeric**: a knob being automated breaks nothing |
+| 2 | modules | **Go up the chain**, each designed when it is wanted rather than ahead of it, and each built from Tone's *components* tier rather than `Tone.Synth` so the modular metaphor stays literal. Filter, LFO and noise first. Then a **`Delay`**, which `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the list is empty, so every audio loop is refused until one exists. **A sampled jack belongs in that same list**, and **a gate jack with it**: both are dead ends — the voltage arrives and nothing comes out the other side — so they break a loop as surely as a numeric hop does, and a cable back into either is refused today. Then a **`Limiter`**, the honest form of the fit-the-signal-in option: a static scale is `IN / peak` in a `Math` block already, so what is missing is the one that tracks the peak and reduces gain over an attack and a release. And the three colors the `Clipper` does not cover, each a chosen component rather than a ceiling being hit: **`Overdrive`**, whose knee is a curve because diodes conduct gradually, **`Saturator`**, which compresses peaks progressively from well below full scale the way tape and a transformer do, and **`Wavefolder`**, which reflects the signal back down instead of flattening it, so one cycle comes out with several peaks |
 | 3 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
 | 4 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of `VCO` + `Envelope` + `VCA`, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
-| 5 | jacks | **The three booleans are the only parameters left on numeric**, and a gate already is a boolean here: `Channel.mute`, `Master.mute` and `Keyboard.retrigger` are owed a gate jack rather than a CV one with a threshold baked in at 0. The law is settled — **-1 to 0 is down, 0 to 1 is up** — and what is missing for an LFO to reach one is a **`CvToGate`** comparator with a hysteresis, so a slow sweep does not chatter on the crossing, plus its mirror `GateToCv`. Decided on 2026-12-09, not started |
+| 5 | jacks | **The three booleans are the only parameters left on numeric** — `Channel.mute`, `Master.mute` and `Keyboard.retrigger` — and what they want now is an ordinary CV jack read against zero, `gate/`'s own law, with nothing in front of it. `ToggleField` takes an `isDriven` already and wants a `drivenValue` beside it, the way `ChoiceField` was given one. Cheap since the gate pass |
 | 6 | jacks | **Parameters with no jack at all**, which look like oversights rather than decisions: `Merger`'s and `Splitter`'s per-input levels, `Scope`'s two numeric bounds, and `PolyVco`'s `partials`, `phase` and `detune` — three continuous `Param`s with nothing on them |
 | 7 | voices | **Shrinking a keyboard's voice count strands the cables plugged into the voices that vanish.** `voiceCount` disposes every voice `Signal` and rewrites the out-port list, and nothing prunes the connections that pointed at what is gone. **A cable on `voices` since 2026-12-09 makes this cheap to trigger**: an LFO on that hole rebuilds the whole voice bank — and every one of the keyboard's own jacks with it — each time it crosses a band |
 | 8 | resilience | **One bad value still freezes every effect in the rack.** A throw inside a `useEffect` leaves Preact's `afterPaintEffects` queue non-empty, so `afterPaint` never schedules another flush and no effect anywhere runs again — which is how a single `sine1.6` took the whole app down on 2026-12-09. An error boundary is a disproportionately small price for that |
-| 9 | modules | **A `Quantizer`**, deferred on 2026-12-09 rather than dropped. Not the quantizing behind a discrete jack, which is done and lives in `control-scale/` — this is the musical block: CV in, CV out, snapped to a grid, so an LFO into a `VCO`'s `coarse` comes out an arpeggio instead of a glide. A chromatic grid first, then a scale, and it belongs with the `mf-tools/music` conversation rather than ahead of it |
-| 10 | fields | **A number field still sends what was typed, unrounded and unclamped.** Typing `1.6` into `partials` reaches Tone and throws the way the slider used to. Quantizing on every keystroke is not the answer — on a control whose minimum is 20, the first `4` of `440` becomes `20` and the field rewrites under the hand — so it wants normalising on commit rather than on input |
+| 9 | modules | **A comparator**, the one thing `Numeric -> Gate` was deleted without: CV in, ±1 out, a threshold and **a hysteresis**, so a slow LFO crossing the line does not chatter on it. Nothing needs it to reach a gate — every hole takes a voltage now — so it is a shaping block rather than an adapter, and `Numeric -> CV` with `sign(IN - 0.5)` stands in until it exists |
+| 10 | modules | **A `Quantizer`**, deferred on 2026-12-09 rather than dropped. Not the quantizing behind a discrete jack, which is done and lives in `control-scale/` — this is the musical block: CV in, CV out, snapped to a grid, so an LFO into a `VCO`'s `coarse` comes out an arpeggio instead of a glide. A chromatic grid first, then a scale, and it belongs with the `mf-tools/music` conversation rather than ahead of it |
+| 11 | fields | **A number field still sends what was typed, unrounded and unclamped.** Typing `1.6` into `partials` reaches Tone and throws the way the slider used to. Quantizing on every keystroke is not the answer — on a control whose minimum is 20, the first `4` of `440` becomes `20` and the field rewrites under the hand — so it wants normalising on commit rather than on input |
+| 12 | transports | **`note-stream` is the only thing left on `events/`, and its three readings all throw away what makes it one** — the `Envelope` opens once for a whole chord, the `Scope` prints the last event, and the one number `Gate -> Numeric` made of it went with that block. That one bit is already on the voice gates. So its future is row 4's: **`PolySynth` is the only consumer that would read it as a stream**, and if polyphony becomes N copies of a chain fed by the voice bands instead, note-stream has no future consumer and `events/`, `PortEvent` and every `registerModuleEvents` call go with it. Two consequences either way: it should be renamed **`notes`**, which is what its own port is already called — `midi` promises a protocol it does not speak, since it carries a resolved frequency in hertz rather than a tuning-agnostic note number, and that name is wanted free for a real Web MIDI device — and `CableKind` is a bijection with `SignalKind` since the gate pass, so it is a renaming and not a coarsening until a second event kind exists. Raised on 2026-12-09, nothing decided |
 
 **The modular pass closed on 2026-12-08**, and what it settled is described above rather
 than here: the `Clipper` and the curve every ceiling calls, the `Envelope` that ends a
@@ -968,9 +991,29 @@ band of the rest. The two volumes went with them, which took a topology change r
 a curve: a decibel `Param` is not drivable, so `strip.ts` drives a plain `Gain` behind the
 `Channel` instead.
 
-**A `Quantizer` module is row 9, and it is a separate thing** — the musical block that
+**A `Quantizer` module is row 10, and it is a separate thing** — the musical block that
 snaps a CV to a grid upstream, not a preamble the discrete jacks need. Nothing has to go
 through one to reach a waveform.
 
-Three parameters stay numeric and that is row 5: the booleans, owed a gate whose law is
-settled — -1 to 0 down, 0 to 1 up — rather than a CV jack with a threshold baked in.
+**Gate stopped being a substance on 2026-12-09**, and the reason is that it never was
+one: a gate is a voltage, and what makes it a gate is the receiver reading it against
+zero. So `SignalKind` lost `'gate'`, `events/` kept note streams alone, the keyboard's
+voice gates became `Tone.Signal`s held at ±1, and `Gate -> Numeric` and
+`Numeric -> Gate` were deleted — a threshold each, which the CV pair writes as
+`max(0, sign(IN))` and `sign(IN - 0.5)`. What that bought is the thing the event design
+made impossible: **a square LFO can open an envelope**, with nothing in between.
+
+What it cost is that a voltage has to be *watched*, where an event was simply received,
+and Tone's `Envelope` opens on a method call. Reading the level once a frame would have
+put sixteen milliseconds of slack on every attack and a different amount each time, so
+the watch went into the audio thread instead — `gate-detector/`, an
+`AudioWorkletProcessor` of its own bundle, which finds the crossing sample by sample and
+reports **the moment it happened**. Scheduling against that moment plus Tone's lookahead
+lands ahead of the clock, so what is left is a constant offset — the same one
+`triggerAttack()` already carried — and no jitter at all. Two things fell out of it: a
+level must hold for two milliseconds to count, which is what keeps a `VCO` in a gate hole
+from asking for nine hundred attacks a second, and a retrigger became a dip with a real
+duration, since ±1 written in one breath leaves no edge to see.
+
+Three parameters stay numeric and that is row 5: the booleans, which want an ordinary CV
+jack read against zero now that there is no gate jack to be owed.

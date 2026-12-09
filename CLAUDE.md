@@ -116,6 +116,47 @@ rest**, so a triangle sweeping five waveforms spent half as long on `sine` as on
 are the three readings of those two laws, and a module takes the value the same way an
 `Envelope` takes an attack — `const typeInUse = drivenType ?? oscillatorType`.
 
+### A gate is a voltage, and the law is zero
+
+**There is no gate cable and there is no gate kind.** A gate travels on an ordinary signal
+cable at full scale, and what makes it a gate is only how the receiver reads it: **below
+zero is shut, zero and above is open**. `gate/` holds that law, the values ±1 a gate out is
+written with, and nothing else — it imports nothing, because the detector below has to
+reach it without Tone coming along.
+
+That is the hardware reading, and it is what lets a square oscillator, a comparator, a
+sequencer and a keyboard's voice all open an envelope with no adapter between them. It was
+not always so: a gate used to be a JS event on `events/`, which is why that file now
+carries note streams alone.
+
+**A gate out is scheduled, never assigned.** `audio/`'s `writeGate` clears the schedule
+and sets the value at a time, because `writeGateRetrigger` books two events — and a
+release arriving inside a dip would otherwise be overtaken by the reopening already on the
+books. **A retrigger is a dip with a duration**: -1 and +1 written in one breath leave no
+edge for anything to see, so `GATE_RETRIGGER_DIP_SECONDS` is real time on the wire.
+
+**A gate in is watched in the audio thread, not read once a frame.** A gate's whole
+substance is *when*, and `requestAnimationFrame` can only say which frame it crossed in —
+sixteen milliseconds of slack, a different amount every time, heard as a loose attack.
+So `createGateJack` puts an `AudioWorkletProcessor` behind the hole:
+`gate-detector/` examines the voltage sample by sample and posts each crossing out
+**with the moment it happened**. The receiver schedules against that moment plus Tone's
+lookahead — `gateCrossingTime` — which lands ahead of the clock and so carries a constant
+offset instead of a varying one.
+
+Two things follow, and both are load-bearing:
+
+- **A level has to hold to count.** `MINIMUM_GATE_HOLD_SECONDS` is what keeps an
+  audio-rate cable out of a gate hole: a cable now fits every one of them, and a 440 Hz
+  square alternates every 1.1ms, so a `VCO` patched into an envelope would otherwise ask
+  for nine hundred attacks a second. Anything that fails to hold is never reported, so a
+  fast signal reads as silence rather than as a flood — and the retrigger dip has to be
+  longer than it.
+- **`gate-detector/` is a bundle of its own and nothing imports it.** It runs in an
+  `AudioWorkletGlobalScope`, so it is a second entry point in `scripts/build-src` landing
+  at `dist/gate-detector.js`, which `audio/` hands to `addAudioWorkletModule`. Importing
+  it from the page would be a mistake the type system cannot catch.
+
 ### Where the exceptions are, and they are not exceptions
 
 **A volume is a gain stage of its own, not a `Channel`'s `volume`.** Tone's is a
@@ -130,14 +171,14 @@ own rather than a cleverer curve.**
 
 `numeric` cables are not signal cables: they carry a plain number in the parameter's own
 units, clamped and rounded on the way in by `useNumericControls`, and they are **the only
-place a real value travels down a wire**. What is left on them, since 2026-12-09, is
-**the three booleans** — two mutes and a retrigger — and they should not stay there
-either. A gate already *is* a boolean here, so they are owed a gate jack rather than a CV
-one with a threshold baked in at 0.
+place a real value travels down a wire**. What is left on them is **the three booleans** —
+two mutes and a retrigger — and they should not stay there either: now that a gate is a
+voltage read against zero, what they want is an ordinary CV jack read the same way, with
+no comparator module in front of it.
 
 So numeric has stopped being a transport for parameters at all. Every parameter is CV but
 those three; what numeric still carries is the traffic *between* the numeric blocks —
-`Math`, `Scope`'s reading, and the four converters.
+`Math`, `Scope`'s reading, and the two remaining converters.
 
 An audio input is not a parameter: it carries full scale because that is what a signal is,
 and there is nothing to convert.

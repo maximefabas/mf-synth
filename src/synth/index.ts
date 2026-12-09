@@ -82,8 +82,9 @@ export function cableKindOf (signalKind: SignalKind): CableKind {
   return 'event'
 }
 
-/** An in port is drawn as whatever its first acceptance is, which is the only one that
- * differs in practice — nothing accepts two kinds that are drawn apart. */
+/** An in port is drawn as whatever its first acceptance is. One port accepts two kinds
+ * drawn apart — an `Envelope`'s gate takes a voltage or a note stream — and it is listed
+ * signal first, since that is what it mostly carries. */
 export function cableKindAcceptedBy (accepts: SignalKind[]): CableKind {
   const [firstAccepted] = accepts
   return firstAccepted === undefined ? 'signal' : cableKindOf(firstAccepted)
