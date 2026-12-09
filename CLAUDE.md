@@ -187,3 +187,36 @@ those three; what numeric still carries is the traffic *between* the numeric blo
 
 An audio input is not a parameter: it carries full scale because that is what a signal is,
 and there is nothing to convert.
+
+## A module is a stack of rows of one height
+
+**Nothing inside a module carries a height of its own.** `MODULE_ROW_HEIGHT` in
+[`SynthModule`](./src/components/SynthModule/index.tsx) is the only one there is, and the
+header, every out band, every control row and every in band stand in it. A module's height
+is its row count times that height, so **a module can only grow by a whole row** — which
+is what keeps the module below it, and the cables drawn to both, where they were.
+
+So a control row is **not** a `<div>` a module styles for itself. It is `ModuleRow`, and
+what it holds comes from the frame too:
+
+| | |
+| --- | --- |
+| `ModuleRow` | the row. `rowSpan` for something taller, `labelsItsField` for a row whose one field should take the press on its name |
+| `ModuleRowName` | what the row is called, in the column every module's names share. Given `onClicked` it becomes the switch that swaps the field beside it for a slider |
+| `ModuleRowValue` | the figure the row reads, pushed right so two rows line up on their last digit |
+
+A module's own stylesheet exists only for what is **its** — a keyboard's voice columns, a
+scope's canvas, an oscillator's partials field. Five modules have no stylesheet at all,
+and that is the sign the row is doing its job: a rule declaring `display: flex`,
+`align-items: center` or a name-column width is the frame's and has been written already.
+
+**Anything taller than a row takes whole rows**, never a height of its own: a `rowSpan`,
+and the content stretches to fill it. A scope's oscilloscope is three rows and its gate
+strip is one. The one thing in the rack whose content genuinely does not fit — the
+expression help, which wraps — gets two rows and a scrollbar rather than permission to
+push past them.
+
+`--control-height` in [`src/styles.css`](./src/styles.css) is a different quantity and
+both are needed: it is the height of the *field* inside a row, so that a slider, a number
+field, a select and the reading that replaces any of them under a cable all stand in one
+box. The row's height is the frame's; the field's is that.

@@ -1017,3 +1017,25 @@ duration, since ±1 written in one breath leaves no edge to see.
 
 Three parameters stay numeric and that is row 5: the booleans, which want an ordinary CV
 jack read against zero now that there is no gate jack to be owed.
+
+**A module became a stack of rows of one height on 2026-12-09**, which is written in
+[`CLAUDE.md`](./CLAUDE.md) because it is a rule and not a feature. `MODULE_ROW_HEIGHT` is
+the only height in a module now — the header, the out bands, the control rows and the in
+bands all stand in it — so **a module can only grow by a whole row**, and nothing inside
+one can move the module below it. What that cost is the twelve module stylesheets that
+each said `display: flex`, `align-items: center` and a name-column width in their own
+words: the row, its name column and its reading column are the frame's, as `ModuleRow`,
+`ModuleRowName` and `ModuleRowValue`, and five modules now have no stylesheet at all.
+Anything taller takes **whole rows** — a scope's oscilloscope is three and its gate strip
+is one — and the expression help, the only content in the rack that genuinely wraps, gets
+two rows and a scrollbar. The `Keyboard` was the case the rule was read off: a row per
+control, a row saying `shortcuts`, a row per shortcut, a row per voice, and `held` last.
+**`held` stays**, and not as a repeat of the voice rows: `steal` and `ignore` both leave a
+key held that no voice is playing, and that row is the only place it shows.
+
+**The `Scope` stopped reading an empty hole on 2026-12-09.** An unconnected in port reads
+zero, and zero is what `gate/`'s law calls open, so its gate strip painted a permanent
+`on` for a cable nobody had plugged in. There is no reading to take at all until a cable
+is in: every reading says `--`, the canvases hold nothing, and the histories are dropped
+rather than drawn — each hole answering for its own, so a numeric cable alone still
+plots.
