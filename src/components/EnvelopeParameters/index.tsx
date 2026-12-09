@@ -59,32 +59,56 @@ export type EnvelopeSettings = {
   releaseSeconds: number
 }
 
-const RELEASE_CURVE_POINT_COUNT = 256
+const FADE_CURVE_POINT_COUNT = 256
 
-/** Sixty decibels down, which is what a release time measures: the fade is straight in
- * decibels from the held level to here, and the last stretch lands on zero. */
-const RELEASE_FLOOR_RATIO = 0.001
+/** Sixty decibels down, which is what a stage time measures: the fade is straight in
+ * decibels from where it starts to here, and the last stretch lands on its target. */
+const FADE_FLOOR_RATIO = 0.001
 
-/** **The release is a curve of its own, because Tone's `exponential` one does not last.**
- * It approaches zero with a time constant of `ln(release + 1) / ln(200)`, so an hour of
- * release is a 1.5 s time constant and is silent within seconds. An array curve is played
- * over exactly the release time, scaled from wherever the level stood. */
-function exponentialReleaseCurve (): number[] {
-  return Array.from({ length: RELEASE_CURVE_POINT_COUNT }, (unusedValue, pointIndex) => {
-    const progress = pointIndex / (RELEASE_CURVE_POINT_COUNT - 1)
-    return (Math.pow(RELEASE_FLOOR_RATIO, progress) - RELEASE_FLOOR_RATIO) / (1 - RELEASE_FLOOR_RATIO)
+/** From 1 to 0, straight in decibels down to -60 dB and then onto zero. */
+function sixtyDecibelFadeCurve (): number[] {
+  return Array.from({ length: FADE_CURVE_POINT_COUNT }, (unusedValue, pointIndex) => {
+    const progress = pointIndex / (FADE_CURVE_POINT_COUNT - 1)
+    return (Math.pow(FADE_FLOOR_RATIO, progress) - FADE_FLOOR_RATIO) / (1 - FADE_FLOOR_RATIO)
   })
+}
+
+/** **Decay and release are curves of their own, because Tone's `exponential` ones do not
+ * last.** Both approach their target with a time constant of `ln(time + 1) / ln(200)`, so
+ * an hour is a 1.5 s time constant and is over within seconds. An array curve is played
+ * over exactly the stage's time: Tone takes one for the release, and refuses one for the
+ * decay — so the decay is scheduled here, after Tone has run the attack with no decay of
+ * its own. */
+class StageTimedEnvelope extends Tone.Envelope {
+  override triggerAttack (time?: Tone.Unit.Time, velocity: Tone.Unit.NormalRange = 1): this {
+    const startTime = this.toSeconds(time)
+    const decaySeconds = this.toSeconds(this.decay)
+    // Tone shortens an attack that starts above zero by the distance already covered, and
+    // the decay has to start where that attack ends.
+    const levelAtStart = this.getValueAtTime(startTime)
+    const fullAttackSeconds = this.toSeconds(this.attack)
+    const attackSeconds = levelAtStart > 0 ? (1 - levelAtStart) * fullAttackSeconds : fullAttackSeconds
+    this.decay = 0
+    super.triggerAttack(startTime, velocity)
+    this.decay = decaySeconds
+    if (decaySeconds === 0 || this.sustain >= 1) return this
+    const sustain = this.sustain
+    const decayCurve = sixtyDecibelFadeCurve().map(fade => sustain + ((1 - sustain) * fade))
+    const decayStart = startTime + (attackSeconds < this.sampleTime ? 0 : attackSeconds)
+    this._sig.setValueCurveAtTime(decayCurve, decayStart, decaySeconds, velocity)
+    return this
+  }
 }
 
 /** A `Tone.Envelope` whose 0-to-1 output is turned into full scale, which is what a cable
  * carries: closed is the bottom of whatever it drives and the peak is the top. */
 export function createFullScaleEnvelope (): { envelope: Tone.Envelope, output: Tone.GainToAudio } {
-  const envelope = new Tone.Envelope({
+  const envelope = new StageTimedEnvelope({
     attack: DEFAULT_ATTACK_SECONDS,
     decay: DEFAULT_DECAY_SECONDS,
     sustain: DEFAULT_SUSTAIN,
     release: DEFAULT_RELEASE_SECONDS,
-    releaseCurve: exponentialReleaseCurve()
+    releaseCurve: sixtyDecibelFadeCurve()
   })
   const output = new Tone.GainToAudio()
   envelope.connect(output)
