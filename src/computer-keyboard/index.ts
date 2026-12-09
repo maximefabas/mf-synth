@@ -55,3 +55,15 @@ export const MAX_OCTAVE_SHIFT = Math.floor((127 - LOWEST_MIDI_NOTE_NUMBER - HIGH
 export function computerKeyNoteToMidiNoteNumber (keyNote: ComputerKeyNote, octaveShift: number): number {
   return LOWEST_MIDI_NOTE_NUMBER + keyNote.semitonesFromLowest + (12 * octaveShift)
 }
+
+const TEXT_ENTRY_INPUT_TYPES = ['text', 'number', 'search', 'email', 'password', 'tel', 'url']
+
+/** A key typed into a field is neither a note nor a shortcut. A range or a checkbox makes
+ * nothing of a letter, so those keep playing — a slider that swallowed the keyboard until
+ * it was clicked away would be worse than the bug this closes. */
+export function isTypingTarget (target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true
+  return target instanceof HTMLInputElement && TEXT_ENTRY_INPUT_TYPES.includes(target.type)
+}

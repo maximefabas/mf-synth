@@ -34,6 +34,7 @@ import {
 import {
   COMPUTER_KEY_NOTES,
   computerKeyNoteToMidiNoteNumber,
+  isTypingTarget,
   MAX_OCTAVE_SHIFT,
   MIN_OCTAVE_SHIFT,
   OCTAVE_DOWN_KEYBOARD_CODE,
@@ -158,18 +159,6 @@ function clampedNoteNumber (noteNumber: number): number {
 
 function clampedVelocity (velocity: number): number {
   return Math.min(MAX_VELOCITY, Math.max(MIN_VELOCITY, Math.round(velocity)))
-}
-
-const TEXT_ENTRY_INPUT_TYPES = ['text', 'number', 'search', 'email', 'password', 'tel', 'url']
-
-/** A key typed into a field is not a note. A range or a checkbox makes nothing of a
- * letter, so those keep playing — a slider that swallowed the keyboard until it was
- * clicked away would be worse than the bug this closes. */
-function isTypingTarget (target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) return false
-  if (target.isContentEditable) return true
-  if (target instanceof HTMLTextAreaElement || target instanceof HTMLSelectElement) return true
-  return target instanceof HTMLInputElement && TEXT_ENTRY_INPUT_TYPES.includes(target.type)
 }
 
 type VoiceSignals = {
