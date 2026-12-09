@@ -59,6 +59,23 @@ export type EnvelopeSettings = {
   releaseSeconds: number
 }
 
+const RELEASE_CURVE_POINT_COUNT = 256
+
+/** Sixty decibels down, which is what a release time measures: the fade is straight in
+ * decibels from the held level to here, and the last stretch lands on zero. */
+const RELEASE_FLOOR_RATIO = 0.001
+
+/** **The release is a curve of its own, because Tone's `exponential` one does not last.**
+ * It approaches zero with a time constant of `ln(release + 1) / ln(200)`, so an hour of
+ * release is a 1.5 s time constant and is silent within seconds. An array curve is played
+ * over exactly the release time, scaled from wherever the level stood. */
+function exponentialReleaseCurve (): number[] {
+  return Array.from({ length: RELEASE_CURVE_POINT_COUNT }, (unusedValue, pointIndex) => {
+    const progress = pointIndex / (RELEASE_CURVE_POINT_COUNT - 1)
+    return (Math.pow(RELEASE_FLOOR_RATIO, progress) - RELEASE_FLOOR_RATIO) / (1 - RELEASE_FLOOR_RATIO)
+  })
+}
+
 /** A `Tone.Envelope` whose 0-to-1 output is turned into full scale, which is what a cable
  * carries: closed is the bottom of whatever it drives and the peak is the top. */
 export function createFullScaleEnvelope (): { envelope: Tone.Envelope, output: Tone.GainToAudio } {
@@ -66,7 +83,8 @@ export function createFullScaleEnvelope (): { envelope: Tone.Envelope, output: T
     attack: DEFAULT_ATTACK_SECONDS,
     decay: DEFAULT_DECAY_SECONDS,
     sustain: DEFAULT_SUSTAIN,
-    release: DEFAULT_RELEASE_SECONDS
+    release: DEFAULT_RELEASE_SECONDS,
+    releaseCurve: exponentialReleaseCurve()
   })
   const output = new Tone.GainToAudio()
   envelope.connect(output)
