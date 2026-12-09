@@ -31,7 +31,7 @@ import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { type ControlScale } from '../../control-scale/index.js'
 
-const GATE_PORT_ID = 'gate'
+export const GATE_PORT_ID = 'gate'
 
 const ATTACK_PORT_ID = 'attack'
 const DECAY_PORT_ID = 'decay'
@@ -70,9 +70,11 @@ type Settings = {
   releaseSeconds: number
 }
 
-/** The block that ends a note. A gate says when, this says how, and what comes out is a
- * control voltage between 0 and full scale — so it drives a `VCA`'s gain, a filter's
- * cutoff or a pitch, and the patch says which rather than the block deciding.
+/** The block that ends a note. A gate says when, this says how, and what comes out is
+ * **full scale** — so it drives a `VCA`'s gain, a filter's cutoff or a pitch, and the
+ * patch says which rather than the block deciding. `Tone.Envelope` runs 0 to 1 where a
+ * cable carries -1 to +1, so a `GainToAudio` sits between them: closed is the bottom of
+ * whatever it drives and the peak is the top.
  *
  * **Its gate in is an ordinary signal in**, and the crossings of zero are what it acts
  * on. Tone's envelope opens on a method call rather than on a voltage, so something has
@@ -159,6 +161,8 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
       sustain: DEFAULT_SUSTAIN,
       release: DEFAULT_RELEASE_SECONDS
     })
+    const fullScaleOutput = new Tone.GainToAudio()
+    envelope.connect(fullScaleOutput)
     const stageJacks = {
       [ATTACK_PORT_ID]: createSampledControlJack(),
       [DECAY_PORT_ID]: createSampledControlJack(),
@@ -176,7 +180,7 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
     })
     envelopeRef.current = envelope
     registerModuleAudio(moduleId, {
-      outputs: { [OUTPUT_PORT_ID]: envelope },
+      outputs: { [OUTPUT_PORT_ID]: fullScaleOutput },
       inputs: {
         ...Object.fromEntries(Object.entries(stageJacks)
           .map(([portId, stageJack]) => [portId, stageJack.input])),
@@ -189,6 +193,7 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
       unregisterModuleEvents(moduleId)
       Object.values(stageJacks).forEach(stageJack => stageJack.dispose())
       gateJack.dispose()
+      fullScaleOutput.dispose()
       envelope.dispose()
       envelopeRef.current = null
       heldNoteNumbersRef.current = []

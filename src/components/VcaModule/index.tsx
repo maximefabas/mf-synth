@@ -24,8 +24,8 @@ import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 import { type ControlScale } from '../../control-scale/index.js'
 
-const INPUT_PORT_ID = 'input'
-const GAIN_PORT_ID = 'gain'
+export const INPUT_PORT_ID = 'input'
+export const GAIN_PORT_ID = 'gain'
 
 /** Unity is the ceiling: a voltage-controlled amplifier attenuates, whatever its name
  * says, and louder than the source is `Channel` and `Master`'s business the way it is a
@@ -49,8 +49,8 @@ type Settings = {
 }
 
 /** One signal in, the same signal out, scaled between silence and unity. It is what an
- * envelope opens and closes — set the gain to 0 and let a cable do the swinging, the
- * control being what the voltage is added to rather than a limit on it.
+ * envelope opens and closes, and the gain knob needs nothing done to it for that: a cable
+ * takes the place of the control it lands on.
  *
  * **Its gain is a drivable in and the units do not lie**: `Tone.Gain`'s is a
  * `Param<"gain">`, linear on both sides, so a cable adds to the control in the same
