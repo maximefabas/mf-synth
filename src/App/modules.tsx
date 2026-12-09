@@ -3,16 +3,20 @@ import { ChannelModule } from '../components/ChannelModule/index.js'
 import { ClipperModule } from '../components/ClipperModule/index.js'
 import { EnvelopeModule } from '../components/EnvelopeModule/index.js'
 import { KeyboardModule } from '../components/KeyboardModule/index.js'
+import { LfoModule } from '../components/LfoModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
 import { MathModule } from '../components/MathModule/index.js'
 import { MergerModule } from '../components/MergerModule/index.js'
+import { NoiseModule } from '../components/NoiseModule/index.js'
 import { PolyEnvelopeModule } from '../components/PolyEnvelopeModule/index.js'
 import { PolyVcaModule } from '../components/PolyVcaModule/index.js'
+import { PolyVcfModule } from '../components/PolyVcfModule/index.js'
 import { PolyVcoModule } from '../components/PolyVcoModule/index.js'
 import { ScopeModule } from '../components/ScopeModule/index.js'
 import { SplitterModule } from '../components/SplitterModule/index.js'
 import { type ModuleFrameProps } from '../components/SynthModule/index.js'
 import { VcaModule } from '../components/VcaModule/index.js'
+import { VcfModule } from '../components/VcfModule/index.js'
 import { VcoModule } from '../components/VcoModule/index.js'
 import { type PlacedModule } from './board.js'
 
@@ -36,6 +40,10 @@ export function renderModule (
   if (kind === 'keyboard') return <KeyboardModule key={id} {...frameProps} />
   if (kind === 'vco') return <VcoModule key={id} {...frameProps} />
   if (kind === 'poly-vco') return <PolyVcoModule key={id} {...frameProps} />
+  if (kind === 'lfo') return <LfoModule key={id} {...frameProps} />
+  if (kind === 'noise') return <NoiseModule key={id} {...frameProps} />
+  if (kind === 'vcf') return <VcfModule key={id} {...frameProps} />
+  if (kind === 'poly-vcf') return <PolyVcfModule key={id} {...frameProps} />
   if (kind === 'merger') return <MergerModule key={id} {...frameProps} />
   if (kind === 'splitter') return <SplitterModule key={id} {...frameProps} />
   if (kind === 'vca') return <VcaModule key={id} {...frameProps} />
