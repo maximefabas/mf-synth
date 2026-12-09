@@ -1,11 +1,11 @@
 import type { MidiNoteEvent } from '../midi/index.js'
 
-/** The half of a patch no `connect()` call can carry. `audio/` holds the other half, and
- * the two are deliberately the same shape: a module registers what each of its ports
- * is, the artboard subscribes by difference, and nothing else knows either exists. */
-export type PortEvent =
-  | { kind: 'gate', isOpen: boolean }
-  | { kind: 'note-stream', note: MidiNoteEvent }
+/** The half of a patch no `connect()` call can carry, **and a note stream is the whole of
+ * it**: a gate used to travel here too, until it went back to being the voltage it is in
+ * hardware. `audio/` holds the other half, and the two are deliberately the same shape —
+ * a module registers what each of its ports is, the artboard subscribes by difference,
+ * and nothing else knows either exists. */
+export type PortEvent = { kind: 'note-stream', note: MidiNoteEvent }
 
 export type PortEventListener = (portEvent: PortEvent) => void
 

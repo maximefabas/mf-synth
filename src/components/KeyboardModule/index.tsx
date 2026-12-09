@@ -10,7 +10,9 @@ import {
   useDrivenChoice,
   useDrivenChoiceIndex,
   useDrivenControlValue,
-  useDrivenSteppedControlValue
+  useDrivenSteppedControlValue,
+  writeGate,
+  writeGateRetrigger
 } from '../../audio/index.js'
 import {
   createPortEventEmitter,
@@ -31,6 +33,7 @@ import {
   type ModuleOutBand,
   SynthModule
 } from '../SynthModule/index.js'
+import { GATE_CLOSED_VALUE } from '../../gate/index.js'
 import {
   COMPUTER_KEY_NOTES,
   computerKeyNoteToMidiNoteNumber,
@@ -163,6 +166,7 @@ function clampedVelocity (velocity: number): number {
 
 type VoiceSignals = {
   pitch: Tone.Signal<'number'>
+  gate: Tone.Signal<'number'>
   velocity: Tone.Signal<'number'>
 }
 
@@ -189,7 +193,7 @@ function voiceOutBands (voiceCount: number): ModuleOutBand[] {
     bands.push({
       ports: [
         { id: voicePitchPortId(voiceIndex), name: 'pitch', signalKind: 'signal' },
-        { id: voiceGatePortId(voiceIndex), name: 'gate', signalKind: 'gate' },
+        { id: voiceGatePortId(voiceIndex), name: 'gate', signalKind: 'signal' },
         { id: voiceVelocityPortId(voiceIndex), name: 'velocity', signalKind: 'signal' }
       ]
     })
@@ -337,12 +341,14 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   useEffect(() => {
     const voiceSignals: VoiceSignals[] = Array.from({ length: voiceCountInUse }, () => ({
       pitch: new Tone.Signal({ value: 0, units: 'number' }),
+      gate: new Tone.Signal({ value: GATE_CLOSED_VALUE, units: 'number' }),
       velocity: new Tone.Signal({ value: 0, units: 'number' })
     }))
     voiceSignalsRef.current = voiceSignals
     const outputs: Record<string, Tone.Signal<'number'>> = {}
     voiceSignals.forEach((signals, voiceIndex) => {
       outputs[voicePitchPortId(voiceIndex)] = signals.pitch
+      outputs[voiceGatePortId(voiceIndex)] = signals.gate
       outputs[voiceVelocityPortId(voiceIndex)] = signals.velocity
     })
     const controlJacks: Record<string, SampledControlJack> = {
@@ -360,19 +366,17 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       inputs: Object.fromEntries(Object.entries(controlJacks)
         .map(([portId, controlJack]) => [portId, controlJack.input]))
     })
-    const emitters: Record<string, PortEventEmitter> = {
-      [NOTE_STREAM_PORT_ID]: emitterFor(NOTE_STREAM_PORT_ID)
-    }
-    voiceSignals.forEach((unusedSignals, voiceIndex) => {
-      emitters[voiceGatePortId(voiceIndex)] = emitterFor(voiceGatePortId(voiceIndex))
+    registerModuleEvents(moduleId, {
+      emitters: { [NOTE_STREAM_PORT_ID]: emitterFor(NOTE_STREAM_PORT_ID) },
+      listeners: {}
     })
-    registerModuleEvents(moduleId, { emitters, listeners: {} })
     return () => {
       unregisterModuleAudio(moduleId)
       unregisterModuleEvents(moduleId)
       Object.values(controlJacks).forEach(controlJack => controlJack.dispose())
       voiceSignals.forEach(signals => {
         signals.pitch.dispose()
+        signals.gate.dispose()
         signals.velocity.dispose()
       })
       voiceSignalsRef.current = []
@@ -427,27 +431,26 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
     ))
   }, [heldKeys, voiceCountInUse, notePriorityInUse, voiceOverflowInUse])
 
-  /** A gate is the edge rather than the state: it fires when a voice takes a note and
-   * when it gives one up, and nothing in between. **`retrigger` is what it means for a
-   * voice to be handed a different note without being released** — closing and reopening
-   * says a new note started, leaving it open says the same note bent to a new pitch,
-   * which is what legato is. */
+  /** A gate out is a voltage, held high for as long as its voice has a note. **What a
+   * receiver reads is the edge**, so `retrigger` — a voice handed a different note
+   * without being released — has to dip and come back rather than simply stay up:
+   * dipping says a new note started, staying open says the same note bent to a new
+   * pitch, which is what legato is. */
   useEffect(() => {
     const previousAllocation = previousAllocationRef.current
     const voiceCountToCheck = Math.max(previousAllocation.length, allocation.length)
+    const atTime = Tone.now()
     for (let voiceIndex = 0; voiceIndex < voiceCountToCheck; voiceIndex += 1) {
       const previousKey = previousAllocation[voiceIndex] ?? null
       const heldKey = allocation[voiceIndex] ?? null
-      const emitter = emitterFor(voiceGatePortId(voiceIndex))
-      if (previousKey === null && heldKey !== null) emitter.emit({ kind: 'gate', isOpen: true })
-      else if (previousKey !== null && heldKey === null) emitter.emit({ kind: 'gate', isOpen: false })
+      const gate = voiceSignalsRef.current[voiceIndex]?.gate
+      if (gate === undefined) continue
+      if (previousKey === null && heldKey !== null) writeGate(gate, true, atTime)
+      else if (previousKey !== null && heldKey === null) writeGate(gate, false, atTime)
       else if (previousKey !== null
         && heldKey !== null
         && previousKey.pressOrder !== heldKey.pressOrder
-        && isRetriggering) {
-        emitter.emit({ kind: 'gate', isOpen: false })
-        emitter.emit({ kind: 'gate', isOpen: true })
-      }
+        && isRetriggering) writeGateRetrigger(gate, atTime)
     }
     previousAllocationRef.current = allocation
   }, [allocation, isRetriggering])

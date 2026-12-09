@@ -37,7 +37,7 @@ export const OSCILLATOR_FREQUENCY_SCALE: ControlScale = {
   unit: 'Hz'
 }
 
-export const SYNTH_MODULE_KINDS = ['master', 'keyboard', 'vco', 'poly-vco', 'channel', 'merger', 'splitter', 'vca', 'clipper', 'envelope', 'cv-to-numeric', 'numeric-to-cv', 'gate-to-numeric', 'numeric-to-gate', 'math', 'scope'] as const
+export const SYNTH_MODULE_KINDS = ['master', 'keyboard', 'vco', 'poly-vco', 'channel', 'merger', 'splitter', 'vca', 'clipper', 'envelope', 'cv-to-numeric', 'numeric-to-cv', 'math', 'scope'] as const
 
 export type SynthModuleKind = (typeof SYNTH_MODULE_KINDS)[number]
 
@@ -54,8 +54,6 @@ export const SYNTH_MODULE_TITLES: Record<SynthModuleKind, string> = {
   envelope: 'Envelope',
   'cv-to-numeric': 'CV -> Numeric',
   'numeric-to-cv': 'Numeric -> CV',
-  'gate-to-numeric': 'Gate -> Numeric',
-  'numeric-to-gate': 'Numeric -> Gate',
   math: 'Math',
   scope: 'Scope'
 }
@@ -65,12 +63,13 @@ export const SYNTH_MODULE_TITLES: Record<SynthModuleKind, string> = {
 export const PLACEABLE_SYNTH_MODULE_KINDS = SYNTH_MODULE_KINDS
   .filter((kind): kind is SynthModuleKind => kind !== 'master')
 
-/** What a cable carries, and the whole of what makes two ports compatible. A `signal`
- * is a Web Audio stream `connect()` reaches — audio or control rate, the distinction
- * being one of use rather than of kind. The other two are JS events no `connect()` call
- * can carry: a `note-stream` is a whole keyboard's worth of notes, left for the
- * receiver to allocate, where a `gate` is one voice going down and up. */
-export type SignalKind = 'signal' | 'note-stream' | 'gate' | 'numeric'
+/** What a cable carries, and the whole of what makes two ports compatible. A `signal` is
+ * a Web Audio stream `connect()` reaches — audio or control rate, the distinction being
+ * one of use rather than of kind — and **a gate is one of those**: a voltage read against
+ * zero by whoever receives it, which is all a gate has ever been. A `note-stream` is the
+ * one thing no `connect()` call can carry: a whole keyboard's worth of notes, left for
+ * the receiver to allocate. */
+export type SignalKind = 'signal' | 'note-stream' | 'numeric'
 
 /** What a cable is made of, which is coarser than what a port accepts: `signal` and
  * `event` are the two substances, and the three signal kinds fall into them. The signal

@@ -15,13 +15,11 @@ import { ChannelModule } from '../components/ChannelModule/index.js'
 import { ClipperModule } from '../components/ClipperModule/index.js'
 import { CvToNumericModule } from '../components/CvToNumericModule/index.js'
 import { EnvelopeModule } from '../components/EnvelopeModule/index.js'
-import { GateToNumericModule } from '../components/GateToNumericModule/index.js'
 import { KeyboardModule } from '../components/KeyboardModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
 import { MathModule } from '../components/MathModule/index.js'
 import { MergerModule } from '../components/MergerModule/index.js'
 import { NumericToCvModule } from '../components/NumericToCvModule/index.js'
-import { NumericToGateModule } from '../components/NumericToGateModule/index.js'
 import { PolyVcoModule } from '../components/PolyVcoModule/index.js'
 import { ScopeModule } from '../components/ScopeModule/index.js'
 import { SplitterModule } from '../components/SplitterModule/index.js'
@@ -280,8 +278,6 @@ function renderModule (
   if (kind === 'envelope') return <EnvelopeModule key={id} {...frameProps} />
   if (kind === 'cv-to-numeric') return <CvToNumericModule key={id} {...frameProps} />
   if (kind === 'numeric-to-cv') return <NumericToCvModule key={id} {...frameProps} />
-  if (kind === 'gate-to-numeric') return <GateToNumericModule key={id} {...frameProps} />
-  if (kind === 'numeric-to-gate') return <NumericToGateModule key={id} {...frameProps} />
   if (kind === 'math') return <MathModule key={id} {...frameProps} />
   if (kind === 'scope') return <ScopeModule key={id} {...frameProps} />
   return <ChannelModule key={id} {...frameProps} />

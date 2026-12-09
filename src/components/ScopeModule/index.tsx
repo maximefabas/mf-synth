@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
+import { isGateOpenAtFullScale } from '../../gate/index.js'
 import { midiNoteNumberToName } from '../../midi/index.js'
 import {
   type PortEvent,
@@ -54,7 +55,9 @@ const NUMERIC_LINE_COLOR = '#ff3344'
  * one screen, 1/120 on another and a tenth of one in a backgrounded tab, so a strip
  * measured in frames showed a different span on every machine and said so nowhere. */
 const TIMELINE_WINDOW_SECONDS = 6
-const GATE_OPEN_COLOR = '#ffaa00'
+/** The signal colour, because a gate is a signal — the strip paints the same substance
+ * the oscilloscope above it does, read the other way. */
+const GATE_OPEN_COLOR = '#0000ff'
 
 type GateSample = {
   atSeconds: number
@@ -104,9 +107,9 @@ function resizeScope (canvas: HTMLCanvasElement): void {
   canvas.height = height
 }
 
-/** A gate has no value to plot, only a history: the last few seconds drawn as a band,
- * newest at the right. Open and closed as a word says nothing about a voice being
- * stolen; this does. */
+/** A gate read as a gate: the last few seconds of the in port drawn as a band, newest at
+ * the right. Open and closed as a word says nothing about a voice being stolen; this
+ * does. */
 function drawGateHistory (
   canvas: HTMLCanvasElement,
   history: GateSample[],
@@ -191,6 +194,7 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
     Array.from({ length: METER_CHANNEL_COUNT }, () => MIN_STRIP_VOLUME_DECIBELS)
   )
   const [isGateOpen, setIsGateOpen] = useState(false)
+  const [heldNoteCount, setHeldNoteCount] = useState(0)
   const [lastEventReading, setLastEventReading] = useState('--')
   const heldNoteNumbersRef = useRef<number[]>([])
   const waveformRef = useRef<Tone.Waveform | null>(null)
@@ -214,23 +218,13 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
 
   // Built once, because a subscription points at the listener it was made with.
   // **There is no event out.** An out port feeds as many destinations as it likes, so a
-  // thru buys an event nothing — patch the source at both the envelope and here — and an
-  // out declaring one kind while forwarding gates and note streams alike would be a lie.
-  const gateListenerRef = useRef((portEvent: PortEvent) => {
-    // A gate is one voice going down and up; a note stream is a whole keyboard's worth,
-    // so what the timeline draws for it is whether anything at all is held.
-    if (portEvent.kind === 'gate') {
-      gateStateRef.current = portEvent.isOpen
-      setIsGateOpen(portEvent.isOpen)
-      setLastEventReading(portEvent.isOpen ? 'gate on' : 'gate off')
-    } else {
-      heldNoteNumbersRef.current = portEvent.note.type === 'note-on'
-        ? [...heldNoteNumbersRef.current, portEvent.note.noteNumber]
-        : heldNoteNumbersRef.current.filter(noteNumber => noteNumber !== portEvent.note.noteNumber)
-      gateStateRef.current = heldNoteNumbersRef.current.length > 0
-      setIsGateOpen(gateStateRef.current)
-      setLastEventReading(`${portEvent.note.type} ${midiNoteNumberToName(portEvent.note.noteNumber)}`)
-    }
+  // thru buys an event nothing: patch the source at both the envelope and here.
+  const noteStreamListenerRef = useRef((portEvent: PortEvent) => {
+    heldNoteNumbersRef.current = portEvent.note.type === 'note-on'
+      ? [...heldNoteNumbersRef.current, portEvent.note.noteNumber]
+      : heldNoteNumbersRef.current.filter(noteNumber => noteNumber !== portEvent.note.noteNumber)
+    setHeldNoteCount(heldNoteNumbersRef.current.length)
+    setLastEventReading(`${portEvent.note.type} ${midiNoteNumberToName(portEvent.note.noteNumber)}`)
   })
 
   const { moduleId } = frameProps
@@ -248,7 +242,7 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
     })
     registerModuleEvents(moduleId, {
       emitters: {},
-      listeners: { [EVENT_IN_PORT_ID]: gateListenerRef.current }
+      listeners: { [EVENT_IN_PORT_ID]: noteStreamListenerRef.current }
     })
     registerModuleNumeric(moduleId, {
       emitters: {},
@@ -280,6 +274,12 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
       if (waveform !== null) {
         const samples = waveform.getValue()
         setValue(meanOf(samples))
+        // The strip below reads the same in port as a gate, which is all a gate is: the
+        // oscilloscope above covers twenty milliseconds, where a gate's length is read in
+        // seconds, so the two answer different questions about one voltage.
+        const isOpen = isGateOpenAtFullScale(meanOf(samples))
+        gateStateRef.current = isOpen
+        setIsGateOpen(previous => previous === isOpen ? previous : isOpen)
         if (scopeRef.current !== null) drawScope(scopeRef.current, samples)
       }
       const nowSeconds = nowInSeconds()
@@ -309,7 +309,7 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
     ]}
     inPorts={[
       { id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] },
-      { id: EVENT_IN_PORT_ID, name: 'events', accepts: ['gate', 'note-stream'] },
+      { id: EVENT_IN_PORT_ID, name: 'events', accepts: ['note-stream'] },
       { id: NUMERIC_IN_PORT_ID, name: 'numeric', accepts: ['numeric'] }
     ]}>
     <div className={c()}>
@@ -322,14 +322,20 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
         className={c('scope')}
       />
       <div className={c('reading')}>
-        <span className={c('reading-name')}>events</span>
-        <span className={c('value')}>{isGateOpen ? lastEventReading : `${lastEventReading} (closed)`}</span>
+        <span className={c('reading-name')}>gate</span>
+        <span className={c('value')}>{isGateOpen ? 'open' : 'closed'}</span>
         <span className={c('span')}>{`${TIMELINE_WINDOW_SECONDS} s`}</span>
       </div>
       <canvas
         ref={gateTimelineRef}
         className={c('gate-timeline')}
       />
+      <div className={c('reading')}>
+        <span className={c('reading-name')}>events</span>
+        <span className={c('value')}>
+          {heldNoteCount === 0 ? lastEventReading : `${lastEventReading} (${heldNoteCount} held)`}
+        </span>
+      </div>
       <div className={c('reading')}>
         <span className={c('reading-name')}>numeric</span>
         <span className={c('value')}>

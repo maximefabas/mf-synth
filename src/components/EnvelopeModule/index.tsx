@@ -3,7 +3,9 @@ import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import {
+  createGateJack,
   createSampledControlJack,
+  gateCrossingTime,
   registerModuleAudio,
   unregisterModuleAudio,
   useDrivenControlValue
@@ -73,6 +75,17 @@ type Settings = {
  * control voltage between 0 and full scale — so it drives a `VCA`'s gain, a filter's
  * cutoff or a pitch, and the patch says which rather than the block deciding.
  *
+ * **Its gate in is an ordinary signal in**, and the crossings of zero are what it acts
+ * on. Tone's envelope opens on a method call rather than on a voltage, so something has
+ * to watch the wire: `audio/`'s `createGateJack` puts that watch in the audio thread,
+ * where the crossing is found sample by sample and arrives with its own timestamp —
+ * reading the level once a frame would have put sixteen milliseconds of slack on every
+ * attack, and a different amount each time.
+ *
+ * It still takes a note stream in the same hole, which opens it while anything at all is
+ * held — the one kind of cable that is not a voltage, so the jack is drawn as the signal
+ * it mostly carries.
+ *
  * **`Tone.Envelope` and not `Tone.AmplitudeEnvelope`**: the second is an envelope fused
  * with its own gain stage, sitting in the audio path, which no rack has and which would
  * make the `VCA` beside it redundant. Nothing audio passes through here.
@@ -104,12 +117,6 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
   const listenerRef = useRef((portEvent: PortEvent) => {
     const envelope = envelopeRef.current
     if (envelope === null) return
-    if (portEvent.kind === 'gate') {
-      setIsOpen(portEvent.isOpen)
-      if (portEvent.isOpen) envelope.triggerAttack()
-      else envelope.triggerRelease()
-      return
-    }
     const heldBefore = heldNoteNumbersRef.current.length
     heldNoteNumbersRef.current = portEvent.note.type === 'note-on'
       ? [...heldNoteNumbersRef.current, portEvent.note.noteNumber]
@@ -159,17 +166,30 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
       [SUSTAIN_PORT_ID]: createSampledControlJack(),
       [RELEASE_PORT_ID]: createSampledControlJack()
     }
+    // The crossing carries the moment the voltage crossed, so what is scheduled is that
+    // moment and not this one — which is what keeps an attack off the frame it was
+    // noticed in.
+    const gateJack = createGateJack(crossing => {
+      setIsOpen(crossing.isOpen)
+      const atTime = gateCrossingTime(crossing)
+      if (crossing.isOpen) envelope.triggerAttack(atTime)
+      else envelope.triggerRelease(atTime)
+    })
     envelopeRef.current = envelope
     registerModuleAudio(moduleId, {
       outputs: { [OUTPUT_PORT_ID]: envelope },
-      inputs: Object.fromEntries(Object.entries(stageJacks)
-        .map(([portId, stageJack]) => [portId, stageJack.input]))
+      inputs: {
+        ...Object.fromEntries(Object.entries(stageJacks)
+          .map(([portId, stageJack]) => [portId, stageJack.input])),
+        [GATE_PORT_ID]: gateJack.input
+      }
     })
     registerModuleEvents(moduleId, { emitters: {}, listeners: { [GATE_PORT_ID]: listenerRef.current } })
     return () => {
       unregisterModuleAudio(moduleId)
       unregisterModuleEvents(moduleId)
       Object.values(stageJacks).forEach(stageJack => stageJack.dispose())
+      gateJack.dispose()
       envelope.dispose()
       envelopeRef.current = null
       heldNoteNumbersRef.current = []
@@ -203,7 +223,7 @@ export function EnvelopeModule (frameProps: ModuleFrameProps): JSX.Element {
     {...frameProps}
     title='Envelope'
     outBands={[{ ports: [{ id: OUTPUT_PORT_ID, name: OUTPUT_PORT_NAME, signalKind: 'signal' }] }]}
-    inPorts={[{ id: GATE_PORT_ID, name: 'gate', accepts: ['gate', 'note-stream'] }]}>
+    inPorts={[{ id: GATE_PORT_ID, name: 'gate', accepts: ['signal', 'note-stream'] }]}>
     <div className={c()}>
       <div className={c('control')}>
         <ControlPort portId={ATTACK_PORT_ID} accepts={['signal']} />
