@@ -1,8 +1,8 @@
 /* The colours a cable can be, shared because a jack wears the colour of the cable it
    takes and the two must not drift apart. `--control-height` is shared for the same kind
    of reason: a slider, a number field, a select and the reading that replaces any of them
-   under a cable all occupy one slot, so a row must not change height when a cable goes
-   in — the module below it would move, and the cables with it. */
+   under a cable all stand in one box inside a module's row, and a row holds one field
+   whichever of them it is. The row's own height is the frame's, in `SynthModule`. */
 :root {
   --cable-signal-color: #0000ff;
   --cable-event-color: #ffaa00;

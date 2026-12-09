@@ -13,22 +13,27 @@ import './styles.css'
 const c = clss('synth-module')
 
 const MODULE_BORDER_WIDTH = 1
-const MODULE_BAND_PADDING = 8
+const MODULE_ROW_PADDING = 8
 export const PORT_JACK_SIZE = 12
 const PORT_JACK_BORDER_WIDTH = 2
 
 export const MODULE_WIDTH = 380
-export const MODULE_BAND_HEIGHT = 30
 
-const BAND_CONTENT_WIDTH = MODULE_WIDTH - (2 * MODULE_BORDER_WIDTH) - (2 * MODULE_BAND_PADDING)
+/** **A module is a stack of rows of one height, and this is that height.** The header,
+ * every out band, every control row and every in band stand in it, so nothing inside a
+ * module can change its own height — which is what keeps the module below it, and the
+ * cables drawn to both, where they were. Anything taller than a row takes whole rows. */
+export const MODULE_ROW_HEIGHT = 30
+
+const ROW_CONTENT_WIDTH = MODULE_WIDTH - (2 * MODULE_BORDER_WIDTH) - (2 * MODULE_ROW_PADDING)
 
 /** A band divides its width into equal columns — one per port, plus one for its reading
  * when it has one — so a jack's place is computed from the column it heads rather than
  * measured off the text beside it. */
 function portColumnCenterOffsetX (portIndex: number, columnCount: number): number {
   return MODULE_BORDER_WIDTH
-    + MODULE_BAND_PADDING
-    + (portIndex * (BAND_CONTENT_WIDTH / columnCount))
+    + MODULE_ROW_PADDING
+    + (portIndex * (ROW_CONTENT_WIDTH / columnCount))
     + (PORT_JACK_SIZE / 2)
 }
 
@@ -44,7 +49,7 @@ export function moduleOutPortPosition (
 ): { x: number, y: number } {
   return {
     x: x + portColumnCenterOffsetX(portIndex, columnCount),
-    y: y + MODULE_BORDER_WIDTH + ((bandIndex + 1) * MODULE_BAND_HEIGHT) + (MODULE_BAND_HEIGHT / 2)
+    y: y + MODULE_BORDER_WIDTH + ((bandIndex + 1) * MODULE_ROW_HEIGHT) + (MODULE_ROW_HEIGHT / 2)
   }
 }
 
@@ -60,7 +65,7 @@ export function moduleInPortPosition (
   const bandsBelow = portCount - portIndex
   return {
     x: x + portColumnCenterOffsetX(0, 1),
-    y: y + height - MODULE_BORDER_WIDTH - (bandsBelow * MODULE_BAND_HEIGHT) + (MODULE_BAND_HEIGHT / 2)
+    y: y + height - MODULE_BORDER_WIDTH - (bandsBelow * MODULE_ROW_HEIGHT) + (MODULE_ROW_HEIGHT / 2)
   }
 }
 
@@ -172,6 +177,65 @@ function Port ({
       {name}
     </button>}
   </div>
+}
+
+type ModuleRowProps = {
+  /** How many rows the content stands in. An oscilloscope, a meter strip or a block of
+   * help text is taller than one row, and what it takes is whole rows — never a height
+   * of its own, which is the one thing a module's layout does not allow. */
+  rowSpan?: number
+  /** A row holding one field, so that pressing its name focuses it. */
+  labelsItsField?: boolean
+  children: ComponentChildren
+}
+
+/** One row of a module's control area, standing in the same height as the header, the
+ * out bands and the in bands around it. Every module is a stack of these and nothing
+ * else. */
+export function ModuleRow ({
+  rowSpan = 1,
+  labelsItsField = false,
+  children
+}: ModuleRowProps): JSX.Element {
+  const RowTag = labelsItsField ? 'label' : 'div'
+  return <RowTag
+    className={c('row')}
+    style={{ '--PRV-row-span': rowSpan }}>
+    {children}
+  </RowTag>
+}
+
+/** What a row is called, in the column every module's names share. Given a handler it
+ * becomes the switch that swaps the field beside it for a slider and back, which is the
+ * same thing an in band's port name does. */
+export function ModuleRowName ({
+  children,
+  onClicked
+}: {
+  children: ComponentChildren
+  onClicked?: () => void
+}): JSX.Element {
+  if (onClicked === undefined) return <span className={c('row-name')}>{children}</span>
+  return <button
+    className={c('row-name', 'toggle')}
+    type='button'
+    onClick={onClicked}>
+    {children}
+  </button>
+}
+
+/** The figure a row reads, in the column after its name. Pushed to the right edge, so
+ * the readings of two rows line up on their last digit rather than on their first. */
+export function ModuleRowValue ({
+  isRefused = false,
+  children
+}: {
+  /** The block could not answer for the number and kept what it last held, which reads
+   * in the numeric cable's own red — the same colour an unparseable formula takes. */
+  isRefused?: boolean
+  children: ComponentChildren
+}): JSX.Element {
+  return <span className={c('row-value', { refused: isRefused })}>{children}</span>
 }
 
 type ModuleFrameContextValue = {
@@ -348,8 +412,8 @@ export function SynthModule ({
       '--PRV-y': `${y}px`,
       '--PRV-width': `${MODULE_WIDTH}px`,
       '--PRV-border-width': `${MODULE_BORDER_WIDTH}px`,
-      '--PRV-band-height': `${MODULE_BAND_HEIGHT}px`,
-      '--PRV-band-padding': `${MODULE_BAND_PADDING}px`,
+      '--PRV-row-height': `${MODULE_ROW_HEIGHT}px`,
+      '--PRV-row-padding': `${MODULE_ROW_PADDING}px`,
       '--PRV-jack-size': `${PORT_JACK_SIZE}px`,
       '--PRV-jack-border-width': `${PORT_JACK_BORDER_WIDTH}px`
     }}>

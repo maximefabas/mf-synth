@@ -1,5 +1,6 @@
 /* Placed by the artboard that owns it, so a module carries real coordinates rather than a
-   slot in a flow. Width is fixed; height is whatever the contents come to. */
+   slot in a flow. Width is fixed; height is the rows it holds, every one of them the same
+   height, so a module can only grow by a whole row. */
 .synth-module {
   box-sizing: border-box;
   position: absolute;
@@ -27,9 +28,9 @@
   align-items: center;
   justify-content: space-between;
   column-gap: 8px;
-  height: var(--PRV-band-height);
-  padding-right: var(--PRV-band-padding);
-  padding-left: var(--PRV-band-padding);
+  height: var(--PRV-row-height);
+  padding-right: var(--PRV-row-padding);
+  padding-left: var(--PRV-row-padding);
   cursor: grab;
   user-select: none;
 }
@@ -94,10 +95,62 @@
 
 .synth-module.synth-module--dragging .synth-module__band { cursor: grabbing; }
 
+/* No gap and no vertical padding: the rows stack edge to edge, so a module's height is
+   its row count times one height and nothing else. */
 .synth-module__controls {
   flex-grow: 1;
   flex-shrink: 1;
-  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  padding-right: var(--PRV-row-padding);
+  padding-left: var(--PRV-row-padding);
+}
+
+.synth-module__row {
+  box-sizing: border-box;
+  flex-grow: 0;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  column-gap: 4px;
+  height: calc(var(--PRV-row-height) * var(--PRV-row-span));
+}
+
+/* Wide enough for the longest name in the rack, `oversampling`, so a field starts on the
+   same column in every module. A `min-width` rather than a `width`, so a longer name
+   pushes its field right instead of running underneath it. */
+.synth-module__row-name {
+  flex-grow: 0;
+  flex-shrink: 0;
+  min-width: 12ch;
+}
+
+/* The name of a control that reads two ways. The dotted underline is the only thing that
+   says so, since nothing else distinguishes it from a plain name. */
+.synth-module__row-name.synth-module__row-name--toggle {
+  padding: 0;
+  border-width: 0;
+  border-style: none;
+  background-color: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: inherit;
+  line-height: inherit;
+  text-align: left;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  cursor: pointer;
+}
+
+.synth-module__row-value {
+  flex-grow: 1;
+  flex-shrink: 1;
+  min-width: 0;
+  text-align: right;
+}
+
+.synth-module__row-value.synth-module__row-value--refused {
+  color: var(--cable-numeric-color);
 }
 
 .synth-module__name {
