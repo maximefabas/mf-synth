@@ -310,7 +310,7 @@ type Props = ModuleFrameProps & {
   headerContent?: ComponentChildren
   outBands: ModuleOutBand[]
   inPorts: ModuleInPort[]
-  children: ComponentChildren
+  children?: ComponentChildren
 }
 
 export function SynthModule ({

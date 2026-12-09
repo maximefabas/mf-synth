@@ -17,8 +17,6 @@ import {
   type ModuleFrameProps,
   type ModuleInPort,
   type ModuleOutBand,
-  ModuleRow,
-  ModuleRowName,
   SynthModule
 } from '../SynthModule/index.js'
 import {
@@ -146,9 +144,5 @@ export function PolyVcoModule (frameProps: ModuleFrameProps): JSX.Element {
     outBands={outBands}
     inPorts={inPorts}>
     {oscillatorRows}
-    <ModuleRow>
-      <ModuleRowName>voices</ModuleRowName>
-      <span>{drivenFrequencies.filter(isDriven => isDriven).length}</span>
-    </ModuleRow>
   </SynthModule>
 }

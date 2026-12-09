@@ -15,9 +15,6 @@ import {
 } from '../ParameterField/index.js'
 import {
   type ModuleFrameProps,
-  ModuleRow,
-  ModuleRowName,
-  ModuleRowValue,
   SynthModule
 } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
@@ -123,10 +120,6 @@ export function VcaModule (frameProps: ModuleFrameProps): JSX.Element {
         />
       },
       { id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] }
-    ]}>
-    <ModuleRow>
-      <ModuleRowName>passes</ModuleRowName>
-      <ModuleRowValue>{`${Math.round(gain * 100)}%`}</ModuleRowValue>
-    </ModuleRow>
-  </SynthModule>
+    ]}
+  />
 }

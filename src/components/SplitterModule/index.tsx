@@ -2,16 +2,10 @@ import { type JSX } from 'preact'
 import { useEffect, useRef, useState } from 'preact/hooks'
 import * as Tone from 'tone'
 import { registerModuleAudio, unregisterModuleAudio } from '../../audio/index.js'
-import {
-  type ParameterDisplay,
-  ParameterField,
-  toggledParameterDisplay
-} from '../ParameterField/index.js'
+import { ParameterField } from '../ParameterField/index.js'
 import {
   type ModuleFrameProps,
   type ModuleOutBand,
-  ModuleRow,
-  ModuleRowName,
   SynthModule
 } from '../SynthModule/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
@@ -53,7 +47,6 @@ type Settings = {
 export function SplitterModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [levels, setLevels] = useState<number[]>(loaded?.levels ?? [DEFAULT_LEVEL])
-  const [levelDisplay, setLevelDisplay] = useState<ParameterDisplay>('range')
   const inputGainRef = useRef<Tone.Gain | null>(null)
   const branchGainsRef = useRef<Tone.Gain[]>([])
 
@@ -114,10 +107,10 @@ export function SplitterModule (frameProps: ModuleFrameProps): JSX.Element {
       signalKind: 'signal'
     }],
     reading: <ParameterField
-          controlScale={LEVEL_SCALE}
+      controlScale={LEVEL_SCALE}
       value={level}
       showsPositiveSign
-      display={levelDisplay}
+      display='range'
       unsetSliderValue={DEFAULT_LEVEL}
       onChanged={value => changeLevel(outputIndex, value ?? DEFAULT_LEVEL)}
     />
@@ -127,12 +120,6 @@ export function SplitterModule (frameProps: ModuleFrameProps): JSX.Element {
     {...frameProps}
     title='Splitter'
     outBands={outBands}
-    inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] }]}>
-    <ModuleRow>
-      <ModuleRowName onClicked={() => setLevelDisplay(toggledParameterDisplay(levelDisplay))}>
-        levels
-      </ModuleRowName>
-      <span>{cabledOutputs.filter(isCabled => isCabled).length} in use</span>
-    </ModuleRow>
-  </SynthModule>
+    inPorts={[{ id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] }]}
+  />
 }
