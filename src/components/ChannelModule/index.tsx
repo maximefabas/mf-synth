@@ -6,7 +6,9 @@ import {
   MAX_STRIP_VOLUME_DECIBELS,
   MIN_STRIP_VOLUME_DECIBELS,
   PAN_SCALE,
-  useChannelStrip
+  STRIP_VOLUME_SCALE,
+  useChannelStrip,
+  VOLUME_PORT_ID
 } from '../../audio/strip.js'
 import { LevelMeter } from '../LevelMeter/index.js'
 import {
@@ -20,24 +22,10 @@ import { ControlPort, type ModuleFrameProps, SynthModule } from '../SynthModule/
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
 import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
-import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('channel-module')
 
-const VOLUME_SCALE: ControlScale = {
-  min: MIN_STRIP_VOLUME_DECIBELS,
-  max: MAX_STRIP_VOLUME_DECIBELS,
-  curve: 'linear',
-  step: 1,
-  unit: 'dB'
-}
-
-
-// [WIP] `volume` is a control and not a drivable in, where `pan` is the reverse: Tone's
-// volume is a `Param<"decibels">` whose underlying AudioParam is a linear gain, so a
-// cable and the control would not sum in the same units, where `pan` is a
-// `Param<"audioRange">` and means the same -1..1 on both sides.
 type Settings = {
   volumeDecibels: number
   pan: number | null
@@ -51,15 +39,16 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
   const [pan, setPan] = useState<number | null>(loaded?.pan ?? null)
   const [panDisplay, setPanDisplay] = useState<ParameterDisplay>('range')
   const [isMuted, setIsMuted] = useState(loaded?.isMuted ?? false)
-  const numericValues = useNumericControls(frameProps.moduleId, {
-    volume: {
-      min: MIN_STRIP_VOLUME_DECIBELS,
-      max: MAX_STRIP_VOLUME_DECIBELS,
-      step: 1,
-      apply: setVolumeDecibels
-    },
+  useNumericControls(frameProps.moduleId, {
     mute: { min: 0, max: 1, step: 1, apply: value => setIsMuted(value >= 1) }
   })
+  const isVolumeDriven = frameProps.isPortDriven(VOLUME_PORT_ID)
+  const drivenVolume = useDrivenControlValue(
+    frameProps.moduleId,
+    VOLUME_PORT_ID,
+    STRIP_VOLUME_SCALE,
+    isVolumeDriven
+  )
   const drivenPan = useDrivenControlValue(
     frameProps.moduleId,
     'pan',
@@ -71,6 +60,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
     reachesDestination: false,
     outPortId: OUTPUT_PORT_ID,
     volumeDecibels,
+    isVolumeDriven,
     pan,
     isPanDriven: frameProps.isPortDriven('pan'),
     isMuted
@@ -109,7 +99,7 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
     ]}>
     <div className={c()}>
       <div className={c('control')}>
-        <ControlPort portId='volume' accepts={['numeric']} />
+        <ControlPort portId={VOLUME_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -117,11 +107,11 @@ export function ChannelModule (frameProps: ModuleFrameProps): JSX.Element {
           volume
         </button>
         <ParameterField
-          controlScale={VOLUME_SCALE}
+          controlScale={STRIP_VOLUME_SCALE}
           value={volumeDecibels}
           showsPositiveSign
           display={volumeDisplay}
-          drivenValue={numericValues.volume ?? null}
+          drivenValue={drivenVolume}
           unsetSliderValue={DEFAULT_STRIP_VOLUME_DECIBELS}
           onChanged={value => setVolumeDecibels(value ?? DEFAULT_STRIP_VOLUME_DECIBELS)}
         />

@@ -9,7 +9,9 @@ import {
   DEFAULT_STRIP_VOLUME_DECIBELS,
   MAX_STRIP_VOLUME_DECIBELS,
   MIN_STRIP_VOLUME_DECIBELS,
-  useMasterStrip
+  STRIP_VOLUME_SCALE,
+  useMasterStrip,
+  VOLUME_PORT_ID
 } from '../../audio/strip.js'
 import { LevelMeter } from '../LevelMeter/index.js'
 import {
@@ -21,18 +23,9 @@ import { ToggleField } from '../ToggleField/index.js'
 import { ControlPort, type ModuleFrameProps, SynthModule } from '../SynthModule/index.js'
 import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
-import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('master-module')
-
-const VOLUME_SCALE: ControlScale = {
-  min: MIN_STRIP_VOLUME_DECIBELS,
-  max: MAX_STRIP_VOLUME_DECIBELS,
-  curve: 'linear',
-  step: 1,
-  unit: 'dB'
-}
 
 // [WIP] The last brick before the speakers: this is the module that will hold
 // `Tone.getDestination()`, and the only one whose output leaves the patch. Nothing
@@ -50,15 +43,16 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
   const [balance, setBalance] = useState(loaded?.balance ?? DEFAULT_BALANCE)
   const [balanceDisplay, setBalanceDisplay] = useState<ParameterDisplay>('range')
   const [isMuted, setIsMuted] = useState(loaded?.isMuted ?? false)
-  const numericValues = useNumericControls(frameProps.moduleId, {
-    volume: {
-      min: MIN_STRIP_VOLUME_DECIBELS,
-      max: MAX_STRIP_VOLUME_DECIBELS,
-      step: 1,
-      apply: setVolumeDecibels
-    },
+  useNumericControls(frameProps.moduleId, {
     mute: { min: 0, max: 1, step: 1, apply: value => setIsMuted(value >= 1) }
   })
+  const isVolumeDriven = frameProps.isPortDriven(VOLUME_PORT_ID)
+  const drivenVolume = useDrivenControlValue(
+    frameProps.moduleId,
+    VOLUME_PORT_ID,
+    STRIP_VOLUME_SCALE,
+    isVolumeDriven
+  )
   const isBalanceDriven = frameProps.isPortDriven(BALANCE_PORT_ID)
   const drivenBalance = useDrivenControlValue(
     frameProps.moduleId,
@@ -69,6 +63,7 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
   const { channelDecibels, contextState } = useMasterStrip({
     moduleId: frameProps.moduleId,
     volumeDecibels,
+    isVolumeDriven,
     balance,
     isBalanceDriven,
     isMuted
@@ -83,7 +78,7 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
     inPorts={[{ id: 'input', name: 'input', accepts: ['signal'] }]}>
     <div className={c()}>
       <div className={c('control')}>
-        <ControlPort portId='volume' accepts={['numeric']} />
+        <ControlPort portId={VOLUME_PORT_ID} accepts={['signal']} />
         <button
           className={c('control-name', 'toggle')}
           type='button'
@@ -91,11 +86,11 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
           volume
         </button>
         <ParameterField
-          controlScale={VOLUME_SCALE}
+          controlScale={STRIP_VOLUME_SCALE}
           value={volumeDecibels}
           showsPositiveSign
           display={volumeDisplay}
-          drivenValue={numericValues.volume ?? null}
+          drivenValue={drivenVolume}
           unsetSliderValue={DEFAULT_STRIP_VOLUME_DECIBELS}
           onChanged={value => setVolumeDecibels(value ?? DEFAULT_STRIP_VOLUME_DECIBELS)}
         />
