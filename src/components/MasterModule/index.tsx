@@ -26,7 +26,6 @@ import {
   ModuleRowName,
   SynthModule
 } from '../SynthModule/index.js'
-import { useNumericControls } from '../../numeric/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
 
 // [WIP] The last brick before the speakers: this is the module that will hold
@@ -45,9 +44,6 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
   const [balance, setBalance] = useState(loaded?.balance ?? DEFAULT_BALANCE)
   const [balanceDisplay, setBalanceDisplay] = useState<ParameterDisplay>('range')
   const [isMuted, setIsMuted] = useState(loaded?.isMuted ?? false)
-  useNumericControls(frameProps.moduleId, {
-    mute: { min: 0, max: 1, step: 1, apply: value => setIsMuted(value >= 1) }
-  })
   const isVolumeDriven = frameProps.isPortDriven(VOLUME_PORT_ID)
   const drivenVolume = useDrivenControlValue(
     frameProps.moduleId,
@@ -109,11 +105,9 @@ export function MasterModule (frameProps: ModuleFrameProps): JSX.Element {
       />
     </ModuleRow>
     <ModuleRow>
-      <ControlPort portId='mute' accepts={['numeric']} />
       <ModuleRowName>mute</ModuleRowName>
       <ToggleField
         isOn={isMuted}
-        isDriven={frameProps.isPortDriven('mute')}
         onChanged={setIsMuted}
       />
     </ModuleRow>

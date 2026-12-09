@@ -34,43 +34,12 @@
   stroke-width: 14;
 }
 
+/* A colour per cable rather than a colour per kind: the artboard writes the one this
+   cable was given, and the marker it is capped with comes with it. */
 .app__cable-line {
+  stroke: var(--PRV-cable-color);
   stroke-width: 2;
-}
-
-/* Two substances, two colours: a Web Audio stream a `connect()` carries, and a JS event
-   it cannot. A jack lights up in the colour of the cable it would take. */
-.app__cable-line.app__cable-line--signal {
-  stroke: var(--cable-signal-color);
-  filter: drop-shadow(0 0 3px var(--cable-signal-color));
-  marker-end: url(#cable-arrowhead-signal);
-}
-
-.app__cable-line.app__cable-line--event {
-  stroke: var(--cable-event-color);
-  filter: drop-shadow(0 0 3px var(--cable-event-color));
-  marker-end: url(#cable-arrowhead-event);
-}
-
-/* A cable pulled from an in port runs backwards, so its head belongs at the other end. */
-.app__cable-line.app__cable-line--numeric {
-  stroke: var(--cable-numeric-color);
-  filter: drop-shadow(0 0 3px var(--cable-numeric-color));
-  marker-end: url(#cable-arrowhead-numeric);
-}
-
-.app__cable-line.app__cable-line--reversed { marker-end: none; }
-
-.app__cable-line.app__cable-line--reversed.app__cable-line--signal {
-  marker-start: url(#cable-arrowhead-signal);
-}
-
-.app__cable-line.app__cable-line--reversed.app__cable-line--event {
-  marker-start: url(#cable-arrowhead-event);
-}
-
-.app__cable-line.app__cable-line--reversed.app__cable-line--numeric {
-  marker-start: url(#cable-arrowhead-numeric);
+  filter: drop-shadow(0 0 3px var(--PRV-cable-color));
 }
 
 /* A cable being pulled is the one being looked at; a settled one recedes, and comes
@@ -86,13 +55,11 @@
   top: var(--PRV-y);
 }
 
-/* A marker cannot inherit the stroke of the line it caps, so the two colours are
-   declared rather than computed. */
-.app__arrowhead.app__arrowhead--signal { fill: var(--cable-signal-color); }
-
-.app__arrowhead.app__arrowhead--event { fill: var(--cable-event-color); }
-
-.app__arrowhead.app__arrowhead--numeric { fill: var(--cable-numeric-color); }
+/* A marker cannot inherit the stroke of the line it caps, so the artboard declares one
+   per colour on the board and writes the colour onto each. */
+.app__arrowhead {
+  fill: var(--PRV-cable-color);
+}
 
 /* Above everything, and pinned to the viewport rather than the artboard, so scrolling a
    wide board never leaves it behind. */

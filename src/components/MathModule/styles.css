@@ -1,0 +1,6 @@
+/* Whether the formula leaves full scale, or does not parse at all — said beside the
+   range rather than in place of it. */
+.math-module__note {
+  flex-grow: 0;
+  flex-shrink: 0;
+}

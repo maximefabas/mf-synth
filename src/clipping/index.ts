@@ -15,11 +15,12 @@ export function isClippingCurveKind (value: string): value is ClippingCurveKind 
 }
 
 /** Full scale, and the only ceiling this synth has: no module emits past it, and the
- * blocks that could — a sum, a number arriving from `numeric` — call this one. */
+ * blocks that could — a sum, a formula returning whatever arithmetic gives it — call
+ * this one. */
 export const FULL_SCALE = 1
 
-/** The shape itself, one sample at a time. Both the curve a `WaveShaper` reads and the
- * clamp the numeric boundary applies come from here, so the ceiling is one definition. */
+/** The shape itself, one sample at a time. Every curve a `WaveShaper` in this rack
+ * reads comes from here, so the ceiling is one definition. */
 export function clippedSample (value: number, curveKind: ClippingCurveKind): number {
   if (!Number.isFinite(value)) return 0
   const magnitude = Math.abs(value)

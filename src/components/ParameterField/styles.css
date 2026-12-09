@@ -54,7 +54,7 @@
 .parameter-field__driven-gauge {
   width: calc(var(--PRV-driven-position) * 100%);
   height: 100%;
-  background-color: var(--cable-signal-color);
+  background-color: var(--driven-gauge-color);
 }
 
 /* With no track beside it, the reading takes the room the field would have had. */

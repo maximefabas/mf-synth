@@ -87,7 +87,6 @@ import {
   VOICE_OVERFLOWS,
   type VoiceOverflow
 } from '../../voices/index.js'
-import { useNumericControls } from '../../numeric/index.js'
 import { fullScaleOfValue } from '../../control-scale/index.js'
 import { OSCILLATOR_FREQUENCY_SCALE } from '../../synth/index.js'
 import { useLoadedModuleSettings, useModuleSettingsReader } from '../../patch/index.js'
@@ -280,9 +279,6 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
   }
 
   const { moduleId } = frameProps
-  useNumericControls(moduleId, {
-    retrigger: { min: 0, max: 1, step: 1, apply: value => setIsRetriggering(value >= 1) }
-  })
   const drivenVoiceCount = useDrivenSteppedControlValue(
     moduleId,
     VOICES_PORT_ID,
@@ -649,11 +645,9 @@ export function KeyboardModule (frameProps: ModuleFrameProps): JSX.Element {
       />
     </ModuleRow>
     <ModuleRow>
-      <ControlPort portId='retrigger' accepts={['numeric']} />
       <ModuleRowName>retrigger</ModuleRowName>
       <ToggleField
         isOn={isRetriggering}
-        isDriven={frameProps.isPortDriven('retrigger')}
         onChanged={setIsRetriggering}
       />
     </ModuleRow>

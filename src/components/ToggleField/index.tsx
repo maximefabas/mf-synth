@@ -6,14 +6,13 @@ const c = clss('toggle-field')
 
 type Props = {
   isOn: boolean
-  /** Driven, it stops being a control and becomes a reading, exactly as a number field
-   * does — a box nobody can tick is worse than no box. */
-  isDriven: boolean
   onChanged: (isOn: boolean) => void
 }
 
-export function ToggleField ({ isOn, isDriven, onChanged }: Props): JSX.Element {
-  if (isDriven) return <span className={c('reading')}>{isOn ? 'on' : 'off'}</span>
+/** **No cable reaches a toggle.** The three that carried one — two mutes and a
+ * retrigger — lost their jacks with `numeric` on 2026-12-09, so this is a control and
+ * never a reading, which is what lets it be one tag. */
+export function ToggleField ({ isOn, onChanged }: Props): JSX.Element {
   return <input
     className={c()}
     type='checkbox'

@@ -23,8 +23,8 @@
 .expression-editor__step-name.expression-editor__step-name--invalid,
 .expression-editor__step-formula.expression-editor__step-formula--invalid,
 .expression-editor__result.expression-editor__result--invalid {
-  border-color: var(--cable-numeric-color);
-  color: var(--cable-numeric-color);
+  border-color: var(--error-color);
+  color: var(--error-color);
 }
 
 /* The one thing in a module that wraps, so the rows it was given are a box it scrolls

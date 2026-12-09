@@ -2,14 +2,3 @@
   flex-grow: 0;
   flex-shrink: 0;
 }
-
-/* A checkbox keeps its native size — the row's own height is what holds it — so only the
-   reading that replaces it needs saying, and it says the same height as everything else. */
-.toggle-field__reading {
-  flex-grow: 1;
-  flex-shrink: 1;
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  min-height: var(--control-height);
-}

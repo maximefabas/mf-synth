@@ -12,6 +12,10 @@ export type PatchConnection = {
   id: string
   source: { moduleId: string, portId: string }
   destination: { moduleId: string, portId: string }
+  /** The colour it was drawn in, so a board looks the same the next time it is opened.
+   * Unchecked here on purpose — `cable-color/` answers for it, and a colour it does not
+   * recognise gets a new one rather than refusing the whole file. */
+  color?: unknown
 }
 
 export type Patch = {
@@ -98,7 +102,8 @@ export function parsePatch (text: string): Patch | null {
     connections.push({
       id: connection.id,
       source: connection.source,
-      destination: connection.destination
+      destination: connection.destination,
+      color: connection.color
     })
   }
   const settings = typeof candidate.settings === 'object' && candidate.settings !== null

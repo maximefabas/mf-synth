@@ -3,8 +3,8 @@ import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
 import { applyAudioConnections, setAudioOutputMuted, startAudio } from '../audio/index.js'
 import { isTypingTarget } from '../computer-keyboard/index.js'
+import { cableColorOrRandom, randomCableColor } from '../cable-color/index.js'
 import { applyEventConnections } from '../events/index.js'
-import { applyNumericConnections } from '../numeric/index.js'
 import {
   holdLoadedSettings,
   parsePatch,
@@ -13,13 +13,11 @@ import {
 } from '../patch/index.js'
 import { ChannelModule } from '../components/ChannelModule/index.js'
 import { ClipperModule } from '../components/ClipperModule/index.js'
-import { CvToNumericModule } from '../components/CvToNumericModule/index.js'
 import { EnvelopeModule } from '../components/EnvelopeModule/index.js'
 import { KeyboardModule } from '../components/KeyboardModule/index.js'
 import { MasterModule } from '../components/MasterModule/index.js'
 import { MathModule } from '../components/MathModule/index.js'
 import { MergerModule } from '../components/MergerModule/index.js'
-import { NumericToCvModule } from '../components/NumericToCvModule/index.js'
 import { PolyVcoModule } from '../components/PolyVcoModule/index.js'
 import { ScopeModule } from '../components/ScopeModule/index.js'
 import { SplitterModule } from '../components/SplitterModule/index.js'
@@ -68,16 +66,21 @@ type Connection = {
   id: string
   source: PortReference
   destination: PortReference
+  /** Drawn once, when the cable is made, and carried in the patch file from then on —
+   * so a board looks the same the next time it is opened. */
+  color: string
 }
 
 /** A cable is pulled from whichever end is clicked first, so what is held is an origin
  * and the direction it leaves by — only on landing does it sort itself into a source
- * and a destination. */
+ * and a destination. Its colour is drawn at the start of the pull rather than on
+ * landing, so the wire in hand is already the wire that will settle. */
 type PendingConnection = {
   origin: PortReference
   originDirection: PortDirection
   pointerX: number
   pointerY: number
+  color: string
 }
 
 /** The empty band the artboard keeps around what it holds: nothing is dragged closer
@@ -87,12 +90,12 @@ const ARTBOARD_MARGIN = 40
 
 const MASTER_MODULE_ID = 'master'
 
-// Named here and referenced from the stylesheet, which is where the arrowhead is hung
-// on a cable: `marker-end` is a CSS property as well as an attribute, and Preact writes
-// an SVG attribute verbatim — `markerEnd` would be set under a name SVG does not know.
-const SIGNAL_ARROWHEAD_ID = 'cable-arrowhead-signal'
-const EVENT_ARROWHEAD_ID = 'cable-arrowhead-event'
-const NUMERIC_ARROWHEAD_ID = 'cable-arrowhead-numeric'
+/** **A marker cannot inherit the stroke of the line it caps**, so one is declared per
+ * colour on the board and the line points at the one matching its own. The names are
+ * CSS's own and so are already safe in an id. */
+function cableArrowheadId (color: string): string {
+  return `cable-arrowhead-${color}`
+}
 
 /** A cable stops at the rim of the jack it reaches rather than at its centre, so the
  * arrowhead points at the hole instead of sitting inside it. Half a jack's width. */
@@ -172,9 +175,9 @@ function outPortDescriptionOf (layout: ModulePortLayout, portId: string): OutPor
  * yet**, so the clause below refuses every audio loop until a delay module lands here. */
 const DELAYING_SYNTH_MODULE_KINDS: SynthModuleKind[] = []
 
-/** The modules an audio cable reaches from this one directly. Only audio counts: a
- * `numeric` hop is a frame late by construction and an event is not a stream at all, so
- * neither can starve the engine the way an undelayed audio loop does. */
+/** The modules an audio cable reaches from this one directly. Only audio counts: an
+ * event is not a stream at all, so it cannot starve the engine the way an undelayed
+ * audio loop does. */
 function audioDestinationsOf (
   moduleId: string,
   connections: Connection[],
@@ -276,8 +279,6 @@ function renderModule (
   if (kind === 'vca') return <VcaModule key={id} {...frameProps} />
   if (kind === 'clipper') return <ClipperModule key={id} {...frameProps} />
   if (kind === 'envelope') return <EnvelopeModule key={id} {...frameProps} />
-  if (kind === 'cv-to-numeric') return <CvToNumericModule key={id} {...frameProps} />
-  if (kind === 'numeric-to-cv') return <NumericToCvModule key={id} {...frameProps} />
   if (kind === 'math') return <MathModule key={id} {...frameProps} />
   if (kind === 'scope') return <ScopeModule key={id} {...frameProps} />
   return <ChannelModule key={id} {...frameProps} />
@@ -337,7 +338,7 @@ export function App (): JSX.Element {
   // in state. A cable goes to one half or the other by what its out port carries —
   // `connect()` for a signal, a subscription for an event.
   useEffect(() => {
-    const byKind = { signal: {}, event: {}, numeric: {} } as Record<
+    const byKind = { signal: {}, event: {} } as Record<
       CableKind,
       Record<string, { source: PortReference, destination: PortReference }>
     >
@@ -349,7 +350,6 @@ export function App (): JSX.Element {
     })
     applyAudioConnections(byKind.signal)
     applyEventConnections(byKind.event)
-    applyNumericConnections(byKind.numeric)
   }, [connections, portLayouts])
 
   const resizeModule = useCallback((id: string, size: { height: number }): void => {
@@ -405,7 +405,10 @@ export function App (): JSX.Element {
       setPortLayouts({})
       setPlacedModules(patch.modules)
       setLoadGeneration(current => current + 1)
-      setConnections(patch.connections)
+      setConnections(patch.connections.map(connection => ({
+        ...connection,
+        color: cableColorOrRandom(connection.color)
+      })))
     })
   }
 
@@ -532,7 +535,8 @@ export function App (): JSX.Element {
         origin: portReference,
         originDirection: port.direction,
         pointerX: position.x,
-        pointerY: position.y
+        pointerY: position.y,
+        color: randomCableColor()
       })
       return
     }
@@ -550,7 +554,7 @@ export function App (): JSX.Element {
       && replaced.source.portId === ends.source.portId) return
     setConnections(current => [
       ...current.filter(connection => connection.id !== replaced?.id),
-      { id: crypto.randomUUID(), ...ends }
+      { id: crypto.randomUUID(), ...ends, color: pendingConnection.color }
     ])
   }
 
@@ -610,8 +614,7 @@ export function App (): JSX.Element {
     const position = artboardPositionOf(event)
     if (position === null) return
     setPendingConnection({
-      origin: pendingConnection.origin,
-      originDirection: pendingConnection.originDirection,
+      ...pendingConnection,
       pointerX: position.x,
       pointerY: position.y
     })
@@ -642,10 +645,14 @@ export function App (): JSX.Element {
         CABLE_END_INSET
       )
       : pendingCableStart
-  const pendingCableKind = pendingConnection === null
-    ? 'signal'
-    : cableKindAt(pendingConnection.origin, pendingConnection.originDirection)
   const { width, height } = artboardSize(placedModules, moduleHeights)
+
+  // The colours actually in use, the cable being pulled included, so the defs below hold
+  // one marker per colour rather than one per name in the bank.
+  const cableColorsOnBoard = [...new Set([
+    ...connections.map(connection => connection.color),
+    ...(pendingConnection === null ? [] : [pendingConnection.color])
+  ])]
 
   // Rendered in a fixed order and stacked with `z-index`, never by moving nodes: raising
   // a module happens on a press, and a DOM node moved between that press and its release
@@ -682,12 +689,14 @@ export function App (): JSX.Element {
       isOutPortCabled: portId => isOutPortCabled(placedModule.id, portId)
     }))}
     <svg className={c('cables')}>
-      {/* One marker per colour: a marker cannot inherit the stroke of the line it caps,
-          so the two are declared rather than computed. */}
+      {/* One marker per colour on the board rather than one per cable, since two cables
+          that drew the same colour can cap themselves with one arrowhead. */}
       <defs>
-        <marker
-          id={SIGNAL_ARROWHEAD_ID}
-          className={c('arrowhead', 'signal')}
+        {cableColorsOnBoard.map(color => <marker
+          key={color}
+          id={cableArrowheadId(color)}
+          className={c('arrowhead')}
+          style={{ '--PRV-cable-color': color }}
           viewBox='0 0 8 8'
           refX='7'
           refY='4'
@@ -695,35 +704,12 @@ export function App (): JSX.Element {
           markerHeight='5'
           orient='auto-start-reverse'>
           <path d='M 0 0 L 8 4 L 0 8 z' />
-        </marker>
-        <marker
-          id={NUMERIC_ARROWHEAD_ID}
-          className={c('arrowhead', 'numeric')}
-          viewBox='0 0 8 8'
-          refX='7'
-          refY='4'
-          markerWidth='5'
-          markerHeight='5'
-          orient='auto-start-reverse'>
-          <path d='M 0 0 L 8 4 L 0 8 z' />
-        </marker>
-        <marker
-          id={EVENT_ARROWHEAD_ID}
-          className={c('arrowhead', 'event')}
-          viewBox='0 0 8 8'
-          refX='7'
-          refY='4'
-          markerWidth='5'
-          markerHeight='5'
-          orient='auto-start-reverse'>
-          <path d='M 0 0 L 8 4 L 0 8 z' />
-        </marker>
+        </marker>)}
       </defs>
       {connections.map(connection => {
         const outPort = outPortPositionOf(connection.source)
         const inPort = inPortPositionOf(connection.destination)
         if (outPort === null || inPort === null) return null
-        const cableKind = cableKindAt(connection.source, 'out')
         const cableEnd = pulledBackTowards(outPort, inPort, CABLE_END_INSET)
         return <g
           key={connection.id}
@@ -737,7 +723,11 @@ export function App (): JSX.Element {
             y2={cableEnd.y}
           />
           <line
-            className={c('cable-line', ['connected', cableKind])}
+            className={c('cable-line', 'connected')}
+            style={{
+              '--PRV-cable-color': connection.color,
+              markerEnd: `url(#${cableArrowheadId(connection.color)})`
+            }}
             x1={outPort.x}
             y1={outPort.y}
             x2={cableEnd.x}
@@ -746,10 +736,14 @@ export function App (): JSX.Element {
         </g>
       })}
       {pendingConnection !== null && pendingCableHead !== null && <line
-        className={c('cable-line', [
-          pendingCableKind,
-          ...(pendingConnection.originDirection === 'in' ? ['reversed'] : [])
-        ])}
+        className={c('cable-line')}
+        style={{
+          '--PRV-cable-color': pendingConnection.color,
+          // A cable pulled from an in port runs backwards, so its head belongs at the
+          // other end.
+          [pendingConnection.originDirection === 'in' ? 'markerStart' : 'markerEnd']:
+            `url(#${cableArrowheadId(pendingConnection.color)})`
+        }}
         x1={pendingCableHead.x}
         y1={pendingCableHead.y}
         x2={pendingConnection.pointerX}

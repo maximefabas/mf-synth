@@ -150,7 +150,7 @@
 }
 
 .synth-module__row-value.synth-module__row-value--refused {
-  color: var(--cable-numeric-color);
+  color: var(--error-color);
 }
 
 .synth-module__name {
@@ -203,35 +203,10 @@
   border-radius: 50%;
 }
 
-/* A jack wears the colour of the cable it takes, so what a port carries is legible
-   before anything reaches it and without hovering for the answer. */
-.synth-module__port.synth-module__port--signal .synth-module__port-jack {
-  border-color: var(--cable-signal-color);
-}
-
-.synth-module__port.synth-module__port--event .synth-module__port-jack {
-  border-color: var(--cable-event-color);
-}
-
-.synth-module__port.synth-module__port--numeric .synth-module__port-jack {
-  border-color: var(--cable-numeric-color);
-}
-
 /* Hovering fills the ring it is already outlined in. A port refusing the cable being
    pulled stays unfilled, since lighting it up would be an invitation. */
-.synth-module__port.synth-module__port--signal:not(.synth-module__port--forbidden):hover
-.synth-module__port-jack {
-  background-color: var(--cable-signal-color);
-}
-
-.synth-module__port.synth-module__port--event:not(.synth-module__port--forbidden):hover
-.synth-module__port-jack {
-  background-color: var(--cable-event-color);
-}
-
-.synth-module__port.synth-module__port--numeric:not(.synth-module__port--forbidden):hover
-.synth-module__port-jack {
-  background-color: var(--cable-numeric-color);
+.synth-module__port:not(.synth-module__port--forbidden):hover .synth-module__port-jack {
+  background-color: #000000;
 }
 
 /* The name of a port whose control reads two ways. The dotted underline is the only

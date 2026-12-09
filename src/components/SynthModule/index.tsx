@@ -1,13 +1,7 @@
 import { type ComponentChildren, createContext, type JSX, type RefObject } from 'preact'
 import { useContext, useEffect, useRef, useState } from 'preact/hooks'
 import { clss } from '@design-edito/tools/agnostic/css/clss/index.js'
-import {
-  type CableKind,
-  cableKindAcceptedBy,
-  cableKindOf,
-  type ModulePortLayout,
-  type SignalKind
-} from '../../synth/index.js'
+import { type ModulePortLayout, type SignalKind } from '../../synth/index.js'
 import './styles.css'
 
 const c = clss('synth-module')
@@ -145,23 +139,26 @@ type PortProps = {
   name: string
   direction: PortDirection
   availability: PortAvailability
-  cableKind: CableKind
   onClicked: () => void
   onNameClicked?: () => void
 }
 
-// Both the header and every band are drag handles, so a port has to swallow the press
-// that would otherwise start a drag — clicking a port is how a connection gets made.
+/** **A jack's ring is black, whatever it takes.** It wore the colour of its kind until
+ * 2026-12-09, when a cable stopped having one — every cable draws its own at random now
+ * — so a ring matching one would have been matching nothing. What a hole accepts is its
+ * name's business, and `portAvailabilityOf` says so the moment a cable is in hand.
+ *
+ * Both the header and every band are drag handles, so a port has to swallow the press
+ * that would otherwise start a drag — clicking a port is how a connection gets made. */
 function Port ({
   name,
   direction,
   availability,
-  cableKind,
   onClicked,
   onNameClicked
 }: PortProps): JSX.Element {
   return <div
-    className={c('port', [availability, cableKind])}
+    className={c('port', availability)}
     onPointerDown={e => e.stopPropagation()}
     onClick={availability === 'forbidden' ? undefined : onClicked}>
     <span className={c('port-jack')} />
@@ -230,8 +227,8 @@ export function ModuleRowValue ({
   isRefused = false,
   children
 }: {
-  /** The block could not answer for the number and kept what it last held, which reads
-   * in the numeric cable's own red — the same colour an unparseable formula takes. */
+  /** The block cannot answer for the number, so the reading is shown in `--error-color`
+   * — the same red an unparseable formula takes in the field above it. */
   isRefused?: boolean
   children: ComponentChildren
 }): JSX.Element {
@@ -294,7 +291,7 @@ export function ControlPort ({
   if (context === null) return null
   const availability = context.portAvailabilityOf({ portId, direction: 'in' })
   return <div
-    className={c('port', [availability, cableKindAcceptedBy(accepts), 'control'])}
+    className={c('port', [availability, 'control'])}
     onPointerDown={e => e.stopPropagation()}
     onClick={availability === 'forbidden'
       ? undefined
@@ -442,7 +439,6 @@ export function SynthModule ({
         name={outPort.name}
         direction='out'
         availability={portAvailabilityOf({ portId: outPort.id, direction: 'out' })}
-        cableKind={cableKindOf(outPort.signalKind)}
         onClicked={() => onPortClicked({ portId: outPort.id, direction: 'out' })}
       />)}
       {outBand.reading !== undefined && <div
@@ -473,7 +469,6 @@ export function SynthModule ({
         name={inPort.name}
         direction='in'
         availability={portAvailabilityOf({ portId: inPort.id, direction: 'in' })}
-        cableKind={cableKindAcceptedBy(inPort.accepts)}
         onClicked={() => onPortClicked({ portId: inPort.id, direction: 'in' })}
         onNameClicked={inPort.onNameClicked}
       />

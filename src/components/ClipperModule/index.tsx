@@ -67,9 +67,8 @@ type Settings = {
 }
 
 /** The ceiling, as a block. A rail is what it models: an output stage driven past its
- * supply flattens, and that flattening is the whole of the sound. `Merger` and
- * `Numeric -> CV` call the same curve with no drive, where this one puts it under
- * controls. */
+ * supply flattens, and that flattening is the whole of the sound. `Merger` and `Math`
+ * call the same curve with no drive, where this one puts it under controls. */
 export function ClipperModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [drive, setDrive] = useState(loaded?.drive ?? DEFAULT_DRIVE)

@@ -11,16 +11,6 @@ import {
   unregisterModuleEvents
 } from '../../events/index.js'
 import {
-  registerModuleNumeric,
-  unregisterModuleNumeric,
-  useNumericInput
-} from '../../numeric/index.js'
-import {
-  type ParameterDisplay,
-  ParameterField,
-  toggledParameterDisplay
-} from '../ParameterField/index.js'
-import {
   MAX_STRIP_VOLUME_DECIBELS,
   METER_CHANNEL_COUNT,
   MIN_STRIP_VOLUME_DECIBELS
@@ -34,27 +24,12 @@ import {
   SynthModule
 } from '../SynthModule/index.js'
 import { OUTPUT_PORT_ID, OUTPUT_PORT_NAME } from '../../synth/index.js'
-import { type ControlScale } from '../../control-scale/index.js'
 import './styles.css'
 
 const c = clss('scope-module')
 
 const INPUT_PORT_ID = 'input'
 const EVENT_IN_PORT_ID = 'event-in'
-const NUMERIC_IN_PORT_ID = 'numeric-in'
-
-const DEFAULT_NUMERIC_MIN = -1
-const DEFAULT_NUMERIC_MAX = 1
-const NUMERIC_BOUND_LIMIT = 20000
-const NUMERIC_BOUND_STEP = 0.01
-
-const NUMERIC_BOUND_SCALE: ControlScale = {
-  min: -NUMERIC_BOUND_LIMIT,
-  max: NUMERIC_BOUND_LIMIT,
-  curve: 'linear',
-  step: NUMERIC_BOUND_STEP
-}
-const NUMERIC_LINE_COLOR = '#ff3344'
 
 const IDLE_READING = '--'
 
@@ -68,18 +43,14 @@ const IDLE_CHANNEL_DECIBELS = Array.from(
  * one screen, 1/120 on another and a tenth of one in a backgrounded tab, so a strip
  * measured in frames showed a different span on every machine and said so nowhere. */
 const TIMELINE_WINDOW_SECONDS = 6
-/** The signal colour, because a gate is a signal — the strip paints the same substance
- * the oscilloscope above it does, read the other way. */
-const GATE_OPEN_COLOR = '#0000ff'
+/** One ink for both drawings, because they paint one voltage: the oscilloscope reads it
+ * over milliseconds and the strip reads the same thing against zero over seconds. It is
+ * the block's own and not a cable's — a cable's colour is its own since 2026-12-09. */
+const DRAWING_INK = '#0000ff'
 
 type GateSample = {
   atSeconds: number
   isOpen: boolean
-}
-
-type NumericSample = {
-  atSeconds: number
-  value: number | null
 }
 
 function nowInSeconds (): number {
@@ -105,7 +76,6 @@ const TIMELINE_ROW_SPAN = 1
 
 const WAVEFORM_SAMPLE_COUNT = 1024
 const SCOPE_LINE_WIDTH = 2
-const SCOPE_LINE_COLOR = '#0000ff'
 
 function meanOf (samples: Float32Array): number {
   if (samples.length === 0) return 0
@@ -144,7 +114,7 @@ function drawGateHistory (
   const context = canvas.getContext('2d')
   if (context === null) return
   context.clearRect(0, 0, canvas.width, canvas.height)
-  context.fillStyle = GATE_OPEN_COLOR
+  context.fillStyle = DRAWING_INK
   // A sample holds until the next one, so a bar is as wide as the time it covered rather
   // than as wide as one frame — which is what keeps a throttled tab honest.
   history.forEach((sample, sampleIndex) => {
@@ -156,38 +126,6 @@ function drawGateHistory (
   })
 }
 
-/** The numeric history, plotted between the bounds the block is told to read it by —
- * a number has no natural range, so the graph has to be given one. */
-function drawNumericHistory (
-  canvas: HTMLCanvasElement,
-  history: NumericSample[],
-  minimum: number,
-  maximum: number,
-  nowSeconds: number
-): void {
-  resizeScope(canvas)
-  const context = canvas.getContext('2d')
-  if (context === null) return
-  context.clearRect(0, 0, canvas.width, canvas.height)
-  context.beginPath()
-  context.lineWidth = SCOPE_LINE_WIDTH * window.devicePixelRatio
-  context.strokeStyle = NUMERIC_LINE_COLOR
-  const span = maximum - minimum
-  let hasMoved = false
-  history.forEach(sample => {
-    if (sample.value === null) return
-    const ratio = span === 0 ? 0.5 : (sample.value - minimum) / span
-    const x = timelineOffsetX(sample.atSeconds, nowSeconds, canvas.width)
-    const y = (1 - Math.min(1, Math.max(0, ratio))) * canvas.height
-    if (hasMoved) context.lineTo(x, y)
-    else {
-      context.moveTo(x, y)
-      hasMoved = true
-    }
-  })
-  context.stroke()
-}
-
 function drawScope (canvas: HTMLCanvasElement, samples: Float32Array): void {
   resizeScope(canvas)
   const context = canvas.getContext('2d')
@@ -195,7 +133,7 @@ function drawScope (canvas: HTMLCanvasElement, samples: Float32Array): void {
   context.clearRect(0, 0, canvas.width, canvas.height)
   context.beginPath()
   context.lineWidth = SCOPE_LINE_WIDTH * window.devicePixelRatio
-  context.strokeStyle = SCOPE_LINE_COLOR
+  context.strokeStyle = DRAWING_INK
   samples.forEach((sample, sampleIndex) => {
     const x = (sampleIndex / (samples.length - 1)) * canvas.width
     const y = ((1 - Math.max(-1, Math.min(1, sample))) / 2) * canvas.height
@@ -205,14 +143,15 @@ function drawScope (canvas: HTMLCanvasElement, samples: Float32Array): void {
   context.stroke()
 }
 
-/** What its in port carries, read back three ways at once. Its out replicates its in
+/** What its in port carries, read back four ways at once. Its out replicates its in
  * exactly — a unity gain with an analyser tapped off it — so it reads a patch without
  * altering it, the way a scope's thru does.
  *
- * The three readings answer different signals, which is why they are shown together
- * rather than chosen between: `value` is the whole of a control signal, where the buffer
- * holds one number, and averages to nothing on an audio one; the scope is what to read
- * an audio signal by; the meter says how loud it is. */
+ * The readings answer different signals, which is why they are shown together rather
+ * than chosen between: `value` is the whole of a control signal, where the buffer holds
+ * one number, and averages to nothing on an audio one; the oscilloscope is what to read
+ * an audio signal by; the gate strip reads the same voltage against zero over seconds
+ * instead of milliseconds; the meter says how loud it is. */
 export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
   const [value, setValue] = useState<number | null>(null)
   const [channelDecibels, setChannelDecibels] = useState<number[]>(IDLE_CHANNEL_DECIBELS)
@@ -226,22 +165,10 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
   const gateTimelineRef = useRef<HTMLCanvasElement>(null)
   const gateStateRef = useRef(false)
   const gateHistoryRef = useRef<GateSample[]>([])
-  const numericTimelineRef = useRef<HTMLCanvasElement>(null)
-  const numericHistoryRef = useRef<NumericSample[]>([])
-  const numericValueRef = useRef<number | null>(null)
-  const numericBoundsRef = useRef({ minimum: DEFAULT_NUMERIC_MIN, maximum: DEFAULT_NUMERIC_MAX })
-  const [numericMinimum, setNumericMinimum] = useState(DEFAULT_NUMERIC_MIN)
-  const [numericMaximum, setNumericMaximum] = useState(DEFAULT_NUMERIC_MAX)
-  const [numericBoundsDisplay, setNumericBoundsDisplay] = useState<ParameterDisplay>('number')
   const isInputCabled = frameProps.isPortDriven(INPUT_PORT_ID)
   const isNoteStreamCabled = frameProps.isPortDriven(EVENT_IN_PORT_ID)
-  const { value: numericValue, listener: numericListener } = useNumericInput(
-    frameProps.isPortDriven(NUMERIC_IN_PORT_ID)
-  )
   const isInputCabledRef = useRef(isInputCabled)
   isInputCabledRef.current = isInputCabled
-  numericValueRef.current = numericValue
-  numericBoundsRef.current = { minimum: numericMinimum, maximum: numericMaximum }
 
   // Built once, because a subscription points at the listener it was made with.
   // **There is no event out.** An out port feeds as many destinations as it likes, so a
@@ -278,21 +205,16 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
       emitters: {},
       listeners: { [EVENT_IN_PORT_ID]: noteStreamListenerRef.current }
     })
-    registerModuleNumeric(moduleId, {
-      emitters: {},
-      listeners: { [NUMERIC_IN_PORT_ID]: numericListener }
-    })
     return () => {
       unregisterModuleAudio(moduleId)
       unregisterModuleEvents(moduleId)
-      unregisterModuleNumeric(moduleId)
       gain.dispose()
       waveform.dispose()
       meter.dispose()
       waveformRef.current = null
       meterRef.current = null
     }
-  }, [moduleId, numericListener])
+  }, [moduleId])
 
   // Web Audio analysis is pull-based, so every reading is taken once a frame. The scope
   // draws straight to its canvas rather than through state: sixty renders a second to
@@ -337,16 +259,6 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
           drawGateHistory(gateTimelineRef.current, history, nowSeconds)
         }
       }
-      const numericHistory = numericHistoryRef.current
-      if (numericValueRef.current === null) numericHistory.length = 0
-      else {
-        numericHistory.push({ atSeconds: nowSeconds, value: numericValueRef.current })
-        dropSamplesBeforeWindow(numericHistory, nowSeconds)
-      }
-      if (numericTimelineRef.current !== null) {
-        const { minimum, maximum } = numericBoundsRef.current
-        drawNumericHistory(numericTimelineRef.current, numericHistory, minimum, maximum, nowSeconds)
-      }
       frameRequest = requestAnimationFrame(read)
     })
     return () => cancelAnimationFrame(frameRequest)
@@ -360,8 +272,7 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
     ]}
     inPorts={[
       { id: INPUT_PORT_ID, name: 'input', accepts: ['signal'] },
-      { id: EVENT_IN_PORT_ID, name: 'events', accepts: ['note-stream'] },
-      { id: NUMERIC_IN_PORT_ID, name: 'numeric', accepts: ['numeric'] }
+      { id: EVENT_IN_PORT_ID, name: 'events', accepts: ['note-stream'] }
     ]}>
     <ModuleRow>
       <ModuleRowName>value</ModuleRowName>
@@ -391,47 +302,6 @@ export function ScopeModule (frameProps: ModuleFrameProps): JSX.Element {
       <ModuleRowValue>
         {heldNoteCount === 0 ? lastEventReading : `${lastEventReading} (${heldNoteCount} held)`}
       </ModuleRowValue>
-    </ModuleRow>
-    <ModuleRow>
-      <ModuleRowName>numeric</ModuleRowName>
-      <ModuleRowValue>
-        {numericValue === null ? IDLE_READING : numericValue.toFixed(4)}
-      </ModuleRowValue>
-      <span className={c('span')}>{`${TIMELINE_WINDOW_SECONDS} s`}</span>
-    </ModuleRow>
-    <ModuleRow rowSpan={TIMELINE_ROW_SPAN}>
-      <canvas
-        ref={numericTimelineRef}
-        className={c('drawing')}
-      />
-    </ModuleRow>
-    <ModuleRow>
-      <ModuleRowName
-        onClicked={() => setNumericBoundsDisplay(toggledParameterDisplay(numericBoundsDisplay))}>
-        min
-      </ModuleRowName>
-      <ParameterField
-        controlScale={NUMERIC_BOUND_SCALE}
-        value={numericMinimum}
-        showsPositiveSign
-        display={numericBoundsDisplay}
-        unsetSliderValue={DEFAULT_NUMERIC_MIN}
-        onChanged={value => setNumericMinimum(value ?? DEFAULT_NUMERIC_MIN)}
-      />
-    </ModuleRow>
-    <ModuleRow>
-      <ModuleRowName
-        onClicked={() => setNumericBoundsDisplay(toggledParameterDisplay(numericBoundsDisplay))}>
-        max
-      </ModuleRowName>
-      <ParameterField
-        controlScale={NUMERIC_BOUND_SCALE}
-        value={numericMaximum}
-        showsPositiveSign
-        display={numericBoundsDisplay}
-        unsetSliderValue={DEFAULT_NUMERIC_MAX}
-        onChanged={value => setNumericMaximum(value ?? DEFAULT_NUMERIC_MAX)}
-      />
     </ModuleRow>
     <ModuleRow>
       <ModuleRowName>level</ModuleRowName>

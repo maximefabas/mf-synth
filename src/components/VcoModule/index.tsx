@@ -133,15 +133,15 @@ type Settings = {
 }
 
 /** A voltage-controlled oscillator and nothing more: it makes a waveform at a frequency
- * and a patch moves that frequency three ways. It carries no level and no mute — a
- * numeric-only attenuator is not something a rack VCO has, and what a signal is worth
- * downstream is a `VCA`'s business.
+ * and a patch moves that frequency three ways. It carries no level and no mute — an
+ * attenuator is not something a rack VCO has, and what a signal is worth downstream is a
+ * `VCA`'s business.
  *
  * **`frequency` is where a keyboard's pitch out lands**, in hertz. `coarse` and `fine`
  * are the tuning, in semitones and in cents, and both take a cable of their own — which
  * is how a note a keyboard is already deciding gets bent without `frequency` being
- * touched. `type` and `partials` stay numeric, being a choice in a list and a count of
- * whole partials. */
+ * touched. `type` and `partials` take one too, each through a sampled jack: a choice in a
+ * list and a count of whole partials, quantized by the jack itself. */
 export function VcoModule (frameProps: ModuleFrameProps): JSX.Element {
   const loaded = useLoadedModuleSettings<Settings>(frameProps.moduleId)
   const [oscillatorType, setOscillatorType] = useState(loaded?.oscillatorType ?? DEFAULT_OSCILLATOR_TYPE)

@@ -37,7 +37,7 @@ export const OSCILLATOR_FREQUENCY_SCALE: ControlScale = {
   unit: 'Hz'
 }
 
-export const SYNTH_MODULE_KINDS = ['master', 'keyboard', 'vco', 'poly-vco', 'channel', 'merger', 'splitter', 'vca', 'clipper', 'envelope', 'cv-to-numeric', 'numeric-to-cv', 'math', 'scope'] as const
+export const SYNTH_MODULE_KINDS = ['master', 'keyboard', 'vco', 'poly-vco', 'channel', 'merger', 'splitter', 'vca', 'clipper', 'envelope', 'math', 'scope'] as const
 
 export type SynthModuleKind = (typeof SYNTH_MODULE_KINDS)[number]
 
@@ -52,8 +52,6 @@ export const SYNTH_MODULE_TITLES: Record<SynthModuleKind, string> = {
   vca: 'VCA',
   clipper: 'Clipper',
   envelope: 'Envelope',
-  'cv-to-numeric': 'CV -> Numeric',
-  'numeric-to-cv': 'Numeric -> CV',
   math: 'Math',
   scope: 'Scope'
 }
@@ -68,18 +66,21 @@ export const PLACEABLE_SYNTH_MODULE_KINDS = SYNTH_MODULE_KINDS
  * one of use rather than of kind — and **a gate is one of those**: a voltage read against
  * zero by whoever receives it, which is all a gate has ever been. A `note-stream` is the
  * one thing no `connect()` call can carry: a whole keyboard's worth of notes, left for
- * the receiver to allocate. */
-export type SignalKind = 'signal' | 'note-stream' | 'numeric'
+ * the receiver to allocate.
+ *
+ * **There were three, and `numeric` went on 2026-12-09** — a plain number on a wire,
+ * which stopped having anything to carry once every parameter took a voltage. So a
+ * cable is a voltage or it is a note stream, and nothing else. */
+export type SignalKind = 'signal' | 'note-stream'
 
-/** What a cable is made of, which is coarser than what a port accepts: `signal` and
- * `event` are the two substances, and the three signal kinds fall into them. The signal
- * kind decides what may be plugged in; the cable kind decides how the wire is drawn. */
-export type CableKind = 'signal' | 'event' | 'numeric'
+/** What a cable is made of. A bijection with `SignalKind` since the gate pass, and kept
+ * apart from it for the same reason as then: the signal kind decides what may be plugged
+ * in, the cable kind decides how the wire is drawn, and a second event kind would make
+ * them differ again. */
+export type CableKind = 'signal' | 'event'
 
 export function cableKindOf (signalKind: SignalKind): CableKind {
-  if (signalKind === 'signal') return 'signal'
-  if (signalKind === 'numeric') return 'numeric'
-  return 'event'
+  return signalKind === 'signal' ? 'signal' : 'event'
 }
 
 /** An in port is drawn as whatever its first acceptance is. One port accepts two kinds

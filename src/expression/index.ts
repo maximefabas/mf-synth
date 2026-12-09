@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'preact/hooks'
 
-/** A small arithmetic parser, so a numeric block is written rather than assembled.
+/** A small arithmetic parser, so a `Math` block's curve is written rather than
+ * assembled.
  *
  * It is hand-written rather than handed to `eval` or `Function`: an expression typed
  * into a field is input, and input that becomes code is not something to ship even in a
