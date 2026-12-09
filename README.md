@@ -950,14 +950,13 @@ and loading a patch closes it for good, a patch carrying positions of its own.
 | 2 | modules | **Go up the chain**, each designed when it is wanted rather than ahead of it, and each built from Tone's *components* tier rather than `Tone.Synth` so the modular metaphor stays literal. Filter, LFO and noise first. Then a **`Delay`**, which `canConnect`'s `DELAYING_SYNTH_MODULE_KINDS` is waiting for — the list is empty, so every audio loop is refused until one exists. **A sampled jack belongs in that same list**, and **a gate jack with it**: both are dead ends — the voltage arrives and nothing comes out the other side — so they break a loop as surely as a numeric hop does, and a cable back into either is refused today. Then a **`Limiter`**, the honest form of the fit-the-signal-in option: a static scale is `IN / peak` in a `Math` block already, so what is missing is the one that tracks the peak and reduces gain over an attack and a release. And the three colors the `Clipper` does not cover, each a chosen component rather than a ceiling being hit: **`Overdrive`**, whose knee is a curve because diodes conduct gradually, **`Saturator`**, which compresses peaks progressively from well below full scale the way tape and a transformer do, and **`Wavefolder`**, which reflects the signal back down instead of flattening it, so one cycle comes out with several peaks |
 | 3 | transport | **Replace the console with a network transport**, once `mf-cli` has a sequencer to send from. `midi/`'s `logMidiNoteEvent` is the single seam: the event shape is already the message |
 | 4 | polyphony | **Voice allocation is done**, in `voices/`, and the keyboard exposes one pitch/gate/velocity band per voice. What is left is the other half: one chain is one voice, as in hardware, so N voices means N copies of `VCO` + `Envelope` + `VCA`, and duplicating a subgraph by hand is miserable. `Tone.PolySynth` sidesteps it by wrapping an *instrument*, never a graph assembled by hand |
-| 5 | jacks | **The three booleans are the only parameters left on numeric** — `Channel.mute`, `Master.mute` and `Keyboard.retrigger` — and what they want now is an ordinary CV jack read against zero, `gate/`'s own law, with nothing in front of it. `ToggleField` takes an `isDriven` already and wants a `drivenValue` beside it, the way `ChoiceField` was given one. Cheap since the gate pass |
-| 6 | jacks | **Parameters with no jack at all**, which look like oversights rather than decisions: `Merger`'s and `Splitter`'s per-input levels, `Scope`'s two numeric bounds, and `PolyVco`'s `partials`, `phase` and `detune` — three continuous `Param`s with nothing on them |
-| 7 | voices | **Shrinking a keyboard's voice count strands the cables plugged into the voices that vanish.** `voiceCount` disposes every voice `Signal` and rewrites the out-port list, and nothing prunes the connections that pointed at what is gone. **A cable on `voices` since 2026-12-09 makes this cheap to trigger**: an LFO on that hole rebuilds the whole voice bank — and every one of the keyboard's own jacks with it — each time it crosses a band |
-| 8 | resilience | **One bad value still freezes every effect in the rack.** A throw inside a `useEffect` leaves Preact's `afterPaintEffects` queue non-empty, so `afterPaint` never schedules another flush and no effect anywhere runs again — which is how a single `sine1.6` took the whole app down on 2026-12-09. An error boundary is a disproportionately small price for that |
-| 9 | modules | **A comparator**, the one thing `Numeric -> Gate` was deleted without: CV in, ±1 out, a threshold and **a hysteresis**, so a slow LFO crossing the line does not chatter on it. Nothing needs it to reach a gate — every hole takes a voltage now — so it is a shaping block rather than an adapter, and `Numeric -> CV` with `sign(IN - 0.5)` stands in until it exists |
-| 10 | modules | **A `Quantizer`**, deferred on 2026-12-09 rather than dropped. Not the quantizing behind a discrete jack, which is done and lives in `control-scale/` — this is the musical block: CV in, CV out, snapped to a grid, so an LFO into a `VCO`'s `coarse` comes out an arpeggio instead of a glide. A chromatic grid first, then a scale, and it belongs with the `mf-tools/music` conversation rather than ahead of it |
-| 11 | fields | **A number field still sends what was typed, unrounded and unclamped.** Typing `1.6` into `partials` reaches Tone and throws the way the slider used to. Quantizing on every keystroke is not the answer — on a control whose minimum is 20, the first `4` of `440` becomes `20` and the field rewrites under the hand — so it wants normalising on commit rather than on input |
-| 12 | transports | **`note-stream` is the only thing left on `events/`, and its three readings all throw away what makes it one** — the `Envelope` opens once for a whole chord, the `Scope` prints the last event, and the one number `Gate -> Numeric` made of it went with that block. That one bit is already on the voice gates. So its future is row 4's: **`PolySynth` is the only consumer that would read it as a stream**, and if polyphony becomes N copies of a chain fed by the voice bands instead, note-stream has no future consumer and `events/`, `PortEvent` and every `registerModuleEvents` call go with it. Two consequences either way: it should be renamed **`notes`**, which is what its own port is already called — `midi` promises a protocol it does not speak, since it carries a resolved frequency in hertz rather than a tuning-agnostic note number, and that name is wanted free for a real Web MIDI device — and `CableKind` is a bijection with `SignalKind` since the gate pass, so it is a renaming and not a coarsening until a second event kind exists. Raised on 2026-12-09, nothing decided |
+| 5 | jacks | **Parameters with no jack at all**, which look like oversights rather than decisions: `Merger`'s and `Splitter`'s per-input levels, and `PolyVco`'s `partials`, `phase` and `detune` — three continuous `Param`s with nothing on them. `Scope`'s two numeric bounds left this row on 2026-12-09, deleted with the numeric band rather than given jacks |
+| 6 | voices | **Shrinking a keyboard's voice count strands the cables plugged into the voices that vanish.** `voiceCount` disposes every voice `Signal` and rewrites the out-port list, and nothing prunes the connections that pointed at what is gone. **A cable on `voices` since 2026-12-09 makes this cheap to trigger**: an LFO on that hole rebuilds the whole voice bank — and every one of the keyboard's own jacks with it — each time it crosses a band |
+| 7 | resilience | **One bad value still freezes every effect in the rack.** A throw inside a `useEffect` leaves Preact's `afterPaintEffects` queue non-empty, so `afterPaint` never schedules another flush and no effect anywhere runs again — which is how a single `sine1.6` took the whole app down on 2026-12-09. An error boundary is a disproportionately small price for that |
+| 8 | modules | **A comparator**, the one thing the deleted `Numeric -> Gate` was never replaced by: CV in, ±1 out, a threshold and **a hysteresis**, so a slow LFO crossing the line does not chatter on it. Nothing needs it to reach a gate — every hole takes a voltage now — so it is a shaping block rather than an adapter, and **it cannot be a `Math` formula**: a hysteresis is state, and a curve holds none |
+| 9 | modules | **A `Quantizer`**, deferred on 2026-12-09 rather than dropped. Not the quantizing behind a discrete jack, which is done and lives in `control-scale/` — this is the musical block: CV in, CV out, snapped to a grid, so an LFO into a `VCO`'s `coarse` comes out an arpeggio instead of a glide. A chromatic grid first, then a scale, and it belongs with the `mf-tools/music` conversation rather than ahead of it |
+| 10 | fields | **A number field still sends what was typed, unrounded and unclamped.** Typing `1.6` into `partials` reaches Tone and throws the way the slider used to. Quantizing on every keystroke is not the answer — on a control whose minimum is 20, the first `4` of `440` becomes `20` and the field rewrites under the hand — so it wants normalising on commit rather than on input |
+| 11 | transports | **`note-stream` is the only thing left on `events/`, and its two readings both throw away what makes it one** — the `Envelope` opens once for a whole chord and the `Scope` prints the last event. That one bit is already on the voice gates. So its future is row 4's: **`PolySynth` is the only consumer that would read it as a stream**, and if polyphony becomes N copies of a chain fed by the voice bands instead, note-stream has no future consumer and `events/`, `PortEvent` and every `registerModuleEvents` call go with it. Either way it should be renamed **`notes`**, which is what its own port is already called — `midi` promises a protocol it does not speak, carrying a resolved frequency in hertz rather than a tuning-agnostic note number, and that name is wanted free for a real Web MIDI device. `CableKind` is a bijection with `SignalKind` and has been since the gate pass, so it is a renaming and not a coarsening until a second event kind exists. Raised on 2026-12-09, nothing decided |
 
 **The modular pass closed on 2026-12-08**, and what it settled is described above rather
 than here: the `Clipper` and the curve every ceiling calls, the `Envelope` that ends a
@@ -991,7 +990,7 @@ band of the rest. The two volumes went with them, which took a topology change r
 a curve: a decibel `Param` is not drivable, so `strip.ts` drives a plain `Gain` behind the
 `Channel` instead.
 
-**A `Quantizer` module is row 10, and it is a separate thing** — the musical block that
+**A `Quantizer` module is row 9, and it is a separate thing** — the musical block that
 snaps a CV to a grid upstream, not a preamble the discrete jacks need. Nothing has to go
 through one to reach a waveform.
 
@@ -1015,8 +1014,7 @@ level must hold for two milliseconds to count, which is what keeps a `VCO` in a 
 from asking for nine hundred attacks a second, and a retrigger became a dip with a real
 duration, since ±1 written in one breath leaves no edge to see.
 
-Three parameters stay numeric and that is row 5: the booleans, which want an ordinary CV
-jack read against zero now that there is no gate jack to be owed.
+Three parameters stayed numeric for the rest of that day, and then `numeric` itself went.
 
 **A module became a stack of rows of one height on 2026-12-09**, which is written in
 [`CLAUDE.md`](./CLAUDE.md) because it is a rule and not a feature. `MODULE_ROW_HEIGHT` is
@@ -1032,6 +1030,51 @@ two rows and a scrollbar. The `Keyboard` was the case the rule was read off: a r
 control, a row saying `shortcuts`, a row per shortcut, a row per voice, and `held` last.
 **`held` stays**, and not as a repeat of the voice rows: `steal` and `ignore` both leave a
 key held that no voice is playing, and that row is the only place it shows.
+
+**`numeric` was deleted on 2026-12-09, and a curve is what replaced it.** It had carried
+a plain number in a parameter's own units — the way a parameter with no `Param` was reached
+before `createSampledControlJack` existed — and once every parameter took a voltage it was
+carrying nothing but the traffic between its own blocks. So `numeric/`, `CV -> Numeric`,
+`Numeric -> CV`, the `numeric` signal and cable kinds and the `Scope`'s numeric band went
+together, and **the `Scope`'s two bounds left the roadmap by deletion** rather than by
+being given the jacks they were owed: a number has no natural range and needed to be told
+one, where a voltage's range is ±1 and always was.
+
+**What replaced the three blocks is one `WaveShaper`.** An expression is a pure function of
+one input, which is exactly what a shaper's curve is, so `Math` bakes the formula into 4096
+points and runs it **per sample** rather than once a frame. It stopped being a control-rate
+adapter and became a shaping block: `abs(IN)` is a rectifier, `sign(IN)` a squarer,
+`IN*IN*IN` a distortion — and it took the `ceiling` choice from the block it replaced, plus
+an `oversampling` one, since a formula can now put a corner into audio. Two costs, both
+real: every value crossing a cable is clamped to ±1, so a calculation whose intermediate
+leaves full scale has to live inside one block's steps instead of across two chained
+blocks; and a discontinuous formula has its jumps interpolated over one curve step. A third
+thing follows and is worth knowing — **`Math` is an audio hop now**, so a loop through one
+is refused where the numeric hop used to break the cycle. That is row 2's `Delay` to fix,
+not a regression to chase.
+
+**The three booleans lost their jacks rather than gaining CV ones**, which closed the
+roadmap row that asked for the opposite. A mute is the page's own switch the way the
+toolbar's `sound off` is, and a patch able to mute a channel through a cable can silence
+itself in a way nothing on the board explains. `ToggleField` is a control and never a
+reading now, which is what lets it be one tag.
+
+**A cable's colour became its own on 2026-12-09.** Each one draws at random from
+[`cable-color/`](./src/cable-color/index.ts) when it is made and carries the name in the
+patch file, so a board looks the same the next time it is opened. With two substances left
+a colour per kind said almost nothing; a colour per cable says what a patch of thirty wires
+needs said, which is **which end of this is which**. The bank is **the CSS named colours
+split in two at CIE lightness 50** — nothing straddles it, 48.3 against 50.6 — because a
+cable has to read against the board it is drawn on: a light board draws from the dark bank,
+and `BOARD_GROUND` is the whole of the change when a dark mode arrives. `black` and `white`
+are out, being the page's own ink and ground, and of the two names CSS spells twice `aqua`
+and `fuchsia` are kept.
+
+**So a jack's ring is black again, every one of them.** It wore its kind's colour, and a
+ring matching a colour no cable has any more matches nothing — what a hole accepts is its
+name's business, and the board says so the moment a cable is in hand. What is left of the
+page's own palette is `--driven-gauge-color` and `--error-color`, neither of which is a
+cable's.
 
 **The `Scope` stopped reading an empty hole on 2026-12-09.** An unconnected in port reads
 zero, and zero is what `gate/`'s law calls open, so its gate strip painted a permanent

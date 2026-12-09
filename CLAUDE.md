@@ -174,19 +174,71 @@ that: a linear parameter, zero is silence, and the decibels the slider reads are
 on the way in. **A decibel `Param` is not drivable, and the way round it is a node of your
 own rather than a cleverer curve.**
 
-`numeric` cables are not signal cables: they carry a plain number in the parameter's own
-units, clamped and rounded on the way in by `useNumericControls`, and they are **the only
-place a real value travels down a wire**. What is left on them is **the three booleans** —
-two mutes and a retrigger — and they should not stay there either: now that a gate is a
-voltage read against zero, what they want is an ordinary CV jack read the same way, with
-no comparator module in front of it.
-
-So numeric has stopped being a transport for parameters at all. Every parameter is CV but
-those three; what numeric still carries is the traffic *between* the numeric blocks —
-`Math`, `Scope`'s reading, and the two remaining converters.
+**A toggle has no jack, and that is a decision rather than a gap.** The two mutes and a
+keyboard's `retrigger` carried a `numeric` cable until 2026-12-09 and now carry none:
+`numeric` went, and giving them a CV jack instead was the other half of the choice and was
+not taken. A mute is the page's own switch the way the toolbar's `sound off` is, and a
+patch that can mute a channel through a cable can also silence itself in a way nothing on
+the board explains. So `ToggleField` is a control and never a reading, which is what lets
+it be one tag.
 
 An audio input is not a parameter: it carries full scale because that is what a signal is,
 and there is nothing to convert.
+
+### `numeric` is gone, and a curve is why
+
+**There were three transports and there are two.** `numeric` carried a plain number in a
+parameter's own units, which was how a parameter with no `Param` was reached before
+`createSampledControlJack` existed. Once every parameter took a voltage it was carrying
+nothing but the traffic between its own blocks, and on 2026-12-09 those blocks went with
+it: `CV -> Numeric`, `Numeric -> CV`, `numeric/`, the `numeric` signal and cable kinds,
+and the `Scope`'s numeric band and its two bounds.
+
+**What replaced all of it is a `WaveShaper`.** An expression is a pure function of one
+input, which is exactly what a curve is, so `Math` bakes the formula into 4096 points and
+runs it **per sample** instead of once a frame. Three things fall out of that and all
+three are gains: `abs(IN)` is a rectifier where it used to be a control-rate adapter, a
+non-finite point is caught while baking rather than poisoning a live `Param`, and the
+full-scale ceiling is applied to the curve once.
+
+Two costs, and they are real. **Every value crossing a cable is clamped to ±1**, so a
+calculation whose intermediate leaves full scale has to live inside one block's steps
+rather than across two chained blocks. And a **discontinuous** formula has its jumps
+interpolated over one curve step — the same compromise `clippingCurve('hard')` already
+makes.
+
+**A curve cannot hold state.** So what belongs in `Math` is anything answering one input
+with one output, and nothing that remembers: a comparator with a hysteresis is a block of
+its own for exactly that reason.
+
+## A cable's colour is its own
+
+**Every cable draws a colour at random when it is made**, out of
+[`cable-color/`](./src/cable-color/index.ts), and carries it in the patch file so a board
+looks the same the next time it is opened. It is **not** a colour per kind: with two
+substances left, a voltage and a note stream, a colour per kind said almost nothing, where
+a colour per cable says the thing a patch of thirty wires needs said — which end of this
+is which.
+
+Two consequences, and the first is the one to remember:
+
+- **A jack's ring is black, every one of them.** It wore its kind's colour, and a ring
+  matching a colour no cable has any more would be matching nothing. What a hole accepts
+  is its name's business, and `portAvailabilityOf` says so the moment a cable is in hand.
+- **A marker cannot inherit the stroke of the line it caps**, so the artboard declares one
+  arrowhead per colour *on the board* and each line points at its own. One per colour and
+  not one per cable, since two cables that drew the same colour can share one.
+
+**The bank is split in two at CIE lightness 50** — `DARK_NAMED_COLORS` and
+`LIGHT_NAMED_COLORS` — because a cable has to read against the board it is drawn on. A
+light board draws from the dark bank; a dark one would draw from the light bank, and
+`BOARD_GROUND` is the whole of that change when a dark mode arrives. Nothing straddles the
+line: 48.3 is the lightest of the dark bank and 50.6 the darkest of the light one.
+
+`--driven-gauge-color` and `--error-color` in [`src/styles.css`](./src/styles.css) are what
+is left of the page's own palette, and neither is a cable's: the first is the gauge that
+replaces a field under a cable, the second is an unparseable formula and a figure a block
+could not answer for.
 
 ## A module is a stack of rows of one height
 
